@@ -162,41 +162,51 @@ export async function decodeFile(file) {
 
 // ==================== CODIFICADORES ====================
 
+/** Cabecera de 44 bytes de un WAV PCM de 16 bits con `dataBytes` bytes de audio. */
+export function wavHeader(dataBytes, numChannels, sampleRate) {
+  const view = new DataView(new ArrayBuffer(44));
+  const writeString = (at, str) => [...str].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)));
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * numChannels * 2, true);
+  view.setUint16(32, numChannels * 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, dataBytes, true);
+  return view.buffer;
+}
+
+/** Formato y posición del audio dentro de un WAV, saltando los bloques que haya antes (LIST, ds64 de RF64...). */
+export async function wavData(blob) {
+  const bytes = new Uint8Array(await blob.slice(0, 64 * 1024).arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  const id = (at) => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (!["RIFF", "RF64"].includes(id(0)) || id(8) !== "WAVE") throw new Error("No es un WAV");
+  let format = {};
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const size = view.getUint32(at + 4, true);
+    if (id(at) === "fmt ") format = { channels: view.getUint16(at + 10, true), sampleRate: view.getUint32(at + 12, true), bits: view.getUint16(at + 22, true) };
+    // En RF64 el tamaño real va en ds64: el bloque de datos llega hasta el final del archivo.
+    if (id(at) === "data") return { ...format, offset: at + 8, length: Math.min(size, blob.size - at - 8) };
+    at += 8 + size + (size % 2);
+  }
+  throw new Error("WAV sin datos");
+}
+
 // WAV con muestras intercaladas (L,R,L,R...) según estándar
 export function encodeWAV(audioBuffer) {
   const numChannels = audioBuffer.numberOfChannels;
-  const sampleRate = audioBuffer.sampleRate;
   const length = audioBuffer.length;
   const buffer = new ArrayBuffer(44 + length * numChannels * 2);
+  new Uint8Array(buffer).set(new Uint8Array(wavHeader(length * numChannels * 2, numChannels, audioBuffer.sampleRate)));
   const view = new DataView(buffer);
-  let offset = 0;
-
-  const writeString = (str) => {
-    for (let i = 0; i < str.length; i++) view.setUint8(offset++, str.charCodeAt(i));
-  };
-
-  writeString("RIFF");
-  view.setUint32(offset, 36 + length * numChannels * 2, true);
-  offset += 4;
-  writeString("WAVE");
-  writeString("fmt ");
-  view.setUint32(offset, 16, true);
-  offset += 4;
-  view.setUint16(offset, 1, true);
-  offset += 2; // PCM
-  view.setUint16(offset, numChannels, true);
-  offset += 2;
-  view.setUint32(offset, sampleRate, true);
-  offset += 4;
-  view.setUint32(offset, sampleRate * numChannels * 2, true);
-  offset += 4;
-  view.setUint16(offset, numChannels * 2, true);
-  offset += 2;
-  view.setUint16(offset, 16, true);
-  offset += 2;
-  writeString("data");
-  view.setUint32(offset, length * numChannels * 2, true);
-  offset += 4;
+  let offset = 44;
 
   const channels = [];
   for (let ch = 0; ch < numChannels; ch++) channels.push(audioBuffer.getChannelData(ch));

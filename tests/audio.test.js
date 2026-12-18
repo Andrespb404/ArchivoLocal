@@ -8,6 +8,8 @@ import {
   estimateOutputBytes,
   id3HeaderSize,
   targetSampleRate,
+  wavData,
+  wavHeader,
   getFileFormatLabel,
   isVideoFile,
   validateFile,
@@ -140,4 +142,23 @@ test("applyFade: aplica el fundido por partes y un canal repetido una sola vez",
   assert.equal(tail[0], 1);
   assert.ok(Math.abs(tail[5] - 0.5) < 1e-6);
   assert.ok(tail[9] < 0.15);
+});
+
+test("wavData encuentra el audio de un WAV propio y salta bloques previos", async () => {
+  const pcm = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const plain = new Blob([wavHeader(pcm.length, 2, 48000), pcm]);
+  assert.deepEqual(await wavData(plain), { channels: 2, sampleRate: 48000, bits: 16, offset: 44, length: 8 });
+
+  // RIFF + fmt + LIST de 5 bytes (con relleno a par) + data
+  const header = new Uint8Array(wavHeader(pcm.length, 1, 44100));
+  const list = new Uint8Array([..."LIST"].map((c) => c.charCodeAt(0)).concat([5, 0, 0, 0, 1, 2, 3, 4, 5, 0]));
+  const withList = new Blob([header.subarray(0, 36), list, header.subarray(36), pcm]);
+  const found = await wavData(withList);
+  assert.deepEqual(found, { channels: 1, sampleRate: 44100, bits: 16, offset: 44 + list.length, length: 8 });
+  const bytes = new Uint8Array(await withList.slice(found.offset, found.offset + found.length).arrayBuffer());
+  assert.deepEqual([...bytes], [...pcm]);
+});
+
+test("wavData rechaza lo que no es WAV", async () => {
+  await assert.rejects(wavData(new Blob([new Uint8Array(64)])));
 });

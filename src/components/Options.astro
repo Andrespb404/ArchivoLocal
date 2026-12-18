@@ -1,7 +1,7 @@
 ---
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', preset } = Astro.props;
+const { lang = 'es', preset, presetJoin } = Astro.props;
 const text = ui[lang].options;
 const initialFormat = preset ?? 'mp3';
 const formats = ['wav', 'mp3', 'ogg', 'aac'].map((value) => ({
@@ -17,7 +17,7 @@ const fades = [0, 1, 2, 3, 5];
 <section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" hidden>
   <h2 class="section-title" id="formatTitle" tabindex="-1">{text.convertTo}</h2>
 
-  <div class="seg seg-four formats" role="radiogroup" aria-labelledby="formatTitle" data-preset={preset}>
+  <div class="seg seg-four formats" role="radiogroup" aria-labelledby="formatTitle" data-preset={preset} data-preset-join={presetJoin}>
     <span class="seg-slider" aria-hidden="true"></span>
     {
       formats.map((format) => (
@@ -46,6 +46,11 @@ const fades = [0, 1, 2, 3, 5];
       }
     </div>
   </div>
+
+  <label class="check join-check">
+    <input type="checkbox" id="joinFiles" />
+    {text.join}
+  </label>
 
   <p class="note" id="formatNote" hidden>{text.note}</p>
   <p class="note">{text.dropped}</p>
@@ -94,5 +99,9 @@ const fades = [0, 1, 2, 3, 5];
 <style>
   .quality-options {
     --cols: 3;
+  }
+
+  .join-check {
+    margin-top: 12px;
   }
 </style>

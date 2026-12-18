@@ -12,7 +12,7 @@ import PdfModes from './PdfModes.astro';
 import PdfOptions from './PdfOptions.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang, title, tool = 'audio', preset, presetQuality, presetRotate, presetMute } = Astro.props;
+const { lang, title, tool = 'audio', preset, presetQuality, presetRotate, presetMute, presetJoin } = Astro.props;
 ---
 
 <div class="converter" data-tool={tool}>
@@ -21,7 +21,7 @@ const { lang, title, tool = 'audio', preset, presetQuality, presetRotate, preset
   {tool === 'pdf' && <PdfModes lang={lang} preset={preset} />}
   <Dropzone lang={lang} tool={tool} />
   <Queue lang={lang} />
-  {tool === 'audio' && <Options lang={lang} preset={preset} />}
+  {tool === 'audio' && <Options lang={lang} preset={preset} presetJoin={presetJoin} />}
   {tool === 'video' && <VideoOptions lang={lang} preset={preset} presetQuality={presetQuality} presetRotate={presetRotate} presetMute={presetMute} />}
   {tool === 'pdf' && <PdfOptions lang={lang} />}
   <Actions lang={lang}>
