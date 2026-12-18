@@ -22,7 +22,7 @@ import {
   getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { FORMAT_MAP, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate } from "./audio.js";
+import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate } from "./audio.js";
 import { PART_SIZE, writeAt } from "./blob-parts.js";
 import { t } from "./messages.js";
 import { UserError } from "./shared-ui.js";
@@ -122,19 +122,27 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
   try {
     const container = CONTAINERS[settings.container] ?? CONTAINERS.mp4;
     const track = await input.getPrimaryVideoTrack();
-    const scale = settings.height && settings.height < track.displayHeight ? settings.height / track.displayHeight : 1;
+    // Mediabunny gira antes de redimensionar: el tamaño final se calcula sobre la imagen ya girada.
+    const rotate = settings.rotate || 0;
+    const turned = rotate % 180 !== 0;
+    const sourceWidth = turned ? track.displayHeight : track.displayWidth;
+    const sourceHeight = turned ? track.displayWidth : track.displayHeight;
+    const scale = settings.height && settings.height < sourceHeight ? settings.height / sourceHeight : 1;
 
     // "Igual" con un códec que el contenedor admite: se copia sin recodificar, y sin pérdida.
     const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(await track.getCodec());
-    const audioTracks = await input.getAudioTracks();
-    const copyAudio = copy && container.audio.includes(await audioTracks[0]?.getCodec());
+    const audioTracks = settings.mute ? [] : await input.getAudioTracks();
+    const copyAudio = copy && audioTracks.length > 0 && container.audio.includes(await audioTracks[0].getCodec());
     const video = copy ? {} : { codec: await getFirstEncodableVideoCodec(container.video) };
-    const audio = copyAudio ? {} : { codec: await getFirstEncodableAudioCodec(container.audio) };
+    let audio = {};
+    if (settings.mute) audio = { discard: true };
+    else if (!copyAudio) audio = { codec: await getFirstEncodableAudioCodec(container.audio) };
+    if (rotate) video.rotate = rotate;
 
     // Nunca agranda, y deja ambos lados en números pares, que es lo que exigen los codificadores.
-    const width = copy ? track.displayWidth : even(track.displayWidth * scale);
-    const height = copy ? track.displayHeight : even(track.displayHeight * scale);
-    if (width !== track.displayWidth || height !== track.displayHeight) Object.assign(video, { width, height, fit: "fill" });
+    const width = copy ? sourceWidth : even(sourceWidth * scale);
+    const height = copy ? sourceHeight : even(sourceHeight * scale);
+    if (width !== sourceWidth || height !== sourceHeight) Object.assign(video, { width, height, fit: "fill" });
     if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
 
     const format = container.format(file.size);
@@ -167,14 +175,18 @@ async function findPeak(track, onProgress, duration, signal, trim) {
   return peak > 0 && peak < 1 ? 1 / peak : 1;
 }
 
-function applyGain(sample, gain) {
+/** Volumen y fundidos. Dentro de `process`, Mediabunny ya cuenta el tiempo desde el inicio del recorte. */
+function applyGain(sample, gain, fade) {
   const frames = sample.numberOfFrames;
   const data = new Float32Array(frames * sample.numberOfChannels);
+  const planes = [];
   for (let plane = 0; plane < sample.numberOfChannels; plane++) {
     const channel = new Float32Array(data.buffer, plane * frames * 4, frames);
     sample.copyTo(channel, { planeIndex: plane, format: "f32-planar" });
-    for (let i = 0; i < frames; i++) channel[i] *= gain;
+    if (gain !== 1) for (let i = 0; i < frames; i++) channel[i] *= gain;
+    planes.push(channel);
   }
+  applyFade(planes, sample.timestamp, sample.sampleRate, fade);
   return new AudioSample({
     data,
     format: "f32-planar",
@@ -185,7 +197,7 @@ function applyGain(sample, gain) {
 }
 
 /** MP3 por partes con lamejs: el audio nunca se carga completo en memoria. */
-async function encodeTrackToMp3(track, { channels, bitrate, gain, duration, start, onProgress, signal, trim }) {
+async function encodeTrackToMp3(track, { channels, bitrate, gain, fade, duration, start, onProgress, signal, trim }) {
   const encoder = mp3StreamEncoder(channels, track.sampleRate, bitrate);
   const from = trim?.start ?? 0;
   const to = trim?.end ?? Infinity;
@@ -204,6 +216,7 @@ async function encodeTrackToMp3(track, { channels, bitrate, gain, duration, star
       sample.copyTo(data, { planeIndex: plane, format: "f32-planar" });
       planes.push(data.subarray(first, last));
     }
+    applyFade(planes, sample.timestamp + first / sample.sampleRate - from, sample.sampleRate, fade);
     let left = planes[0];
     let right = planes[1] ?? left;
     if (channels === 1 && planes[1]) {
@@ -262,6 +275,7 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
     const duration = trim ? trim.end - trim.start : await input.computeDuration();
     const trimOption = trim ? { trim } : {};
     const report = { onProgress, signal };
+    const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
 
     onProgress(2, t.extracting);
     const gain = settings.normalize ? await findPeak(track, onProgress, duration, signal, trim) : 1;
@@ -286,16 +300,16 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
         source = await pcmInput.getPrimaryAudioTrack();
       }
       // El WAV intermedio ya sale recortado: solo hay que recortar al leer directo del original.
-      const mp3 = await encodeTrackToMp3(source, { channels, bitrate: formatInfo.bitrate, gain, duration, start: Math.max(start, source === track ? 0 : 50), onProgress, signal, trim: source === track ? trim : null });
+      const mp3 = await encodeTrackToMp3(source, { channels, bitrate: formatInfo.bitrate, gain, fade, duration, start: Math.max(start, source === track ? 0 : 50), onProgress, signal, trim: source === track ? trim : null });
       // `raw` son etiquetas en el formato de origen (por ejemplo, de FLAC): no valen para ID3.
       const { raw: _raw, ...tags } = await input.getMetadataTags();
       return { ...result, blob: await tagMp3(mp3, tags) };
     }
 
     const audio = { numberOfChannels: channels };
-    if (gain !== 1) {
+    if (gain !== 1 || fade.fadeIn > 0 || fade.fadeOut > 0) {
       audio.forceTranscode = true;
-      audio.process = (sample) => applyGain(sample, gain);
+      audio.process = (sample) => applyGain(sample, gain, fade);
     }
     let format;
     let mime;

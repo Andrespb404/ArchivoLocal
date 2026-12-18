@@ -3,8 +3,8 @@ Convierte audio, video y PDF gratis, sin registro y sin anuncios, en español e 
 Hoy todas las herramientas funcionan en el navegador.
 
 ## Herramientas
-- **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes. También saca el audio de un video.
-- **Video:** convierte y comprime MP4, MOV, M4V, MKV, WebM y TS.
+- **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes, con recorte y fundidos. También saca el audio de un video.
+- **Video:** convierte, comprime, recorta y gira MP4, MOV, M4V, MKV, WebM y TS, y puede quitarles el sonido.
 - **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, numerar páginas, y proteger o desbloquear con contraseña.
 
 ## Stack

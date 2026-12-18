@@ -366,6 +366,32 @@ function normalizeBuffer(audioBuffer) {
   return normalized;
 }
 
+/** Ganancia de los fundidos en un instante. Cada uno dura como mucho la mitad del audio, para que no se crucen. */
+export function fadeGain(time, duration, fadeIn = 0, fadeOut = 0) {
+  const inLength = Math.min(fadeIn, duration / 2);
+  const outLength = Math.min(fadeOut, duration / 2);
+  let gain = 1;
+  if (inLength > 0 && time < inLength) gain = Math.max(0, time / inLength);
+  if (outLength > 0 && time > duration - outLength) gain = Math.min(gain, Math.max(0, (duration - time) / outLength));
+  return gain;
+}
+
+/**
+ * Aplica los fundidos, en el mismo arreglo, a canales que empiezan `startTime` segundos después del inicio del resultado.
+ * Solo recorre los cuadros que caen dentro de un fundido. Un canal repetido (mono copiado a los dos lados) se toca una vez.
+ */
+export function applyFade(planes, startTime, sampleRate, { fadeIn = 0, fadeOut = 0, duration }) {
+  if (!(fadeIn > 0 || fadeOut > 0)) return;
+  const length = planes[0].length;
+  const clampFrame = (frame, min) => Math.min(length, Math.max(min, frame));
+  const inEnd = clampFrame(Math.ceil((Math.min(fadeIn, duration / 2) - startTime) * sampleRate), 0);
+  const outStart = clampFrame(Math.floor((duration - Math.min(fadeOut, duration / 2) - startTime) * sampleRate), inEnd);
+  for (const plane of new Set(planes)) {
+    for (let i = 0; i < inEnd; i++) plane[i] *= fadeGain(startTime + i / sampleRate, duration, fadeIn, fadeOut);
+    for (let i = outStart; i < length; i++) plane[i] *= fadeGain(startTime + i / sampleRate, duration, fadeIn, fadeOut);
+  }
+}
+
 // Resampleo real usando OfflineAudioContext. Con menos canales, mezcla según la norma de Web Audio.
 async function resampleAudioBuffer(audioBuffer, rate, channels = audioBuffer.numberOfChannels) {
   const newLength = Math.ceil(audioBuffer.duration * rate);
@@ -422,6 +448,10 @@ export async function convertFile(file, settings, { onProgress = () => {}, onWar
     onProgress(25, t.normalizing);
     buffer = normalizeBuffer(buffer);
   }
+
+  const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration: buffer.duration };
+  const planes = Array.from({ length: buffer.numberOfChannels }, (_, ch) => buffer.getChannelData(ch));
+  applyFade(planes, 0, buffer.sampleRate, fade);
 
   const rate = targetSampleRate(settings, buffer.sampleRate, formatInfo);
   if (buffer.sampleRate !== rate) {

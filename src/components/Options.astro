@@ -11,6 +11,7 @@ const formats = ['wav', 'mp3', 'ogg', 'aac'].map((value) => ({
 }));
 const qualities = [128, 256, 320];
 const rates = [8000, 11025, 16000, 22050, 44100, 48000, 96000];
+const fades = [0, 1, 2, 3, 5];
 ---
 
 <section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" hidden>
@@ -76,6 +77,16 @@ const rates = [8000, 11025, 16000, 22050, 44100, 48000, 96000];
         <input type="checkbox" id="keepSampleRate" checked />
         {text.keepRate}
       </label>
+      {
+        [['fadeIn', text.fadeIn], ['fadeOut', text.fadeOut]].map(([id, label]) => (
+          <div class="field">
+            <label class="field-label" for={id}>{label}</label>
+            <select id={id}>
+              {fades.map((seconds) => <option value={seconds}>{seconds ? `${seconds} s` : text.no}</option>)}
+            </select>
+          </div>
+        ))
+      }
     </div>
   </details>
 </section>
