@@ -6,6 +6,9 @@ const STORE = "audiolocal-video";
 const containerRadios = [...document.querySelectorAll('input[name="videoContainer"]')];
 const qualityRadios = [...document.querySelectorAll('input[name="videoQuality"]')];
 const heightSelect = $("videoHeight");
+// Girar y quitar el sonido no se guardan: son ediciones de un video, no preferencias.
+const rotateSelect = $("videoRotate");
+const muteCheckbox = $("videoMute");
 
 const checked = (radios) => radios.find((radio) => radio.checked)?.value;
 
@@ -15,15 +18,22 @@ function checkRadio(radios, value) {
 }
 
 export const videoSettings = {
-  controls: [...containerRadios, ...qualityRadios, heightSelect],
+  controls: [...containerRadios, ...qualityRadios, heightSelect, rotateSelect, muteCheckbox],
 
   get() {
-    return { container: checked(containerRadios), quality: checked(qualityRadios), height: Number(heightSelect.value) };
+    return {
+      container: checked(containerRadios),
+      quality: checked(qualityRadios),
+      height: Number(heightSelect.value),
+      rotate: Number(rotateSelect.value),
+      mute: muteCheckbox.checked,
+    };
   },
 
   save() {
+    const { container, quality, height } = this.get();
     try {
-      localStorage.setItem(STORE, JSON.stringify(this.get()));
+      localStorage.setItem(STORE, JSON.stringify({ container, quality, height }));
     } catch (err) {
       console.warn("No se pudieron guardar las preferencias:", err);
     }
@@ -44,6 +54,9 @@ export const videoSettings = {
     const preset = document.querySelector("[data-preset]")?.dataset;
     checkRadio(containerRadios, preset?.preset);
     checkRadio(qualityRadios, preset?.presetQuality);
+    // Fijarlos también evita que el navegador restaure al recargar un giro o un silencio de antes.
+    rotateSelect.value = preset?.presetRotate ?? "0";
+    muteCheckbox.checked = preset?.presetMute !== undefined;
   },
 
   async prepare() {

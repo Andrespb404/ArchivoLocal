@@ -1,7 +1,7 @@
 ---
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', preset, presetQuality } = Astro.props;
+const { lang = 'es', preset, presetQuality, presetRotate, presetMute } = Astro.props;
 const text = ui[lang].videoOptions;
 const initialContainer = preset ?? 'mp4';
 const initialQuality = presetQuality ?? 'same';
@@ -11,12 +11,13 @@ const containers = [
 ];
 const qualities = ['same', 'high', 'medium', 'low'];
 const heights = [0, 1080, 720, 480];
+const rotations = [0, 90, 180, 270];
 ---
 
 <section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" hidden>
   <h2 class="section-title" id="formatTitle" tabindex="-1">{text.convertTo}</h2>
 
-  <div class="seg containers" role="radiogroup" aria-labelledby="formatTitle" data-preset={preset} data-preset-quality={presetQuality}>
+  <div class="seg containers" role="radiogroup" aria-labelledby="formatTitle" data-preset={preset} data-preset-quality={presetQuality} data-preset-rotate={presetRotate} data-preset-mute={presetMute}>
     <span class="seg-slider" aria-hidden="true"></span>
     {
       containers.map((container) => (
@@ -50,11 +51,23 @@ const heights = [0, 1080, 720, 480];
   <p class="note">{text.dropped}</p>
   <p class="note" id="videoNote" hidden>{text.noEncoders}</p>
 
-  <div class="field height-field">
-    <label class="field-label" for="videoHeight">{text.resolution}</label>
-    <select id="videoHeight">
-      {heights.map((height) => <option value={height}>{height ? `${height}p` : text.originalResolution}</option>)}
-    </select>
+  <div class="video-grid">
+    <div class="field">
+      <label class="field-label" for="videoHeight">{text.resolution}</label>
+      <select id="videoHeight">
+        {heights.map((height) => <option value={height}>{height ? `${height}p` : text.originalResolution}</option>)}
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="videoRotate">{text.rotate}</label>
+      <select id="videoRotate">
+        {rotations.map((angle) => <option value={angle}>{text.rotations[angle]}</option>)}
+      </select>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="videoMute" />
+      {text.mute}
+    </label>
   </div>
 </section>
 
@@ -68,11 +81,18 @@ const heights = [0, 1080, 720, 480];
     --cols: 4;
   }
 
-  .height-field {
+  .video-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
     margin-top: 16px;
   }
 
   @media (max-width: 559px) {
+    .video-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .qualities :global(.option-box) {
       padding: 0 4px;
       font-size: 0.8125rem;

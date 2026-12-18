@@ -10,6 +10,9 @@ const channelsSelect = $("channels");
 const sampleRateSelect = $("sampleRate");
 const normalizeSelect = $("normalize");
 const keepSampleRateCheckbox = $("keepSampleRate");
+// Los fundidos no se guardan: uno olvidado en "Más opciones" cambiaría sin aviso los audios de otro día.
+const fadeInSelect = $("fadeIn");
+const fadeOutSelect = $("fadeOut");
 let encoders = { ogg: false, aac: false }; // Formatos que este navegador codifica directo, sin tiempo real
 
 function selectedFormat() {
@@ -28,7 +31,7 @@ function checkRadio(radios, value) {
 }
 
 export const audioSettings = {
-  controls: [...typeRadios, ...qualityRadios, channelsSelect, sampleRateSelect, normalizeSelect, keepSampleRateCheckbox],
+  controls: [...typeRadios, ...qualityRadios, channelsSelect, sampleRateSelect, normalizeSelect, keepSampleRateCheckbox, fadeInSelect, fadeOutSelect],
 
   get() {
     return {
@@ -37,6 +40,8 @@ export const audioSettings = {
       sampleRate: Number(sampleRateSelect.value),
       normalize: normalizeSelect.value === "1",
       keepSampleRate: keepSampleRateCheckbox.checked,
+      fadeIn: Number(fadeInSelect.value),
+      fadeOut: Number(fadeOutSelect.value),
       encoders,
     };
   },
@@ -74,6 +79,8 @@ export const audioSettings = {
     }
     // Las páginas por conversión fijan el destino sin tocar las preferencias guardadas.
     checkRadio(typeRadios, document.querySelector("[data-preset]")?.dataset.preset);
+    // El navegador puede restaurarlos al recargar: los fundidos siempre empiezan apagados.
+    fadeInSelect.value = fadeOutSelect.value = "0";
   },
 
   async prepare() {

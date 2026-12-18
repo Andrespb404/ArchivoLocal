@@ -300,6 +300,7 @@ export const conversions = [
       faq: [
         { question: '¿Se pierde calidad al recortar?', answer: 'Con WAV, no. Con MP3, OGG o AAC, el fragmento se vuelve a codificar con la calidad que elijas.' },
         { question: '¿Puedo recortar varios archivos a la vez?', answer: 'Sí. Cada archivo guarda su propio recorte: márcalo en el reproductor y luego conviértelos todos juntos.' },
+        { question: '¿Puedo suavizar el inicio y el final?', answer: 'Sí. En "Más opciones", elige un fundido de entrada o de salida: el sonido sube o baja poco a poco en vez de empezar o cortarse de golpe.' },
       ],
     },
     en: {
@@ -317,6 +318,7 @@ export const conversions = [
       faq: [
         { question: 'Do I lose quality when trimming?', answer: 'With WAV, no. With MP3, OGG or AAC, the section is re-encoded at the quality you choose.' },
         { question: 'Can I trim several files at once?', answer: 'Yes. Each file keeps its own trim: mark it in the player, then convert them all together.' },
+        { question: 'Can I smooth out the start and end?', answer: 'Yes. Under "More options", choose a fade in or fade out: the sound rises or falls gradually instead of starting or stopping abruptly.' },
       ],
     },
   },
@@ -601,6 +603,90 @@ export const conversions = [
       faq: [
         { question: 'How large can an attachment be?', answer: 'It depends on the service. Personal Gmail accounts allow 25 MB; work accounts or other services may differ.' },
         { question: 'Can I send just part of the video?', answer: 'Yes. Press Watch, mark "Start here" and "End here" in the player, and convert only that section.' },
+      ],
+    },
+  },
+  {
+    id: 'mute-video',
+    tool: 'video',
+    format: 'mp4',
+    quality: 'same',
+    mute: true,
+    slugs: { es: 'quitar-audio-de-video', en: 'remove-audio-from-video' },
+    es: {
+      name: 'Quitar audio de un video',
+      title: 'Quitar el audio de un video gratis y sin registro | AudioLocal',
+      description: 'Silencia un video MP4, MOV o MKV en tu navegador y guárdalo sin sonido. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
+      h1: 'Quitar el audio de un video, gratis',
+      intro: 'Agrega el video y conviértelo con "Quitar el sonido" marcado. Se guarda la misma imagen, sin la pista de audio.',
+      when: [
+        'Vas a publicar un video y el sonido de fondo molesta o tiene ruido.',
+        'Quieres ponerle otra música en un editor y necesitas el video limpio.',
+        'El audio tiene conversaciones o datos que no quieres compartir.',
+      ],
+      expect: 'Con la calidad "Igual" la imagen no se recodifica: es casi instantáneo y no pierde calidad. Si además bajas la resolución o la calidad, tarda más y el archivo pesa menos.',
+      faq: [
+        { question: '¿Se pierde calidad de imagen?', answer: 'No con la calidad "Igual": la imagen se copia tal cual y solo se quita la pista de audio.' },
+        { question: '¿Puedo quitar el audio de varios videos a la vez?', answer: 'Sí. Agrégalos todos y descárgalos juntos en un ZIP.' },
+      ],
+    },
+    en: {
+      name: 'Remove audio from video',
+      title: 'Remove audio from a video for free, with no sign-up | AudioLocal',
+      description: 'Mute an MP4, MOV or MKV video in your browser and save it without sound. Free, with no file uploads, no ads and no watermarks.',
+      h1: 'Remove audio from a video, for free',
+      intro: 'Add the video and convert it with "Remove the sound" checked. You get the same picture without the audio track.',
+      when: [
+        'You\'re posting a video and the background sound is distracting or noisy.',
+        'You want to add different music in an editor and need a clean video.',
+        'The audio contains conversations or details you don\'t want to share.',
+      ],
+      expect: 'With "Same" quality the picture isn\'t re-encoded: it\'s nearly instant and loses no quality. If you also lower the resolution or quality, it takes longer and the file gets smaller.',
+      faq: [
+        { question: 'Do I lose picture quality?', answer: 'Not with "Same" quality: the picture is copied as is and only the audio track is removed.' },
+        { question: 'Can I remove the audio from several videos at once?', answer: 'Yes. Add them all and download them together in a ZIP.' },
+      ],
+    },
+  },
+  {
+    id: 'rotate-video',
+    tool: 'video',
+    format: 'mp4',
+    quality: 'same',
+    rotate: 90,
+    slugs: { es: 'rotar-video', en: 'rotate-video' },
+    es: {
+      name: 'Girar video',
+      title: 'Girar un video gratis y sin registro | AudioLocal',
+      description: 'Gira un video 90 o 180 grados en tu navegador, por ejemplo uno grabado de lado con el teléfono. Gratis, sin subir el archivo y sin anuncios.',
+      h1: 'Girar un video gratis, sin registro',
+      intro: 'Agrega el video, elige cuánto girarlo en "Girar" y conviértelo. "90° a la derecha" ya viene elegido.',
+      when: [
+        'Grabaste con el teléfono de lado y el video se ve acostado.',
+        'Un video sale de cabeza en la computadora o en la tele.',
+        'Necesitas pasar un video horizontal a vertical, o al revés.',
+      ],
+      expect: 'En MP4 con la calidad "Igual", el giro se guarda como una indicación dentro del archivo: es casi instantáneo, no pierde calidad y los reproductores actuales la respetan. En WebM, o con otra calidad, la imagen se recodifica ya girada.',
+      faq: [
+        { question: '¿Puedo girarlo y recortarlo a la vez?', answer: 'Sí. Marca el recorte en el reproductor y elige el giro antes de convertir.' },
+        { question: 'Un programa lo sigue mostrando de lado, ¿qué hago?', answer: 'Algunos programas antiguos ignoran la indicación de giro. Conviértelo de nuevo con calidad Alta: la imagen se recodifica ya girada y se ve bien en todas partes.' },
+      ],
+    },
+    en: {
+      name: 'Rotate video',
+      title: 'Rotate a video for free, with no sign-up | AudioLocal',
+      description: 'Rotate a video 90 or 180 degrees in your browser, such as one filmed sideways on your phone. Free, with no file uploads and no ads.',
+      h1: 'Rotate a video for free, with no sign-up',
+      intro: 'Add the video, choose how far to turn it under "Rotate" and convert it. "90° clockwise" is already selected.',
+      when: [
+        'You filmed with your phone sideways and the video lies on its side.',
+        'A video plays upside down on your computer or TV.',
+        'You need to turn a landscape video into portrait, or the other way around.',
+      ],
+      expect: 'In MP4 with "Same" quality, the rotation is stored as a flag inside the file: it\'s nearly instant, loses no quality and current players respect it. In WebM, or at another quality, the picture is re-encoded already rotated.',
+      faq: [
+        { question: 'Can I rotate and trim at the same time?', answer: 'Yes. Mark the trim in the player and choose the rotation before converting.' },
+        { question: 'A program still shows it sideways. What can I do?', answer: 'Some older programs ignore the rotation flag. Convert it again with High quality: the picture is re-encoded already rotated and looks right everywhere.' },
       ],
     },
   },

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   FORMAT_MAP,
+  applyFade,
   encodeWAV,
+  fadeGain,
   estimateOutputBytes,
   id3HeaderSize,
   targetSampleRate,
@@ -108,4 +110,34 @@ test("un video no se etiqueta como AAC", () => {
   assert.equal(getFileFormatLabel({ name: "a.mp4", type: "video/mp4" }), "MP4");
   assert.equal(getFileFormatLabel({ name: "a.m4a", type: "audio/mp4" }), "AAC");
   assert.equal(getFileFormatLabel({ name: "sin-extension", type: "" }), "Desconocido");
+});
+
+test("fadeGain: sube al inicio, baja al final y no toca el centro", () => {
+  assert.equal(fadeGain(0, 10, 2, 2), 0);
+  assert.equal(fadeGain(1, 10, 2, 2), 0.5);
+  assert.equal(fadeGain(5, 10, 2, 2), 1);
+  assert.equal(fadeGain(9, 10, 2, 2), 0.5);
+  assert.equal(fadeGain(10, 10, 2, 2), 0);
+  assert.equal(fadeGain(0, 10, 0, 0), 1);
+  assert.equal(fadeGain(12, 10, 0, 2), 0); // Después del final no queda negativo
+});
+
+test("fadeGain: un fundido más largo que medio audio se limita a la mitad", () => {
+  assert.equal(fadeGain(1, 4, 5, 5), 0.5);
+  assert.equal(fadeGain(2, 4, 5, 5), 1);
+  assert.equal(fadeGain(3, 4, 5, 5), 0.5);
+});
+
+test("applyFade: aplica el fundido por partes y un canal repetido una sola vez", () => {
+  const rate = 10;
+  const left = new Float32Array(20).fill(1); // 2 s a 10 Hz
+  applyFade([left, left], 0, rate, { fadeIn: 1, fadeOut: 0, duration: 2 });
+  assert.equal(left[0], 0);
+  assert.equal(left[5], 0.5);
+  assert.equal(left[15], 1);
+  const tail = new Float32Array(10).fill(1); // Segunda mitad de un audio de 2 s
+  applyFade([tail], 1, rate, { fadeIn: 0, fadeOut: 1, duration: 2 });
+  assert.equal(tail[0], 1);
+  assert.ok(Math.abs(tail[5] - 0.5) < 1e-6);
+  assert.ok(tail[9] < 0.15);
 });

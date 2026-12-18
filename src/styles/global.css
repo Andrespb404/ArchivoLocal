@@ -104,12 +104,14 @@ input {
 button,
 select,
 summary,
-label:has(input) {
+label:has(input),
+input[type="checkbox"] {
   cursor: pointer;
 }
 
 button:disabled,
-select:disabled {
+select:disabled,
+input:disabled {
   cursor: not-allowed;
 }
 
