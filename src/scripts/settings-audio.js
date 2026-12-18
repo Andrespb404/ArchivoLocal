@@ -13,6 +13,7 @@ const keepSampleRateCheckbox = $("keepSampleRate");
 // Los fundidos no se guardan: uno olvidado en "Más opciones" cambiaría sin aviso los audios de otro día.
 const fadeInSelect = $("fadeIn");
 const fadeOutSelect = $("fadeOut");
+const joinCheckbox = $("joinFiles");
 let encoders = { ogg: false, aac: false }; // Formatos que este navegador codifica directo, sin tiempo real
 
 function selectedFormat() {
@@ -31,7 +32,7 @@ function checkRadio(radios, value) {
 }
 
 export const audioSettings = {
-  controls: [...typeRadios, ...qualityRadios, channelsSelect, sampleRateSelect, normalizeSelect, keepSampleRateCheckbox, fadeInSelect, fadeOutSelect],
+  controls: [...typeRadios, ...qualityRadios, channelsSelect, sampleRateSelect, normalizeSelect, keepSampleRateCheckbox, fadeInSelect, fadeOutSelect, joinCheckbox],
 
   get() {
     return {
@@ -42,6 +43,7 @@ export const audioSettings = {
       keepSampleRate: keepSampleRateCheckbox.checked,
       fadeIn: Number(fadeInSelect.value),
       fadeOut: Number(fadeOutSelect.value),
+      join: joinCheckbox.checked,
       encoders,
     };
   },
@@ -78,9 +80,11 @@ export const audioSettings = {
       console.warn("No se pudieron cargar las preferencias guardadas:", err);
     }
     // Las páginas por conversión fijan el destino sin tocar las preferencias guardadas.
-    checkRadio(typeRadios, document.querySelector("[data-preset]")?.dataset.preset);
-    // El navegador puede restaurarlos al recargar: los fundidos siempre empiezan apagados.
+    const preset = document.querySelector("[data-preset]")?.dataset;
+    checkRadio(typeRadios, preset?.preset);
+    // El navegador puede restaurarlos al recargar: fundidos y unir empiezan apagados, salvo en la página de unir.
     fadeInSelect.value = fadeOutSelect.value = "0";
+    joinCheckbox.checked = preset?.presetJoin !== undefined;
   },
 
   async prepare() {

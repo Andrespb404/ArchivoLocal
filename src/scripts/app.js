@@ -71,6 +71,12 @@ let converting = null; // AbortController mientras la cola corre
 let selected = null;
 let zipLabel = null; // Texto temporal del botón: "Preparando ZIP…" o "Descargado"
 let zipLabelTimer = null;
+let combined = null; // Audio unido: { blob, url, name, format, sampleRate, channels, downloaded }
+
+const joining = (current = settings.get()) => TOOL === "audio" && current.join;
+/** Lo que reproduce "Convertido": el resultado propio o, si la fila entró en el audio unido, ese. */
+const outputOf = (item) => item?.result ?? (item?.status === STATUS.DONE ? combined : null);
+const hasUnsaved = () => hasUnsavedResults(items.filter((item) => item.result)) || Boolean(combined && !combined.downloaded);
 
 // ==================== FILAS DE LA COLA ====================
 function rowMeta(item, current) {
@@ -81,12 +87,14 @@ function rowMeta(item, current) {
   const seconds = trimmedDuration(item.trim, item.meta.duration);
   const duration = formatDuration(seconds);
   const trim = item.trim ? [t.trimmed(formatTime(item.trim.start), formatTime(item.trim.end))] : [];
-  if (item.status === STATUS.DONE) {
+  if (item.status === STATUS.DONE && item.result) {
     const { format, blob, warnings } = item.result;
     return [`${format} · ${duration} · ${formatBytes(blob.size)} (${t.before(formatBytes(item.file.size))})`, ...trim, ...warnings].join(" · ");
   }
   if (TOOL === "video") return [`${getFileFormatLabel(item.file)} · ${duration} · ${item.meta.width}×${item.meta.height} · ${formatBytes(item.file.size)}`, ...trim].join(" · ");
   const source = `${getFileFormatLabel(item.file)} · ${duration} · ${formatBytes(item.file.size)}`;
+  // Al unir, el tamaño estimado por archivo no dice nada del resultado.
+  if (item.status === STATUS.DONE || joining(current)) return [source, ...trim].join(" · ");
   return [`${source} → ≈ ${formatBytes(estimateOutputBytes({ ...item.meta, duration: seconds }, current))}`, ...trim].join(" · ");
 }
 
@@ -101,6 +109,7 @@ function createRow(item, order = 0) {
   row.querySelector('[data-field="progress"]').setAttribute("aria-label", t.progressOf(name));
   setRowButton(row.querySelector('[data-action="retry"]'), t.retry, name);
   setRowButton(row.querySelector('[data-action="remove"]'), t.remove, name);
+  setRowButton(row.querySelector('[data-action="up"]'), t.moveUp, name);
   rows.set(item.id, row);
   queueList.append(row);
   return row;
@@ -127,7 +136,7 @@ function updateRow(item, current = settings.get()) {
   row.classList.toggle("is-error", isError);
   row.classList.toggle("is-selected", item === selected);
   row.classList.toggle("is-playing", playing);
-  row.classList.toggle("is-warned", isDone && item.result.warnings.length > 0);
+  row.classList.toggle("is-warned", isDone && item.result?.warnings.length > 0);
   row.style.setProperty("--p", item.progress / 100);
   const meta = row.querySelector('[data-field="meta"]');
   meta.textContent = rowMeta(item, current);
@@ -141,11 +150,13 @@ function updateRow(item, current = settings.get()) {
   const action = (actionName) => row.querySelector(`[data-action="${actionName}"]`);
   action("play").hidden = !item.meta;
   setRowButton(action("play"), playing ? t.pause : TOOL === "video" ? t.watch : t.listen, name);
-  action("download").hidden = !isDone;
+  action("download").hidden = !(isDone && item.result);
   action("download").classList.toggle("is-saved", item.downloaded);
   setRowButton(action("download"), item.downloaded ? t.downloaded : t.download, name);
   action("retry").hidden = !(isError && item.retryable);
-  action("remove").disabled = busy;
+  action("up").hidden = !joining(current) || items.indexOf(item) === 0 || Boolean(converting) || Boolean(combined);
+  // Unir toma la lista al empezar: quitar un archivo a mitad no lo sacaría del resultado.
+  action("remove").disabled = busy || (Boolean(converting) && joining(current));
 }
 
 function updateAllRows() {
@@ -159,6 +170,7 @@ function updateState() {
   const counts = countByStatus(items);
   const running = Boolean(converting);
   const hasWork = counts.pending + counts.analyzing > 0;
+  const join = joining();
 
   let state = "queue";
   if (items.length === 0) state = "empty";
@@ -170,11 +182,14 @@ function updateState() {
   $("filesSection").hidden = state === "empty";
   $("optionsSection").hidden = state !== "queue" || running;
   $("actions").hidden = state === "empty";
+  $("btnAddMore").hidden = running && join;
 
   btnConvert.hidden = running || state === "done";
-  btnConvert.disabled = counts.pending === 0;
+  const needsTwo = join && counts.pending === 1;
+  btnConvert.disabled = counts.pending === 0 || needsTwo;
   let convertLabel = t.convert;
-  if (counts.pending > 1) convertLabel = t.convertMany(counts.pending);
+  if (needsTwo) convertLabel = t.joinNeedTwo;
+  else if (counts.pending > 1) convertLabel = join ? t.joinMany(counts.pending) : t.convertMany(counts.pending);
   else if (counts.pending === 1) convertLabel = t.convertOne;
   else if (counts.analyzing > 0) convertLabel = t.analyzing;
   setText(btnConvert, convertLabel);
@@ -183,22 +198,23 @@ function updateState() {
   btnZip.hidden = counts.done === 0 || running;
   btnZip.classList.toggle("btn-primary", state === "done");
   btnZip.classList.toggle("btn-wide", state === "done");
-  setText($("zipLabel"), zipLabel ?? (counts.done === 1 ? t.download : t.downloadAll));
+  setText($("zipLabel"), zipLabel ?? (counts.done === 1 || combined ? t.download : t.downloadAll));
   btnAgain.hidden = state !== "done";
   btnClear.hidden = running;
 
   let title = t.files;
-  if (state === "done") title = counts.done === 1 ? t.oneReady : t.manyReady(counts.done);
+  if (state === "done") title = counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
   setText($("filesTitle"), title);
 
   const parts = [];
   if (running) {
-    parts.push(conversionLabel(counts));
+    parts.push(join ? t.joining : conversionLabel(counts));
   } else {
     if (counts.analyzing) parts.push(t.analyzingCount(counts.analyzing));
     if (counts.pending) parts.push(t.pendingCount(counts.pending));
     if (counts.done && state !== "done") parts.push(t.readyCount(counts.done));
   }
+  if (combined && !running) parts.push(`${combined.name} · ${formatBytes(combined.blob.size)}`);
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
@@ -244,6 +260,7 @@ async function analyze(item) {
 
 function addFiles(files) {
   const wasEmpty = items.length === 0;
+  dropCombined();
   [...files].forEach((file, order) => {
     const rejection = validateFile(file, TOOL);
     const item = createItem(nextId++, file, rejection);
@@ -272,6 +289,8 @@ function removeItem(item) {
   animateRowOut(row);
   if (item === selected) selectItem(null);
   releaseUrls(item);
+  dropCombined();
+  updateAllRows();
   updateState();
   if (hadFocus) (items.length ? $("filesTitle") : $("btnBrowse")).focus();
 }
@@ -287,7 +306,11 @@ async function startConversion() {
   // Debe pedirse durante el clic; sin await porque solo OGG y AAC necesitan el contexto en marcha.
   if (TOOL === "audio") getAudioContext().resume().catch(console.warn);
 
-  await runQueue(
+  if (joining(current)) {
+    await joinPending(current, signal);
+    // Si llegó un archivo durante la unión (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
+    if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
+  } else await runQueue(
     items,
     async (item) => {
       // Además del aviso pasajero, quedan en la fila: cambian lo que el usuario se lleva.
@@ -339,8 +362,79 @@ async function startConversion() {
   if (signal.aborted) showToast(t.cancelled);
 }
 
+/** Une los pendientes en un solo audio, en el orden de la lista. Si un archivo falla, solo esa fila queda en error. */
+async function joinPending(current, signal) {
+  const { type } = FORMAT_MAP[current.format];
+  if (!(type === "mp3" || type === "wav" || current.encoders[type])) return showToast(t.joinNeedsFormat, "error");
+  // Sin lectura por partes (navegadores sin WebCodecs) no se puede unir: esas filas quedan en error y se pueden quitar.
+  for (const item of items) {
+    if (item.status === STATUS.PENDING && !item.streamed) Object.assign(item, { status: STATUS.ERROR, retryable: false, error: t.joinUnreadable });
+  }
+  const pending = items.filter((item) => item.status === STATUS.PENDING);
+  if (pending.length < 2) return;
+
+  let index = 0;
+  const show = (progress, stage) => {
+    const finishing = index === pending.length;
+    pending.forEach((item, position) => {
+      const active = finishing || position === index;
+      Object.assign(item, {
+        status: STATUS.CONVERTING,
+        progress: active ? progress : position < index ? 100 : 0,
+        stage: active ? stage : position < index ? t.ready : t.waiting,
+      });
+      updateRow(item);
+    });
+    updateState();
+  };
+  try {
+    const { joinAudio } = await loadVideoModule();
+    const parts = pending.map((item) => ({ file: item.file, trim: item.trim, sampleRate: item.meta.sampleRate }));
+    const result = await joinAudio(parts, current, {
+      signal,
+      onItem: (next) => {
+        index = next;
+        show(0, t.reading);
+      },
+      onProgress: show,
+    });
+    pending.forEach((item) => Object.assign(item, { status: STATUS.DONE, progress: 100, downloaded: false }));
+    combined = { ...result, name: `${t.joinedName}.${result.ext}`, url: URL.createObjectURL(result.blob), downloaded: false };
+  } catch (err) {
+    pending.forEach((item) => Object.assign(item, { status: STATUS.PENDING, progress: 0 }));
+    if (signal.aborted) return;
+    const message = err instanceof UserError ? err.message : t.conversionFailed;
+    if (index < pending.length) Object.assign(pending[index], { status: STATUS.ERROR, retryable: true, error: message });
+    else showToast(message, "error");
+  }
+}
+
+/** Cambiar la lista invalida el audio unido: sus archivos vuelven a estar pendientes. */
+function dropCombined() {
+  if (!combined) return;
+  URL.revokeObjectURL(combined.url);
+  combined = null;
+  for (const item of items) if (item.status === STATUS.DONE && !item.result) requeue(item);
+  if (selected) renderPlayer();
+}
+
+function moveUp(item) {
+  const index = items.indexOf(item);
+  if (index < 1) return;
+  items.splice(index - 1, 0, items.splice(index, 1)[0]);
+  rows.get(item.id).after(rows.get(items[index].id));
+  dropCombined();
+  updateAllRows();
+  updateState();
+  // Al llegar arriba, "Mover arriba" se oculta y el foco no debe perderse.
+  const row = rows.get(item.id);
+  const up = row.querySelector('[data-action="up"]');
+  (up.hidden ? row.querySelector('[data-action="remove"]') : up).focus({ preventScroll: true });
+}
+
 function convertAgain() {
-  if (hasUnsavedResults(items) && !confirm(t.confirmReconvert)) return;
+  if (hasUnsaved() && !confirm(t.confirmReconvert)) return;
+  dropCombined();
   for (const item of items) {
     if (item.status !== STATUS.DONE) continue;
     URL.revokeObjectURL(item.result.url);
@@ -367,7 +461,12 @@ function setZipLabel(text, clearAfter = 0) {
 }
 
 async function downloadAll() {
-  const done = items.filter((item) => item.status === STATUS.DONE);
+  if (combined) {
+    saveFile(combined.blob, combined.name);
+    combined.downloaded = true;
+    return setZipLabel(t.downloaded, ZIP_DONE_MS);
+  }
+  const done = items.filter((item) => item.status === STATUS.DONE && item.result);
   if (done.length === 1) {
     downloadItem(done[0]);
     return setZipLabel(t.downloaded, ZIP_DONE_MS);
@@ -400,8 +499,8 @@ async function downloadAll() {
 const source = () => sourceRadios.find((radio) => radio.checked).value;
 
 function playerMetaText(item) {
-  if (source() === "converted" && item.result) {
-    const { format, sampleRate, channels, blob, width, height } = item.result;
+  if (source() === "converted" && outputOf(item)) {
+    const { format, sampleRate, channels, blob, width, height } = outputOf(item);
     if (TOOL === "video") return `${format} · ${width}×${height} · ${formatBytes(blob.size)}`;
     return `${format} · ${sampleRateLabel(sampleRate)} · ${channelsLabel(channels)} · ${formatBytes(blob.size)}`;
   }
@@ -415,11 +514,11 @@ function renderPlayer() {
   $("player").hidden = !item;
   if (!item) return;
 
-  if (!item.result && source() === "converted") {
+  if (!outputOf(item) && source() === "converted") {
     sourceRadios[0].checked = true;
     loadAudio();
   }
-  $("playerCompare").hidden = !item.result;
+  $("playerCompare").hidden = !outputOf(item);
   $("playerName").textContent = item.file.name;
   $("playerName").title = item.file.name;
   $("playerMeta").textContent = playerMetaText(item);
@@ -442,6 +541,9 @@ function setTrim(which) {
     if (!item.downloaded && !confirm(t.confirmReconvert)) return;
     URL.revokeObjectURL(item.result.url);
     requeue(item);
+  } else if (combined && item.status === STATUS.DONE) {
+    if (!combined.downloaded && !confirm(t.confirmReconvert)) return;
+    dropCombined();
   }
   item.trim = trim;
   updateRow(item);
@@ -456,8 +558,8 @@ function loadAudio(time = 0, resume = false) {
     audio.load();
     return;
   }
-  if (source() === "converted" && item.result) {
-    audio.src = item.result.url;
+  if (source() === "converted" && outputOf(item)) {
+    audio.src = outputOf(item).url;
   } else {
     item.originalUrl ??= URL.createObjectURL(item.file);
     audio.src = item.originalUrl;
@@ -475,7 +577,7 @@ function loadAudio(time = 0, resume = false) {
 function selectItem(item, { play = false } = {}) {
   const previous = selected;
   selected = item;
-  sourceRadios[item?.result ? 1 : 0].checked = true;
+  sourceRadios[outputOf(item) ? 1 : 0].checked = true;
   seek.value = 0;
   seek.style.setProperty("--pos", "0%");
   $("playerCurrent").textContent = "0:00";
@@ -512,6 +614,7 @@ settings.controls.forEach((element) => {
     settings.sync();
     settings.save();
     updateAllRows();
+    updateState();
   });
 });
 
@@ -522,6 +625,9 @@ queueList.addEventListener("click", (event) => {
   if (!item) return;
 
   switch (button.dataset.action) {
+    case "up":
+      moveUp(item);
+      break;
     case "play":
       if (item === selected) togglePlay();
       else selectItem(item, { play: true });
@@ -535,9 +641,11 @@ queueList.addEventListener("click", (event) => {
       updateRow(item);
       updateState();
       break;
-    case "remove":
-      if (!hasUnsavedResults([item]) || confirm(t.confirmRemove)) removeItem(item);
+    case "remove": {
+      const losesResult = item.result ? hasUnsavedResults([item]) : Boolean(combined && item.status === STATUS.DONE && !combined.downloaded);
+      if (!losesResult || confirm(t.confirmRemove)) removeItem(item);
       break;
+    }
   }
 });
 
@@ -549,7 +657,7 @@ btnCancel.addEventListener("click", (event) => {
 btnZip.addEventListener("click", downloadAll);
 btnAgain.addEventListener("click", convertAgain);
 btnClear.addEventListener("click", () => {
-  if (hasUnsavedResults(items) && !confirm(t.confirmRestart)) return;
+  if (hasUnsaved() && !confirm(t.confirmRestart)) return;
   [...items].forEach(removeItem);
   setZipLabel(null);
   $("btnBrowse").focus();
@@ -598,7 +706,7 @@ audio.addEventListener("error", () => {
 });
 
 addEventListener("beforeunload", (event) => {
-  if (converting || hasUnsavedResults(items)) event.preventDefault();
+  if (converting || hasUnsaved()) event.preventDefault();
 });
 
 // ==================== INICIO ====================

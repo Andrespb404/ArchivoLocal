@@ -363,6 +363,47 @@ export const conversions = [
     },
   },
   {
+    id: 'join-audio',
+    tool: 'audio',
+    format: 'mp3',
+    join: true,
+    slugs: { es: 'unir-audio', en: 'join-audio' },
+    es: {
+      name: 'Unir audios',
+      title: 'Unir audios y MP3 gratis y sin registro | AudioLocal',
+      description: 'Junta varios MP3, WAV, M4A o notas de voz en un solo archivo, en el orden que elijas. Gratis, en tu navegador y sin subir nada.',
+      h1: 'Unir audios gratis, sin registro',
+      intro: 'Agrega los archivos, ordénalos con "Mover arriba" y pulsa Unir. Cada uno puede llevar su propio recorte, y el resultado sale en un solo archivo.',
+      when: [
+        'Tienes varias notas de voz de una misma conversación y quieres un solo archivo.',
+        'Quieres juntar canciones o fragmentos en una mezcla continua.',
+        'Una grabación quedó partida en varios archivos.',
+      ],
+      expect: 'Los archivos pueden tener formatos, frecuencias y canales distintos: se igualan antes de unirlos. Puedes normalizar el volumen y agregar fundidos al inicio y al final del resultado. Funciona en navegadores actuales como Chrome o Edge.',
+      faq: [
+        { question: '¿Cuántos archivos puedo unir?', answer: 'Los que quieras. Todo se procesa en tu dispositivo, así que con audios muy largos tarda más y usa más memoria.' },
+        { question: '¿Se pierde calidad al unir?', answer: 'Con WAV, no. Con MP3, OGG o AAC, el audio unido se codifica una vez con la calidad que elijas.' },
+      ],
+    },
+    en: {
+      name: 'Join audio',
+      title: 'Join audio and MP3 files for free, with no sign-up | AudioLocal',
+      description: 'Combine several MP3, WAV, M4A or voice notes into one file, in the order you choose. Free, in your browser, with nothing uploaded.',
+      h1: 'Join audio files for free, with no sign-up',
+      intro: 'Add the files, order them with "Move up" and press Join. Each one can keep its own trim, and the result is a single file.',
+      when: [
+        'You have several voice notes from one conversation and want a single file.',
+        'You want to put songs or clips together into one continuous mix.',
+        'A recording got split into several files.',
+      ],
+      expect: 'The files can have different formats, sample rates and channels: they are matched before joining. You can normalize the volume and add fades at the start and end of the result. It works in current browsers such as Chrome or Edge.',
+      faq: [
+        { question: 'How many files can I join?', answer: 'As many as you like. Everything runs on your device, so very long audio takes longer and uses more memory.' },
+        { question: 'Do I lose quality when joining?', answer: 'With WAV, no. With MP3, OGG or AAC, the joined audio is encoded once at the quality you choose.' },
+      ],
+    },
+  },
+  {
     id: 'mov-mp4',
     tool: 'video',
     format: 'mp4',

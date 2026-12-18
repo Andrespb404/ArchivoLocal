@@ -22,7 +22,7 @@ import {
   getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate } from "./audio.js";
+import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate, wavData, wavHeader } from "./audio.js";
 import { PART_SIZE, writeAt } from "./blob-parts.js";
 import { t } from "./messages.js";
 import { UserError } from "./shared-ui.js";
@@ -335,4 +335,50 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
     input.dispose();
     pcmInput?.dispose();
   }
+}
+
+const WAV_MAX_DATA = 0xffffffff - 36; // Un WAV normal guarda su tamaño en 32 bits: unas 6 horas en estéreo a 48 kHz
+
+/**
+ * Une varios audios en uno, en el orden dado. Cada parte, con su recorte, pasa a WAV de 16 bits con la misma frecuencia
+ * y canales; se juntan sin copiar los datos, y el WAV unido se convierte como cualquier archivo (formato, normalizar, fundidos).
+ * `onItem(i)` avisa qué parte se procesa; `onItem(parts.length)`, que empieza la conversión final.
+ */
+export async function joinAudio(parts, settings, { onItem = () => {}, onProgress = () => {}, signal } = {}) {
+  const formatInfo = FORMAT_MAP[settings.format] ?? FORMAT_MAP.mp3_256;
+  const rate = targetSampleRate(settings, Math.max(...parts.map((part) => part.sampleRate || 48000)), formatInfo);
+  const channels = settings.channels;
+  const pieces = [];
+  for (const [index, part] of parts.entries()) {
+    onItem(index);
+    const input = openInput(part.file);
+    try {
+      const { blob } = await runConversion(
+        {
+          input,
+          format: new WavOutputFormat(),
+          video: { discard: true },
+          audio: { codec: "pcm-s16", sampleRate: rate, numberOfChannels: channels },
+          tags: {},
+          ...(part.trim ? { trim: part.trim } : {}),
+        },
+        "audio/wav",
+        { onProgress, signal },
+        t.extracting,
+      );
+      const piece = await wavData(blob);
+      if (piece.bits !== 16 || piece.channels !== channels || piece.sampleRate !== rate) throw new Error(`WAV inesperado: ${JSON.stringify(piece)}`);
+      pieces.push(blob.slice(piece.offset, piece.offset + piece.length));
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      throw friendlyError(err);
+    } finally {
+      input.dispose();
+    }
+  }
+  onItem(parts.length);
+  const bytes = pieces.reduce((sum, piece) => sum + piece.size, 0);
+  if (bytes > WAV_MAX_DATA) throw new UserError(t.joinTooLong);
+  const joined = new Blob([wavHeader(bytes, channels, rate), ...pieces], { type: "audio/wav" });
+  return extractAudio(joined, { ...settings, trim: null, keepSampleRate: true }, { onProgress, signal });
 }

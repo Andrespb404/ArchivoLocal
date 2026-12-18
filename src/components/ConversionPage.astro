@@ -24,7 +24,7 @@ const path = conversionPath(conversion, lang);
   ogImageAlt={page.name}
   jsonLd={appJsonLd(lang, new URL(path, Astro.site).href, page.description)}
 >
-  <ConverterTool lang={lang} tool={conversion.tool} title={page.h1} preset={conversion.format} presetQuality={conversion.quality} presetRotate={conversion.rotate} presetMute={conversion.mute} />
+  <ConverterTool lang={lang} tool={conversion.tool} title={page.h1} preset={conversion.format} presetQuality={conversion.quality} presetRotate={conversion.rotate} presetMute={conversion.mute} presetJoin={conversion.join} />
   <Coffee lang={lang} />
 
   <section class="card prose reveal info">
