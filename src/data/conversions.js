@@ -381,7 +381,7 @@ export const conversions = [
       ],
       expect: 'Los archivos pueden tener formatos, frecuencias y canales distintos: se igualan antes de unirlos. Puedes normalizar el volumen y agregar fundidos al inicio y al final del resultado. Funciona en navegadores actuales como Chrome o Edge.',
       faq: [
-        { question: '¿Cuántos archivos puedo unir?', answer: 'Los que quieras, siempre que el resultado dure menos de unas 6 horas. Todo se procesa en tu dispositivo, así que los audios muy largos tardan más.' },
+        { question: '¿Cuántos archivos puedo unir?', answer: 'Los que quieras. Todo se procesa en tu dispositivo, así que con audios muy largos tarda más y usa más memoria.' },
         { question: '¿Se pierde calidad al unir?', answer: 'Con WAV, no. Con MP3, OGG o AAC, el audio unido se codifica una vez con la calidad que elijas.' },
       ],
     },
@@ -398,7 +398,7 @@ export const conversions = [
       ],
       expect: 'The files can have different formats, sample rates and channels: they are matched before joining. You can normalize the volume and add fades at the start and end of the result. It works in current browsers such as Chrome or Edge.',
       faq: [
-        { question: 'How many files can I join?', answer: 'As many as you like, as long as the result is under about 6 hours. Everything runs on your device, so very long audio takes longer.' },
+        { question: 'How many files can I join?', answer: 'As many as you like. Everything runs on your device, so very long audio takes longer and uses more memory.' },
         { question: 'Do I lose quality when joining?', answer: 'With WAV, no. With MP3, OGG or AAC, the joined audio is encoded once at the quality you choose.' },
       ],
     },
