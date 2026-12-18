@@ -666,7 +666,7 @@ export const conversions = [
         'Un video sale de cabeza en la computadora o en la tele.',
         'Necesitas pasar un video horizontal a vertical, o al revés.',
       ],
-      expect: 'En MP4 con la calidad "Igual", el giro se guarda como una indicación dentro del archivo: es instantáneo, no pierde calidad y los reproductores actuales la respetan. En WebM, o con otra calidad, la imagen se recodifica ya girada.',
+      expect: 'En MP4 con la calidad "Igual", el giro se guarda como una indicación dentro del archivo: es casi instantáneo, no pierde calidad y los reproductores actuales la respetan. En WebM, o con otra calidad, la imagen se recodifica ya girada.',
       faq: [
         { question: '¿Puedo girarlo y recortarlo a la vez?', answer: 'Sí. Marca el recorte en el reproductor y elige el giro antes de convertir.' },
         { question: 'Un programa lo sigue mostrando de lado, ¿qué hago?', answer: 'Algunos programas antiguos ignoran la indicación de giro. Conviértelo de nuevo con calidad Alta: la imagen se recodifica ya girada y se ve bien en todas partes.' },
@@ -683,7 +683,7 @@ export const conversions = [
         'A video plays upside down on your computer or TV.',
         'You need to turn a landscape video into portrait, or the other way around.',
       ],
-      expect: 'In MP4 with "Same" quality, the rotation is stored as a flag inside the file: it\'s instant, loses no quality and current players respect it. In WebM, or at another quality, the picture is re-encoded already rotated.',
+      expect: 'In MP4 with "Same" quality, the rotation is stored as a flag inside the file: it\'s nearly instant, loses no quality and current players respect it. In WebM, or at another quality, the picture is re-encoded already rotated.',
       faq: [
         { question: 'Can I rotate and trim at the same time?', answer: 'Yes. Mark the trim in the player and choose the rotation before converting.' },
         { question: 'A program still shows it sideways. What can I do?', answer: 'Some older programs ignore the rotation flag. Convert it again with High quality: the picture is re-encoded already rotated and looks right everywhere.' },
