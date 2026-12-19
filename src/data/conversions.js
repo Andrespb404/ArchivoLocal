@@ -1,7 +1,9 @@
 // Una entrada por página de conversión. Cada una necesita contenido propio: evita agregar variantes casi iguales.
+// `updated` es la fecha que ve Google en el sitemap: cámbiala solo cuando cambie el contenido de esa página.
 export const conversions = [
   {
     id: 'mp3-wav',
+    updated: '2026-11-06',
     tool: 'audio',
     format: 'wav',
     slugs: { es: 'mp3-a-wav', en: 'mp3-to-wav' },
@@ -42,6 +44,7 @@ export const conversions = [
   },
   {
     id: 'wav-mp3',
+    updated: '2026-11-06',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'wav-a-mp3', en: 'wav-to-mp3' },
@@ -82,6 +85,7 @@ export const conversions = [
   },
   {
     id: 'm4a-mp3',
+    updated: '2026-11-06',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'm4a-a-mp3', en: 'm4a-to-mp3' },
@@ -122,6 +126,7 @@ export const conversions = [
   },
   {
     id: 'flac-mp3',
+    updated: '2026-11-09',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'flac-a-mp3', en: 'flac-to-mp3' },
@@ -162,6 +167,7 @@ export const conversions = [
   },
   {
     id: 'ogg-mp3',
+    updated: '2026-11-06',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'ogg-a-mp3', en: 'ogg-to-mp3' },
@@ -202,6 +208,7 @@ export const conversions = [
   },
   {
     id: 'aac-mp3',
+    updated: '2026-11-06',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'aac-a-mp3', en: 'aac-to-mp3' },
@@ -242,6 +249,7 @@ export const conversions = [
   },
   {
     id: 'mp4-mp3',
+    updated: '2026-11-06',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'mp4-a-mp3', en: 'mp4-to-mp3' },
@@ -282,6 +290,7 @@ export const conversions = [
   },
   {
     id: 'trim-audio',
+    updated: '2026-12-18',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'recortar-audio', en: 'trim-audio' },
@@ -324,6 +333,7 @@ export const conversions = [
   },
   {
     id: 'whatsapp-audio-mp3',
+    updated: '2026-11-10',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'audio-de-whatsapp-a-mp3', en: 'whatsapp-audio-to-mp3' },
@@ -364,6 +374,7 @@ export const conversions = [
   },
   {
     id: 'join-audio',
+    updated: '2026-12-18',
     tool: 'audio',
     format: 'mp3',
     join: true,
@@ -405,6 +416,7 @@ export const conversions = [
   },
   {
     id: 'mov-mp4',
+    updated: '2026-11-06',
     tool: 'video',
     format: 'mp4',
     slugs: { es: 'mov-a-mp4', en: 'mov-to-mp4' },
@@ -445,6 +457,7 @@ export const conversions = [
   },
   {
     id: 'webm-mp4',
+    updated: '2026-11-06',
     tool: 'video',
     format: 'mp4',
     slugs: { es: 'webm-a-mp4', en: 'webm-to-mp4' },
@@ -485,6 +498,7 @@ export const conversions = [
   },
   {
     id: 'compress-video',
+    updated: '2026-11-06',
     tool: 'video',
     format: 'mp4',
     quality: 'medium',
@@ -526,6 +540,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
+    updated: '2026-11-10',
     tool: 'video',
     format: 'mp4',
     quality: 'same',
@@ -567,6 +582,7 @@ export const conversions = [
   },
   {
     id: 'whatsapp-video',
+    updated: '2026-11-10',
     tool: 'video',
     format: 'mp4',
     quality: 'medium',
@@ -608,6 +624,7 @@ export const conversions = [
   },
   {
     id: 'email-video',
+    updated: '2026-11-10',
     tool: 'video',
     format: 'mp4',
     quality: 'low',
@@ -649,6 +666,7 @@ export const conversions = [
   },
   {
     id: 'mute-video',
+    updated: '2026-12-18',
     tool: 'video',
     format: 'mp4',
     quality: 'same',
@@ -691,6 +709,7 @@ export const conversions = [
   },
   {
     id: 'rotate-video',
+    updated: '2026-12-18',
     tool: 'video',
     format: 'mp4',
     quality: 'same',
@@ -733,6 +752,7 @@ export const conversions = [
   },
   {
     id: 'pdf-jpg',
+    updated: '2026-11-06',
     tool: 'pdf',
     format: 'to-images',
     slugs: { es: 'pdf-a-jpg', en: 'pdf-to-jpg' },
@@ -773,6 +793,7 @@ export const conversions = [
   },
   {
     id: 'jpg-pdf',
+    updated: '2026-11-06',
     tool: 'pdf',
     format: 'from-images',
     slugs: { es: 'jpg-a-pdf', en: 'jpg-to-pdf' },
@@ -813,6 +834,7 @@ export const conversions = [
   },
   {
     id: 'merge-pdf',
+    updated: '2026-11-06',
     tool: 'pdf',
     format: 'merge',
     slugs: { es: 'unir-pdf', en: 'merge-pdf' },
@@ -853,6 +875,7 @@ export const conversions = [
   },
   {
     id: 'split-pdf',
+    updated: '2026-11-06',
     tool: 'pdf',
     format: 'split',
     slugs: { es: 'dividir-pdf', en: 'split-pdf' },
@@ -893,6 +916,7 @@ export const conversions = [
   },
   {
     id: 'compress-pdf',
+    updated: '2026-11-10',
     tool: 'pdf',
     format: 'compress',
     slugs: { es: 'comprimir-pdf', en: 'compress-pdf' },
@@ -933,6 +957,7 @@ export const conversions = [
   },
   {
     id: 'rotate-pdf',
+    updated: '2026-12-01',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'rotar-pdf', en: 'rotate-pdf' },
@@ -973,6 +998,7 @@ export const conversions = [
   },
   {
     id: 'organize-pdf',
+    updated: '2026-12-01',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'ordenar-pdf', en: 'organize-pdf' },
@@ -1013,6 +1039,7 @@ export const conversions = [
   },
   {
     id: 'number-pdf',
+    updated: '2026-12-01',
     tool: 'pdf',
     format: 'number',
     slugs: { es: 'numerar-paginas-pdf', en: 'add-page-numbers-pdf' },
@@ -1053,6 +1080,7 @@ export const conversions = [
   },
   {
     id: 'protect-pdf',
+    updated: '2026-12-01',
     tool: 'pdf',
     format: 'protect',
     slugs: { es: 'proteger-pdf', en: 'protect-pdf' },
@@ -1093,6 +1121,7 @@ export const conversions = [
   },
   {
     id: 'unlock-pdf',
+    updated: '2026-12-01',
     tool: 'pdf',
     format: 'unlock',
     slugs: { es: 'desbloquear-pdf', en: 'unlock-pdf' },

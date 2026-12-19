@@ -4,27 +4,41 @@ import { ui } from '../i18n/ui.js';
 
 const { lang, tool = 'audio', current } = Astro.props;
 const text = ui[lang];
+// La portada enlaza todas las herramientas: es la página que más visita Google, y desde ahí llega a las demás.
+const isHome = tool === 'audio' && !current;
+const groups = isHome ? ['audio', 'video', 'pdf'] : [tool];
 ---
 
 <nav class="links card reveal" aria-labelledby="otherConversions">
   <h2 class="section-title" id="otherConversions">{current ? text.otherConversions : text.popularConversions}</h2>
-  <ul>
-    {
-      conversionsFor(tool)
-        .filter((conversion) => conversion.id !== current)
-        .map((conversion) => (
-          <li>
-            <a href={conversionPath(conversion, lang)}>{conversion[lang].name}</a>
-          </li>
-        ))
-    }
-    {current && <li><a href={text.tools[tool].path}>{text.tools[tool].allLink}</a></li>}
-  </ul>
+  {
+    groups.map((group) => (
+      <>
+        {isHome && <h3>{text.nav.find((link) => link.id === group).label}</h3>}
+        <ul>
+          {conversionsFor(group)
+            .filter((conversion) => conversion.id !== current)
+            .map((conversion) => (
+              <li>
+                <a href={conversionPath(conversion, lang)}>{conversion[lang].name}</a>
+              </li>
+            ))}
+          {current && <li><a href={text.tools[tool].path}>{text.tools[tool].allLink}</a></li>}
+        </ul>
+      </>
+    ))
+  }
 </nav>
 
 <style>
   .links {
     margin-top: 16px;
+  }
+
+  h3 {
+    margin-top: 16px;
+    font-size: 1.0625rem;
+    font-weight: 600;
   }
 
   ul {
@@ -34,6 +48,10 @@ const text = ui[lang];
     margin-top: 8px;
     padding: 0;
     list-style: none;
+  }
+
+  h3 + ul {
+    margin-top: 0;
   }
 
   a {

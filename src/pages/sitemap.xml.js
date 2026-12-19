@@ -1,10 +1,32 @@
 import { conversionPath, conversions } from '../data/conversions.js';
 
-const staticPaths = ['/', '/video.html', '/pdf.html', '/about.html', '/privacy.html', '/terms.html', '/licenses.html', '/en.html', '/en/video.html', '/en/pdf.html', '/en/about.html', '/en/privacy.html', '/en/terms.html', '/en/licenses.html'];
+// Fecha del último cambio de contenido de cada página fija. Google deja de hacerle caso si no es real: cámbiala solo cuando cambie la página.
+const staticPages = {
+  '/': '2026-12-19',
+  '/video.html': '2026-11-06',
+  '/pdf.html': '2026-12-01',
+  '/about.html': '2026-12-01',
+  '/privacy.html': '2026-11-10',
+  '/terms.html': '2026-11-06',
+  '/licenses.html': '2026-11-07',
+  '/en.html': '2026-12-19',
+  '/en/video.html': '2026-11-06',
+  '/en/pdf.html': '2026-12-01',
+  '/en/about.html': '2026-12-01',
+  '/en/privacy.html': '2026-11-10',
+  '/en/terms.html': '2026-11-06',
+  '/en/licenses.html': '2026-11-07',
+};
 
 export function GET({ site }) {
-  const paths = [...staticPaths, ...conversions.flatMap((conversion) => [conversionPath(conversion, 'es'), conversionPath(conversion, 'en')])];
-  const urls = paths.map((path) => `  <url><loc>${new URL(path, site).href}</loc></url>`).join('\n');
+  const pages = [
+    ...Object.entries(staticPages),
+    ...conversions.flatMap((conversion) => [
+      [conversionPath(conversion, 'es'), conversion.updated],
+      [conversionPath(conversion, 'en'), conversion.updated],
+    ]),
+  ];
+  const urls = pages.map(([path, updated]) => `  <url><loc>${new URL(path, site).href}</loc><lastmod>${updated}</lastmod></url>`).join('\n');
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`, {
     headers: { 'Content-Type': 'application/xml' },
   });
