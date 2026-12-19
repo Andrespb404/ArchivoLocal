@@ -19,8 +19,15 @@ const links = text.nav;
   <nav aria-label={text.navLabel}>
     {
       links.map((link) => (
-        <a href={link.href} class:list={{ active: active === link.id }} aria-current={active === link.id ? 'page' : undefined}>
+        <a
+          href={link.href}
+          class:list={{ active: active === link.id, donate: link.external }}
+          aria-current={active === link.id ? 'page' : undefined}
+          target={link.external ? '_blank' : undefined}
+          rel={link.external ? 'noopener' : undefined}
+        >
           {link.label}
+          {link.external && <span class="sr-only">{text.newTab}</span>}
           {active === link.id && <span class="nav-line" />}
         </a>
       ))
@@ -90,6 +97,10 @@ const links = text.nav;
     transition: color 0.15s;
   }
 
+  nav a.donate {
+    color: var(--coffee);
+  }
+
   /* Línea que crece al pasar el mouse. */
   nav a::after {
     content: '';
@@ -127,7 +138,7 @@ const links = text.nav;
     view-transition-name: nav-line;
   }
 
-  @media (max-width: 559px) {
+  @media (max-width: 599px) {
     .site-header {
       padding: 12px 0;
     }
