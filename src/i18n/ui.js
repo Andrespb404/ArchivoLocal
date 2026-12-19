@@ -8,6 +8,7 @@ export const ui = {
       { id: 'video', href: '/video.html', label: 'Video' },
       { id: 'pdf', href: '/pdf.html', label: 'PDF' },
       { id: 'about', href: '/about.html', label: 'Acerca de' },
+      { id: 'donate', href: 'https://ko-fi.com/audiolocal', label: 'Apoyar', external: true },
     ],
     footerNav: [
       { href: '/privacy.html', label: 'Privacidad' },
@@ -44,7 +45,7 @@ export const ui = {
     coffee: 'Invítame un café',
     newTab: '(se abre en una pestaña nueva)',
     coffeeTitle: '¿Te fue útil?',
-    coffeeText: 'AudioLocal es gratis, sin anuncios y sin registro.',
+    coffeeText: 'AudioLocal lo mantiene una sola persona, sin anuncios. Si te ahorró tiempo, puedes apoyarlo desde 1 USD.',
     processedHere: 'Procesado en tu dispositivo',
     dropzone: {
       label: 'Agregar archivos',
@@ -254,6 +255,7 @@ export const ui = {
       { id: 'video', href: '/en/video.html', label: 'Video' },
       { id: 'pdf', href: '/en/pdf.html', label: 'PDF' },
       { id: 'about', href: '/en/about.html', label: 'About' },
+      { id: 'donate', href: 'https://ko-fi.com/audiolocal', label: 'Donate', external: true },
     ],
     footerNav: [
       { href: '/en/privacy.html', label: 'Privacy' },
@@ -290,7 +292,7 @@ export const ui = {
     coffee: 'Buy me a coffee',
     newTab: '(opens in a new tab)',
     coffeeTitle: 'Did it help?',
-    coffeeText: 'AudioLocal is free, with no ads and no sign-up.',
+    coffeeText: 'One person runs AudioLocal, with no ads. If it saved you time, you can support it from $1.',
     processedHere: 'Processed on your device',
     dropzone: {
       label: 'Add files',
