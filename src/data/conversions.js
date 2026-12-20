@@ -9,7 +9,7 @@ export const conversions = [
     slugs: { es: 'mp3-a-wav', en: 'mp3-to-wav' },
     es: {
       name: 'MP3 a WAV',
-      title: 'Convertir MP3 a WAV gratis y sin registro | AudioLocal',
+      title: 'Convertir MP3 a WAV gratis y sin registro | ArchivoLocal',
       description: 'Convierte MP3 a WAV en tu navegador, gratis y por lotes. Tus archivos no se suben y funciona sin conexión una vez abierta.',
       h1: 'Convertir MP3 a WAV gratis, sin registro',
       intro: 'Pasa tus MP3 a WAV sin instalar nada. La conversión ocurre en tu navegador, así que el audio nunca sale de tu equipo.',
@@ -26,7 +26,7 @@ export const conversions = [
     },
     en: {
       name: 'MP3 to WAV',
-      title: 'Convert MP3 to WAV for free, with no sign-up | AudioLocal',
+      title: 'Convert MP3 to WAV for free, with no sign-up | ArchivoLocal',
       description: 'Convert MP3 to WAV in your browser, free and in batches. Your files are never uploaded, and it works offline once opened.',
       h1: 'Convert MP3 to WAV for free, with no sign-up',
       intro: 'Turn your MP3 files into WAV without installing anything. The conversion runs in your browser, so the audio never leaves your device.',
@@ -50,7 +50,7 @@ export const conversions = [
     slugs: { es: 'wav-a-mp3', en: 'wav-to-mp3' },
     es: {
       name: 'WAV a MP3',
-      title: 'Convertir WAV a MP3 gratis y sin registro | AudioLocal',
+      title: 'Convertir WAV a MP3 gratis y sin registro | ArchivoLocal',
       description: 'Convierte WAV a MP3 a 128, 256 o 320 kbps en tu navegador. Gratis, por lotes y sin subir tus archivos a ningún servidor.',
       h1: 'Convertir WAV a MP3 gratis, sin registro',
       intro: 'Reduce el tamaño de tus grabaciones sin instalar nada. Elige la calidad y convierte varios archivos a la vez, directamente en tu navegador.',
@@ -62,12 +62,12 @@ export const conversions = [
       expect: 'El MP3 ocupa mucho menos porque descarta parte de la información. Conserva tu WAV si vas a seguir editando: a 320 kbps la diferencia es difícil de notar, pero no es reversible.',
       faq: [
         { question: '¿Qué calidad de MP3 elijo?', answer: '128 kbps suele alcanzar para voz, 256 kbps es un buen equilibrio para música y 320 kbps da la mayor calidad a cambio de más tamaño.' },
-        { question: '¿Cuánto pesa el MP3 resultante?', answer: 'Un minuto a 128 kbps ocupa cerca de 1 MB y a 320 kbps cerca de 2,4 MB. AudioLocal muestra una estimación antes de convertir.' },
+        { question: '¿Cuánto pesa el MP3 resultante?', answer: 'Un minuto a 128 kbps ocupa cerca de 1 MB y a 320 kbps cerca de 2,4 MB. ArchivoLocal muestra una estimación antes de convertir.' },
       ],
     },
     en: {
       name: 'WAV to MP3',
-      title: 'Convert WAV to MP3 for free, with no sign-up | AudioLocal',
+      title: 'Convert WAV to MP3 for free, with no sign-up | ArchivoLocal',
       description: 'Convert WAV to MP3 at 128, 256 or 320 kbps in your browser. Free, in batches, and your files are never uploaded.',
       h1: 'Convert WAV to MP3 for free, with no sign-up',
       intro: 'Shrink your recordings without installing anything. Pick a quality and convert several files at once, right in your browser.',
@@ -79,7 +79,7 @@ export const conversions = [
       expect: 'MP3 takes far less space because it discards some information. Keep your WAV if you plan to edit further: at 320 kbps the difference is hard to hear, but it can\'t be undone.',
       faq: [
         { question: 'Which MP3 quality should I choose?', answer: '128 kbps is usually enough for speech, 256 kbps is a good balance for music, and 320 kbps gives the highest quality at a larger size.' },
-        { question: 'How big will the MP3 be?', answer: 'One minute takes about 1 MB at 128 kbps and about 2.4 MB at 320 kbps. AudioLocal shows an estimate before converting.' },
+        { question: 'How big will the MP3 be?', answer: 'One minute takes about 1 MB at 128 kbps and about 2.4 MB at 320 kbps. ArchivoLocal shows an estimate before converting.' },
       ],
     },
   },
@@ -91,7 +91,7 @@ export const conversions = [
     slugs: { es: 'm4a-a-mp3', en: 'm4a-to-mp3' },
     es: {
       name: 'M4A a MP3',
-      title: 'Convertir M4A a MP3 gratis y sin registro | AudioLocal',
+      title: 'Convertir M4A a MP3 gratis y sin registro | ArchivoLocal',
       description: 'Convierte M4A a MP3 en tu navegador, ideal para notas de voz y audios del celular. Gratis, por lotes y sin subir archivos.',
       h1: 'Convertir M4A a MP3 gratis, sin registro',
       intro: 'Muchas grabadoras de celular guardan en M4A. Pásalos a MP3 sin enviar tus grabaciones a ningún servidor, algo importante cuando son conversaciones privadas.',
@@ -102,13 +102,13 @@ export const conversions = [
       ],
       expect: 'Como M4A y MP3 comprimen con pérdida, convertir entre ellos no mejora la calidad y puede reducirla un poco. Para voz, 128 kbps suele ser suficiente. Los archivos con protección DRM no se pueden convertir.',
       faq: [
-        { question: '¿Puedo convertir notas de voz del iPhone?', answer: 'Sí, si las exportas como M4A a tu dispositivo y tu navegador puede leerlas. Si no puede, AudioLocal te lo indica en la lista.' },
+        { question: '¿Puedo convertir notas de voz del iPhone?', answer: 'Sí, si las exportas como M4A a tu dispositivo y tu navegador puede leerlas. Si no puede, ArchivoLocal te lo indica en la lista.' },
         { question: '¿Mis grabaciones se suben a algún lado?', answer: 'No. El navegador hace toda la conversión en tu equipo. Puedes comprobarlo activando el modo avión con la página abierta.' },
       ],
     },
     en: {
       name: 'M4A to MP3',
-      title: 'Convert M4A to MP3 for free, with no sign-up | AudioLocal',
+      title: 'Convert M4A to MP3 for free, with no sign-up | ArchivoLocal',
       description: 'Convert M4A to MP3 in your browser, ideal for voice memos and phone recordings. Free, in batches, and with no uploads.',
       h1: 'Convert M4A to MP3 for free, with no sign-up',
       intro: 'Many phone recorders save as M4A. Turn those files into MP3 without sending your recordings to a server, which matters when they are private conversations.',
@@ -119,7 +119,7 @@ export const conversions = [
       ],
       expect: 'M4A and MP3 are both lossy, so converting between them won\'t improve quality and may lower it slightly. For speech, 128 kbps is usually enough. DRM-protected files can\'t be converted.',
       faq: [
-        { question: 'Can I convert iPhone voice memos?', answer: 'Yes, if you export them to your device as M4A and your browser can read them. If it can\'t, AudioLocal tells you in the list.' },
+        { question: 'Can I convert iPhone voice memos?', answer: 'Yes, if you export them to your device as M4A and your browser can read them. If it can\'t, ArchivoLocal tells you in the list.' },
         { question: 'Are my recordings uploaded anywhere?', answer: 'No. Your browser does all the work on your device. You can check by turning on airplane mode with the page open.' },
       ],
     },
@@ -132,7 +132,7 @@ export const conversions = [
     slugs: { es: 'flac-a-mp3', en: 'flac-to-mp3' },
     es: {
       name: 'FLAC a MP3',
-      title: 'Convertir FLAC a MP3 gratis y sin registro | AudioLocal',
+      title: 'Convertir FLAC a MP3 gratis y sin registro | ArchivoLocal',
       description: 'Convierte FLAC a MP3 de hasta 320 kbps en tu navegador. Gratis, por lotes y sin subir tu música a ningún servidor.',
       h1: 'Convertir FLAC a MP3 gratis, sin registro',
       intro: 'Lleva tu música en FLAC a un formato más liviano y compatible, sin instalar programas y sin subirla a ningún sitio.',
@@ -149,7 +149,7 @@ export const conversions = [
     },
     en: {
       name: 'FLAC to MP3',
-      title: 'Convert FLAC to MP3 for free, with no sign-up | AudioLocal',
+      title: 'Convert FLAC to MP3 for free, with no sign-up | ArchivoLocal',
       description: 'Convert FLAC to MP3 at up to 320 kbps in your browser. Free, in batches, and your music is never uploaded.',
       h1: 'Convert FLAC to MP3 for free, with no sign-up',
       intro: 'Move your FLAC music to a lighter, more compatible format, with nothing to install and nothing to upload.',
@@ -173,7 +173,7 @@ export const conversions = [
     slugs: { es: 'ogg-a-mp3', en: 'ogg-to-mp3' },
     es: {
       name: 'OGG a MP3',
-      title: 'Convertir OGG a MP3 gratis y sin registro | AudioLocal',
+      title: 'Convertir OGG a MP3 gratis y sin registro | ArchivoLocal',
       description: 'Convierte OGG a MP3 en tu navegador, incluidos muchos audios de apps de mensajería. Gratis, por lotes y sin subir archivos.',
       h1: 'Convertir OGG a MP3 gratis, sin registro',
       intro: 'OGG es habitual en notas de voz de apps de mensajería y en algunos juegos, pero no todos los programas lo abren. Conviértelo a MP3 sin que el audio salga de tu equipo.',
@@ -185,12 +185,12 @@ export const conversions = [
       expect: 'Ambos formatos comprimen con pérdida, así que la conversión no mejora la calidad. Algunos navegadores no leen todas las variantes de OGG; si ocurre, verás el aviso en la lista y puedes probar con otro navegador.',
       faq: [
         { question: '¿Sirve para notas de voz de mensajería?', answer: 'Sí, si el archivo está en OGG y tu navegador puede leerlo. Primero debes guardarlo en tu dispositivo.' },
-        { question: '¿Por qué no se abre mi archivo OGG?', answer: 'La lectura depende del navegador. Si AudioLocal no puede leerlo, prueba con Chrome, Edge o Firefox en tu computadora.' },
+        { question: '¿Por qué no se abre mi archivo OGG?', answer: 'La lectura depende del navegador. Si ArchivoLocal no puede leerlo, prueba con Chrome, Edge o Firefox en tu computadora.' },
       ],
     },
     en: {
       name: 'OGG to MP3',
-      title: 'Convert OGG to MP3 for free, with no sign-up | AudioLocal',
+      title: 'Convert OGG to MP3 for free, with no sign-up | ArchivoLocal',
       description: 'Convert OGG to MP3 in your browser, including many voice messages from chat apps. Free, in batches, and with no uploads.',
       h1: 'Convert OGG to MP3 for free, with no sign-up',
       intro: 'OGG is common in voice messages from chat apps and in some games, but not every program opens it. Convert it to MP3 without the audio leaving your device.',
@@ -202,7 +202,7 @@ export const conversions = [
       expect: 'Both formats are lossy, so converting won\'t improve quality. Some browsers can\'t read every OGG variant; if that happens, you will see a notice in the list and can try another browser.',
       faq: [
         { question: 'Does it work with chat voice messages?', answer: 'Yes, if the file is in OGG and your browser can read it. You need to save it to your device first.' },
-        { question: 'Why won\'t my OGG file open?', answer: 'Reading support depends on the browser. If AudioLocal can\'t read it, try Chrome, Edge or Firefox on a computer.' },
+        { question: 'Why won\'t my OGG file open?', answer: 'Reading support depends on the browser. If ArchivoLocal can\'t read it, try Chrome, Edge or Firefox on a computer.' },
       ],
     },
   },
@@ -214,7 +214,7 @@ export const conversions = [
     slugs: { es: 'aac-a-mp3', en: 'aac-to-mp3' },
     es: {
       name: 'AAC a MP3',
-      title: 'Convertir AAC a MP3 gratis y sin registro | AudioLocal',
+      title: 'Convertir AAC a MP3 gratis y sin registro | ArchivoLocal',
       description: 'Convierte AAC a MP3 en tu navegador para reproducirlo en más dispositivos. Gratis, por lotes y sin subir archivos.',
       h1: 'Convertir AAC a MP3 gratis, sin registro',
       intro: 'AAC comprime muy bien, pero algunos equipos más antiguos no lo reconocen. Pásalo a MP3 sin instalar nada y sin subir tus archivos.',
@@ -231,7 +231,7 @@ export const conversions = [
     },
     en: {
       name: 'AAC to MP3',
-      title: 'Convert AAC to MP3 for free, with no sign-up | AudioLocal',
+      title: 'Convert AAC to MP3 for free, with no sign-up | ArchivoLocal',
       description: 'Convert AAC to MP3 in your browser so it plays on more devices. Free, in batches, and with no uploads.',
       h1: 'Convert AAC to MP3 for free, with no sign-up',
       intro: 'AAC compresses very well, but some older devices don\'t recognize it. Turn it into MP3 with nothing to install and nothing to upload.',
@@ -255,7 +255,7 @@ export const conversions = [
     slugs: { es: 'mp4-a-mp3', en: 'mp4-to-mp3' },
     es: {
       name: 'MP4 a MP3',
-      title: 'Convertir MP4 a MP3 gratis y sin registro | AudioLocal',
+      title: 'Convertir MP4 a MP3 gratis y sin registro | ArchivoLocal',
       description: 'Saca el audio de un video MP4 y guárdalo como MP3, gratis y por lotes. Funciona en tu navegador, sin instalar nada y sin anuncios.',
       h1: 'Convertir MP4 a MP3 gratis, sin registro',
       intro: 'Guarda solo el sonido de un video: una clase, una entrevista o una grabación propia. Elige la calidad y convierte varios archivos a la vez.',
@@ -272,7 +272,7 @@ export const conversions = [
     },
     en: {
       name: 'MP4 to MP3',
-      title: 'Convert MP4 to MP3 for free, with no sign-up | AudioLocal',
+      title: 'Convert MP4 to MP3 for free, with no sign-up | ArchivoLocal',
       description: 'Pull the audio out of an MP4 video and save it as MP3, free and in batches. It runs in your browser, with nothing to install and no ads.',
       h1: 'Convert MP4 to MP3 for free, with no sign-up',
       intro: 'Keep only the sound from a video: a lecture, an interview or your own recording. Pick a quality and convert several files at once.',
@@ -296,7 +296,7 @@ export const conversions = [
     slugs: { es: 'recortar-audio', en: 'trim-audio' },
     es: {
       name: 'Recortar audio',
-      title: 'Recortar audio gratis y sin registro | AudioLocal',
+      title: 'Recortar audio gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP3, WAV, M4A o nota de voz en tu navegador. Gratis, sin subir el archivo y sin anuncios.',
       h1: 'Recortar audio gratis, sin registro',
       intro: 'Agrega el archivo y arrastra los extremos de la forma de onda, o marca "Inicio aquí" y "Fin aquí" mientras lo escuchas. Solo se convierte ese fragmento.',
@@ -314,7 +314,7 @@ export const conversions = [
     },
     en: {
       name: 'Trim audio',
-      title: 'Trim audio for free, with no sign-up | AudioLocal',
+      title: 'Trim audio for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP3, WAV, M4A or voice note in your browser. Free, with no file uploads and no ads.',
       h1: 'Trim audio for free, with no sign-up',
       intro: 'Add the file and drag the ends of the waveform, or mark "Start here" and "End here" while you listen. Only that section is converted.',
@@ -339,7 +339,7 @@ export const conversions = [
     slugs: { es: 'audio-de-whatsapp-a-mp3', en: 'whatsapp-audio-to-mp3' },
     es: {
       name: 'Audio de WhatsApp a MP3',
-      title: 'Convertir audio de WhatsApp a MP3 gratis | AudioLocal',
+      title: 'Convertir audio de WhatsApp a MP3 gratis | ArchivoLocal',
       description: 'Pasa notas de voz de WhatsApp (OPUS, OGG o M4A) a MP3 en tu navegador. Gratis, sin subir el audio y sin anuncios.',
       h1: 'Convertir audio de WhatsApp a MP3',
       intro: 'Las notas de voz de WhatsApp suelen guardarse en OPUS u OGG, que muchos programas no abren. Pásalas a MP3 para escucharlas o editarlas en cualquier lado.',
@@ -356,7 +356,7 @@ export const conversions = [
     },
     en: {
       name: 'WhatsApp audio to MP3',
-      title: 'Convert WhatsApp audio to MP3 for free | AudioLocal',
+      title: 'Convert WhatsApp audio to MP3 for free | ArchivoLocal',
       description: 'Turn WhatsApp voice notes (OPUS, OGG or M4A) into MP3 in your browser. Free, with no audio uploads and no ads.',
       h1: 'Convert WhatsApp audio to MP3',
       intro: 'WhatsApp voice notes are usually saved as OPUS or OGG, which many apps can\'t open. Turn them into MP3 to play or edit them anywhere.',
@@ -381,7 +381,7 @@ export const conversions = [
     slugs: { es: 'unir-audio', en: 'join-audio' },
     es: {
       name: 'Unir audios',
-      title: 'Unir audios y MP3 gratis y sin registro | AudioLocal',
+      title: 'Unir audios y MP3 gratis y sin registro | ArchivoLocal',
       description: 'Junta varios MP3, WAV, M4A o notas de voz en un solo archivo, en el orden que elijas. Gratis, en tu navegador y sin subir nada.',
       h1: 'Unir audios gratis, sin registro',
       intro: 'Agrega los archivos, ordénalos con "Mover arriba" y pulsa Unir. Cada uno puede llevar su propio recorte, y el resultado sale en un solo archivo.',
@@ -398,7 +398,7 @@ export const conversions = [
     },
     en: {
       name: 'Join audio',
-      title: 'Join audio and MP3 files for free, with no sign-up | AudioLocal',
+      title: 'Join audio and MP3 files for free, with no sign-up | ArchivoLocal',
       description: 'Combine several MP3, WAV, M4A or voice notes into one file, in the order you choose. Free, in your browser, with nothing uploaded.',
       h1: 'Join audio files for free, with no sign-up',
       intro: 'Add the files, order them with "Move up" and press Join. Each one can keep its own trim, and the result is a single file.',
@@ -422,7 +422,7 @@ export const conversions = [
     slugs: { es: 'mov-a-mp4', en: 'mov-to-mp4' },
     es: {
       name: 'MOV a MP4',
-      title: 'Convertir MOV a MP4 gratis y sin registro | AudioLocal',
+      title: 'Convertir MOV a MP4 gratis y sin registro | ArchivoLocal',
       description: 'Convierte videos MOV de iPhone o cámara a MP4 en tu navegador. Gratis, por lotes, sin instalar nada y sin anuncios.',
       h1: 'Convertir MOV a MP4 gratis, sin registro',
       intro: 'Los videos de iPhone y de muchas cámaras se guardan en MOV, que no siempre se abre fuera de Apple. Pásalos a MP4 para compartirlos o editarlos sin problemas.',
@@ -439,7 +439,7 @@ export const conversions = [
     },
     en: {
       name: 'MOV to MP4',
-      title: 'Convert MOV to MP4 for free, with no sign-up | AudioLocal',
+      title: 'Convert MOV to MP4 for free, with no sign-up | ArchivoLocal',
       description: 'Convert MOV videos from an iPhone or camera to MP4 in your browser. Free, in batches, with nothing to install and no ads.',
       h1: 'Convert MOV to MP4 for free, with no sign-up',
       intro: 'iPhones and many cameras save video as MOV, which doesn\'t always open outside Apple devices. Turn it into MP4 to share or edit it without trouble.',
@@ -463,7 +463,7 @@ export const conversions = [
     slugs: { es: 'webm-a-mp4', en: 'webm-to-mp4' },
     es: {
       name: 'WebM a MP4',
-      title: 'Convertir WebM a MP4 gratis y sin registro | AudioLocal',
+      title: 'Convertir WebM a MP4 gratis y sin registro | ArchivoLocal',
       description: 'Convierte grabaciones WebM a MP4 en tu navegador para abrirlas en más programas y dispositivos. Gratis, por lotes y sin anuncios.',
       h1: 'Convertir WebM a MP4 gratis, sin registro',
       intro: 'Muchas grabaciones de pantalla y de videollamadas se guardan en WebM. Conviértelas a MP4 para abrirlas en casi cualquier editor, teléfono o reproductor.',
@@ -480,7 +480,7 @@ export const conversions = [
     },
     en: {
       name: 'WebM to MP4',
-      title: 'Convert WebM to MP4 for free, with no sign-up | AudioLocal',
+      title: 'Convert WebM to MP4 for free, with no sign-up | ArchivoLocal',
       description: 'Convert WebM recordings to MP4 in your browser so they open in more programs and devices. Free, in batches, and with no ads.',
       h1: 'Convert WebM to MP4 for free, with no sign-up',
       intro: 'Many screen and video-call recordings are saved as WebM. Convert them to MP4 so they open in almost any editor, phone or player.',
@@ -505,7 +505,7 @@ export const conversions = [
     slugs: { es: 'comprimir-video', en: 'compress-video' },
     es: {
       name: 'Comprimir video',
-      title: 'Comprimir video gratis y sin registro | AudioLocal',
+      title: 'Comprimir video gratis y sin registro | ArchivoLocal',
       description: 'Reduce el tamaño de tus videos eligiendo calidad y resolución. Gratis, por lotes, en tu navegador y sin anuncios ni marcas de agua.',
       h1: 'Comprimir video gratis, sin registro',
       intro: 'Haz que un video pese menos para enviarlo por correo, mensajería o subirlo a una plataforma. Elige la calidad y la resolución que necesitas.',
@@ -522,7 +522,7 @@ export const conversions = [
     },
     en: {
       name: 'Compress video',
-      title: 'Compress video for free, with no sign-up | AudioLocal',
+      title: 'Compress video for free, with no sign-up | ArchivoLocal',
       description: 'Shrink your videos by choosing the quality and resolution. Free, in batches, in your browser, with no ads and no watermarks.',
       h1: 'Compress video for free, with no sign-up',
       intro: 'Make a video smaller so you can email it, send it in a chat or upload it to a platform. Choose the quality and resolution you need.',
@@ -547,7 +547,7 @@ export const conversions = [
     slugs: { es: 'recortar-video', en: 'trim-video' },
     es: {
       name: 'Recortar video',
-      title: 'Recortar video gratis y sin registro | AudioLocal',
+      title: 'Recortar video gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP4, MOV o MKV en tu navegador. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Recortar video gratis, sin registro',
       intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves. Solo se guarda ese fragmento.',
@@ -564,7 +564,7 @@ export const conversions = [
     },
     en: {
       name: 'Trim video',
-      title: 'Trim video for free, with no sign-up | AudioLocal',
+      title: 'Trim video for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP4, MOV or MKV in your browser. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Trim video for free, with no sign-up',
       intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch. Only that section is saved.',
@@ -589,7 +589,7 @@ export const conversions = [
     slugs: { es: 'comprimir-video-para-whatsapp', en: 'compress-video-for-whatsapp' },
     es: {
       name: 'Comprimir video para WhatsApp',
-      title: 'Comprimir video para WhatsApp gratis | AudioLocal',
+      title: 'Comprimir video para WhatsApp gratis | ArchivoLocal',
       description: 'Reduce el peso de un video para enviarlo por WhatsApp sin que pierda tanta calidad. Gratis, en tu navegador y sin marcas de agua.',
       h1: 'Comprimir video para WhatsApp',
       intro: 'Si WhatsApp no deja enviar un video o lo comprime demasiado, redúcelo antes: elige 720p y calidad Media, y envía un MP4 más liviano.',
@@ -606,7 +606,7 @@ export const conversions = [
     },
     en: {
       name: 'Compress video for WhatsApp',
-      title: 'Compress video for WhatsApp for free | AudioLocal',
+      title: 'Compress video for WhatsApp for free | ArchivoLocal',
       description: 'Shrink a video to send it on WhatsApp without losing as much quality. Free, in your browser and with no watermarks.',
       h1: 'Compress video for WhatsApp',
       intro: 'If WhatsApp won\'t send a video or compresses it too much, shrink it first: choose 720p and Medium quality, and send a lighter MP4.',
@@ -631,7 +631,7 @@ export const conversions = [
     slugs: { es: 'comprimir-video-para-correo', en: 'compress-video-for-email' },
     es: {
       name: 'Comprimir video para correo',
-      title: 'Comprimir video para enviarlo por correo | AudioLocal',
+      title: 'Comprimir video para enviarlo por correo | ArchivoLocal',
       description: 'Reduce un video para adjuntarlo a un correo, por ejemplo en Gmail. Gratis, en tu navegador, sin subir el archivo y sin anuncios.',
       h1: 'Comprimir video para enviarlo por correo',
       intro: 'Los correos limitan el tamaño de los adjuntos. Baja la resolución y la calidad para que el video entre, o recorta solo la parte que necesitas.',
@@ -648,7 +648,7 @@ export const conversions = [
     },
     en: {
       name: 'Compress video for email',
-      title: 'Compress video to send by email | AudioLocal',
+      title: 'Compress video to send by email | ArchivoLocal',
       description: 'Shrink a video to attach it to an email, for example in Gmail. Free, in your browser, with no file uploads and no ads.',
       h1: 'Compress video to send by email',
       intro: 'Email services limit attachment size. Lower the resolution and quality so the video fits, or trim just the part you need.',
@@ -674,7 +674,7 @@ export const conversions = [
     slugs: { es: 'quitar-audio-de-video', en: 'remove-audio-from-video' },
     es: {
       name: 'Quitar audio de un video',
-      title: 'Quitar el audio de un video gratis y sin registro | AudioLocal',
+      title: 'Quitar el audio de un video gratis y sin registro | ArchivoLocal',
       description: 'Silencia un video MP4, MOV o MKV en tu navegador y guárdalo sin sonido. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Quitar el audio de un video, gratis',
       intro: 'Agrega el video y conviértelo con "Quitar el sonido" marcado. Se guarda la misma imagen, sin la pista de audio.',
@@ -691,7 +691,7 @@ export const conversions = [
     },
     en: {
       name: 'Remove audio from video',
-      title: 'Remove audio from a video for free, with no sign-up | AudioLocal',
+      title: 'Remove audio from a video for free, with no sign-up | ArchivoLocal',
       description: 'Mute an MP4, MOV or MKV video in your browser and save it without sound. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Remove audio from a video, for free',
       intro: 'Add the video and convert it with "Remove the sound" checked. You get the same picture without the audio track.',
@@ -717,7 +717,7 @@ export const conversions = [
     slugs: { es: 'rotar-video', en: 'rotate-video' },
     es: {
       name: 'Girar video',
-      title: 'Girar un video gratis y sin registro | AudioLocal',
+      title: 'Girar un video gratis y sin registro | ArchivoLocal',
       description: 'Gira un video 90 o 180 grados en tu navegador, por ejemplo uno grabado de lado con el teléfono. Gratis, sin subir el archivo y sin anuncios.',
       h1: 'Girar un video gratis, sin registro',
       intro: 'Agrega el video, elige cuánto girarlo en "Girar" y conviértelo. "90° a la derecha" ya viene elegido.',
@@ -734,7 +734,7 @@ export const conversions = [
     },
     en: {
       name: 'Rotate video',
-      title: 'Rotate a video for free, with no sign-up | AudioLocal',
+      title: 'Rotate a video for free, with no sign-up | ArchivoLocal',
       description: 'Rotate a video 90 or 180 degrees in your browser, such as one filmed sideways on your phone. Free, with no file uploads and no ads.',
       h1: 'Rotate a video for free, with no sign-up',
       intro: 'Add the video, choose how far to turn it under "Rotate" and convert it. "90° clockwise" is already selected.',
@@ -758,7 +758,7 @@ export const conversions = [
     slugs: { es: 'pdf-a-jpg', en: 'pdf-to-jpg' },
     es: {
       name: 'PDF a JPG',
-      title: 'Convertir PDF a JPG gratis y sin registro | AudioLocal',
+      title: 'Convertir PDF a JPG gratis y sin registro | ArchivoLocal',
       description: 'Convierte cada página de un PDF en una imagen JPG o PNG, con la resolución que elijas. Gratis, por lotes, en tu navegador y sin anuncios.',
       h1: 'Convertir PDF a JPG gratis, sin registro',
       intro: 'Saca cada página de un PDF como imagen para compartirla, insertarla en una presentación o publicarla. Si el PDF tiene varias páginas, las descargas en un ZIP.',
@@ -775,7 +775,7 @@ export const conversions = [
     },
     en: {
       name: 'PDF to JPG',
-      title: 'Convert PDF to JPG for free, with no sign-up | AudioLocal',
+      title: 'Convert PDF to JPG for free, with no sign-up | ArchivoLocal',
       description: 'Turn every page of a PDF into a JPG or PNG image, at the resolution you choose. Free, in batches, in your browser, and with no ads.',
       h1: 'Convert PDF to JPG for free, with no sign-up',
       intro: 'Save each page of a PDF as an image to share it, add it to a presentation or post it online. If the PDF has several pages, you download them in a ZIP.',
@@ -799,7 +799,7 @@ export const conversions = [
     slugs: { es: 'jpg-a-pdf', en: 'jpg-to-pdf' },
     es: {
       name: 'JPG a PDF',
-      title: 'Convertir JPG a PDF gratis y sin registro | AudioLocal',
+      title: 'Convertir JPG a PDF gratis y sin registro | ArchivoLocal',
       description: 'Junta tus imágenes JPG o PNG en un solo PDF, en el orden que quieras. Gratis, en tu navegador, sin anuncios ni marcas de agua.',
       h1: 'Convertir JPG a PDF gratis, sin registro',
       intro: 'Reúne fotos, capturas o documentos escaneados en un solo PDF. Ordénalos como quieras y descarga un archivo listo para enviar.',
@@ -816,7 +816,7 @@ export const conversions = [
     },
     en: {
       name: 'JPG to PDF',
-      title: 'Convert JPG to PDF for free, with no sign-up | AudioLocal',
+      title: 'Convert JPG to PDF for free, with no sign-up | ArchivoLocal',
       description: 'Combine your JPG or PNG images into a single PDF, in the order you want. Free, in your browser, with no ads and no watermarks.',
       h1: 'Convert JPG to PDF for free, with no sign-up',
       intro: 'Bring photos, screenshots or scanned documents together in one PDF. Put them in the order you want and download a file ready to send.',
@@ -840,7 +840,7 @@ export const conversions = [
     slugs: { es: 'unir-pdf', en: 'merge-pdf' },
     es: {
       name: 'Unir PDF',
-      title: 'Unir PDF gratis y sin registro | AudioLocal',
+      title: 'Unir PDF gratis y sin registro | ArchivoLocal',
       description: 'Une varios PDF en un solo archivo y elige el orden. Gratis, en tu navegador, sin anuncios, sin marcas de agua y sin límite de uso.',
       h1: 'Unir PDF gratis, sin registro',
       intro: 'Combina contratos, facturas o capítulos en un solo documento. Agrega los archivos, ponlos en el orden correcto y descarga el PDF final.',
@@ -857,7 +857,7 @@ export const conversions = [
     },
     en: {
       name: 'Merge PDF',
-      title: 'Merge PDF for free, with no sign-up | AudioLocal',
+      title: 'Merge PDF for free, with no sign-up | ArchivoLocal',
       description: 'Merge several PDFs into one file and choose the order. Free, in your browser, with no ads, no watermarks and no usage limits.',
       h1: 'Merge PDF for free, with no sign-up',
       intro: 'Combine contracts, invoices or chapters into one document. Add the files, put them in the right order and download the final PDF.',
@@ -881,7 +881,7 @@ export const conversions = [
     slugs: { es: 'dividir-pdf', en: 'split-pdf' },
     es: {
       name: 'Dividir PDF',
-      title: 'Dividir PDF gratis y sin registro | AudioLocal',
+      title: 'Dividir PDF gratis y sin registro | ArchivoLocal',
       description: 'Separa un PDF por páginas o por rangos como 1-3, 5. Gratis, en tu navegador, sin anuncios y sin marcas de agua.',
       h1: 'Dividir PDF gratis, sin registro',
       intro: 'Saca solo las páginas que necesitas de un PDF, o sepáralo en un archivo por página. Escribe los rangos o deja el campo vacío para dividirlo entero.',
@@ -898,7 +898,7 @@ export const conversions = [
     },
     en: {
       name: 'Split PDF',
-      title: 'Split PDF for free, with no sign-up | AudioLocal',
+      title: 'Split PDF for free, with no sign-up | ArchivoLocal',
       description: 'Split a PDF by page or by ranges such as 1-3, 5. Free, in your browser, with no ads and no watermarks.',
       h1: 'Split PDF for free, with no sign-up',
       intro: 'Pull out only the pages you need from a PDF, or separate it into one file per page. Type the ranges or leave the field empty to split the whole thing.',
@@ -922,7 +922,7 @@ export const conversions = [
     slugs: { es: 'comprimir-pdf', en: 'compress-pdf' },
     es: {
       name: 'Comprimir PDF',
-      title: 'Comprimir PDF gratis y sin registro | AudioLocal',
+      title: 'Comprimir PDF gratis y sin registro | ArchivoLocal',
       description: 'Reduce el peso de un PDF con fotos o escaneos en tu navegador. Gratis, sin subir el documento y sin anuncios.',
       h1: 'Comprimir PDF gratis, sin registro',
       intro: 'Haz que un PDF pese menos para enviarlo por correo o subirlo a un formulario. Las fotos se reducen y el texto queda igual.',
@@ -939,7 +939,7 @@ export const conversions = [
     },
     en: {
       name: 'Compress PDF',
-      title: 'Compress PDF for free, with no sign-up | AudioLocal',
+      title: 'Compress PDF for free, with no sign-up | ArchivoLocal',
       description: 'Shrink a PDF with photos or scans in your browser. Free, with no document uploads and no ads.',
       h1: 'Compress PDF for free, with no sign-up',
       intro: 'Make a PDF smaller so you can email it or upload it to a form. The photos are reduced and the text stays the same.',
@@ -963,7 +963,7 @@ export const conversions = [
     slugs: { es: 'rotar-pdf', en: 'rotate-pdf' },
     es: {
       name: 'Girar PDF',
-      title: 'Girar páginas de un PDF gratis | AudioLocal',
+      title: 'Girar páginas de un PDF gratis | ArchivoLocal',
       description: 'Gira las páginas de un PDF 90° o 180° en tu navegador. Gratis, sin subir el documento y sin anuncios.',
       h1: 'Girar PDF gratis, sin registro',
       intro: 'Endereza un escaneo de lado o una página al revés. Elige el giro y descarga el PDF corregido.',
@@ -980,7 +980,7 @@ export const conversions = [
     },
     en: {
       name: 'Rotate PDF',
-      title: 'Rotate PDF pages for free | AudioLocal',
+      title: 'Rotate PDF pages for free | ArchivoLocal',
       description: 'Rotate the pages of a PDF by 90° or 180° in your browser. Free, with no document uploads and no ads.',
       h1: 'Rotate PDF for free, with no sign-up',
       intro: 'Straighten a sideways scan or an upside-down page. Choose the rotation and download the fixed PDF.',
@@ -1004,7 +1004,7 @@ export const conversions = [
     slugs: { es: 'ordenar-pdf', en: 'organize-pdf' },
     es: {
       name: 'Ordenar páginas de un PDF',
-      title: 'Ordenar o quitar páginas de un PDF gratis | AudioLocal',
+      title: 'Ordenar o quitar páginas de un PDF gratis | ArchivoLocal',
       description: 'Cambia el orden de las páginas de un PDF o quita las que sobran, en tu navegador. Gratis, sin registro y sin anuncios.',
       h1: 'Ordenar páginas de un PDF gratis',
       intro: 'Verás una miniatura de cada página: muévelas, gíralas o quítalas, y descarga el PDF reorganizado.',
@@ -1021,7 +1021,7 @@ export const conversions = [
     },
     en: {
       name: 'Reorder PDF pages',
-      title: 'Reorder or remove PDF pages for free | AudioLocal',
+      title: 'Reorder or remove PDF pages for free | ArchivoLocal',
       description: 'Change the order of the pages in a PDF or remove the ones you don\'t need, in your browser. Free, no sign-up, no ads.',
       h1: 'Reorder PDF pages for free',
       intro: 'You see a thumbnail of every page: move, rotate or remove them, and download the reorganized PDF.',
@@ -1045,7 +1045,7 @@ export const conversions = [
     slugs: { es: 'numerar-paginas-pdf', en: 'add-page-numbers-pdf' },
     es: {
       name: 'Numerar páginas de un PDF',
-      title: 'Numerar páginas de un PDF gratis | AudioLocal',
+      title: 'Numerar páginas de un PDF gratis | ArchivoLocal',
       description: 'Agrega números de página a un PDF en tu navegador. Elige la posición y el número inicial. Gratis, sin subir el documento y sin anuncios.',
       h1: 'Numerar páginas de un PDF gratis',
       intro: 'Pon el número de página abajo al centro, abajo a la derecha o arriba a la derecha, y empieza en el número que quieras.',
@@ -1062,7 +1062,7 @@ export const conversions = [
     },
     en: {
       name: 'Add page numbers to a PDF',
-      title: 'Add page numbers to a PDF for free | AudioLocal',
+      title: 'Add page numbers to a PDF for free | ArchivoLocal',
       description: 'Add page numbers to a PDF in your browser. Choose the position and the first number. Free, with no document uploads and no ads.',
       h1: 'Add page numbers to a PDF for free',
       intro: 'Put the page number at the bottom center, bottom right or top right, and start at any number you want.',
@@ -1086,7 +1086,7 @@ export const conversions = [
     slugs: { es: 'proteger-pdf', en: 'protect-pdf' },
     es: {
       name: 'Proteger PDF con contraseña',
-      title: 'Proteger un PDF con contraseña gratis | AudioLocal',
+      title: 'Proteger un PDF con contraseña gratis | ArchivoLocal',
       description: 'Pon contraseña a un PDF en tu navegador, con cifrado AES-256. Ni el documento ni la contraseña se suben a ningún servidor. Gratis y sin anuncios.',
       h1: 'Proteger un PDF con contraseña',
       intro: 'Escribe una contraseña y descarga una copia del PDF que no se abre sin ella. Tu archivo original no cambia.',
@@ -1103,7 +1103,7 @@ export const conversions = [
     },
     en: {
       name: 'Protect PDF with a password',
-      title: 'Protect a PDF with a password for free | AudioLocal',
+      title: 'Protect a PDF with a password for free | ArchivoLocal',
       description: 'Add a password to a PDF in your browser, with AES-256 encryption. Neither the document nor the password is uploaded anywhere. Free, no ads.',
       h1: 'Protect a PDF with a password',
       intro: 'Type a password and download a copy of the PDF that won\'t open without it. Your original file doesn\'t change.',
@@ -1127,7 +1127,7 @@ export const conversions = [
     slugs: { es: 'desbloquear-pdf', en: 'unlock-pdf' },
     es: {
       name: 'Quitar contraseña de un PDF',
-      title: 'Quitar la contraseña de un PDF gratis | AudioLocal',
+      title: 'Quitar la contraseña de un PDF gratis | ArchivoLocal',
       description: 'Quita la contraseña o las restricciones de impresión y copia de un PDF en tu navegador. Gratis, sin subir el documento y sin anuncios.',
       h1: 'Quitar la contraseña de un PDF',
       intro: 'Si sabes la contraseña, escríbela y descarga una copia que abre sin pedirla. Si el PDF solo bloquea imprimir o copiar, deja el campo vacío.',
@@ -1144,7 +1144,7 @@ export const conversions = [
     },
     en: {
       name: 'Remove a password from a PDF',
-      title: 'Remove the password from a PDF for free | AudioLocal',
+      title: 'Remove the password from a PDF for free | ArchivoLocal',
       description: 'Remove the password or the print and copy restrictions from a PDF in your browser. Free, with no document uploads and no ads.',
       h1: 'Remove the password from a PDF',
       intro: 'If you know the password, type it and download a copy that opens without asking. If the PDF only blocks printing or copying, leave the field empty.',

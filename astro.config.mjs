@@ -18,7 +18,7 @@ const pdfjsAssets = {
 };
 
 export default defineConfig({
-  site: 'https://audiolocal.app',
+  site: 'https://archivolocal.com',
   integrations: [pdfjsAssets],
   // Mantiene /about.html, /privacy.html y /terms.html, que ya están indexadas.
   build: { format: 'file', inlineStylesheets: 'never' },

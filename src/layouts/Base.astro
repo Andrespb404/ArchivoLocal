@@ -42,7 +42,7 @@ const canonical = new URL(path, Astro.site).href;
 const alternateUrl = new URL(alternate, Astro.site).href;
 const esUrl = lang === 'es' ? canonical : alternateUrl;
 const enUrl = lang === 'en' ? canonical : alternateUrl;
-const ogImage = new URL(lang === 'en' ? '/assets/audiolocal_og_en.png' : '/assets/audiolocal_og.png', Astro.site).href;
+const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/assets/archivolocal_og.png', Astro.site).href;
 ---
 
 <!doctype html>
@@ -53,7 +53,7 @@ const ogImage = new URL(lang === 'en' ? '/assets/audiolocal_og_en.png' : '/asset
     <title>{title}</title>
     <meta name="robots" content="index,follow" />
     <meta name="description" content={description} />
-    <meta name="author" content="AudioLocal" />
+    <meta name="author" content="ArchivoLocal" />
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#0c0c0d" />
 
@@ -93,7 +93,7 @@ const ogImage = new URL(lang === 'en' ? '/assets/audiolocal_og_en.png' : '/asset
           {text.footerNav.map((link) => <a href={link.href}>{link.label}</a>)}
           <a href="https://ko-fi.com/audiolocal" target="_blank" rel="noopener">{text.coffee}</a>
         </div>
-        <p>© 2026 AudioLocal · <span id="offlineStatus" role="status">{text.processedHere}</span></p>
+        <p>© 2026 ArchivoLocal · <span id="offlineStatus" role="status">{text.processedHere}</span></p>
       </footer>
     </div>
     <script src="../scripts/pwa.js"></script>
