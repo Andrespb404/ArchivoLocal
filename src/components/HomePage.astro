@@ -1,0 +1,275 @@
+---
+import Base from '../layouts/Base.astro';
+import ConversionLinks from './ConversionLinks.astro';
+import Dropzone from './Dropzone.astro';
+import Faq from './Faq.astro';
+import Toast from './Toast.astro';
+import VerifyOffline from './VerifyOffline.astro';
+import { conversionPath, conversions } from '../data/conversions.js';
+import { appJsonLd, ui } from '../i18n/ui.js';
+
+const { lang } = Astro.props;
+const text = ui[lang];
+const page = text.landing;
+const url = new URL(text.home, Astro.site).href;
+const schemas = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'ArchivoLocal', url, inLanguage: lang, description: page.description },
+  appJsonLd(lang, url, page.description),
+];
+
+// Las tareas más buscadas de cada herramienta; la lista completa va más abajo.
+const tools = Object.entries({
+  audio: ['mp4-mp3', 'trim-audio', 'join-audio', 'whatsapp-audio-mp3'],
+  video: ['compress-video', 'trim-video', 'mov-mp4', 'mute-video'],
+  pdf: ['merge-pdf', 'compress-pdf', 'pdf-jpg', 'organize-pdf'],
+}).map(([id, tasks]) => ({
+  id,
+  name: text.nav.find((link) => link.id === id).label,
+  tasks: tasks.map((task) => conversions.find((conversion) => conversion.id === task)),
+}));
+
+const bars = Array.from({ length: 64 }, (_, i) => 10 + Math.round(74 * Math.abs(Math.sin(i * 0.42) * Math.cos(i * 0.13))));
+const CUT = [86, 234]; // Recorte dibujado en la onda
+---
+
+<Base
+  title={page.title}
+  description={page.description}
+  path={text.home}
+  alternate={ui[text.otherLanguageCode].home}
+  lang={lang}
+  active="home"
+  ogImageAlt={text.ogImageAlt}
+  jsonLd={schemas}
+>
+  <div class="home">
+    <h1 class="title enter">{page.h1}</h1>
+    <Dropzone lang={lang} />
+
+    <section class="tools" aria-label={page.toolsLabel}>
+      {
+        tools.map(({ id, name, tasks }) => (
+          <div class="card tool reveal">
+            <a class="tool-main" href={text.tools[id].path}>
+              <svg class="art" viewBox="0 0 320 152" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                {id === 'audio' && (
+                  <>
+                    {bars.map((size, i) => <rect class={i * 5 > CUT[0] && i * 5 < CUT[1] ? 'bright' : 'dim'} x={i * 5 + 1} y={76 - size / 2} width="2.5" height={size} rx="1.25" />)}
+                    <rect class="cut" x={CUT[0]} y="21" width={CUT[1] - CUT[0]} height="110" rx="7" />
+                    <path class="grip" d={`M${CUT[0] + 7} 20h-5a7 7 0 0 0-7 7v98a7 7 0 0 0 7 7h5zM${CUT[1] - 7} 20h5a7 7 0 0 1 7 7v98a7 7 0 0 1-7 7h-5z`} />
+                    <path class="tick" d={`M${CUT[0] + 1} 68v16M${CUT[1] - 1} 68v16`} />
+                    <path class="head" d="M118 12v128" />
+                  </>
+                )}
+                {id === 'video' && (
+                  <>
+                    <svg x="82" y="14" width="156" height="88" viewBox="0 0 156 88">
+                      <rect class="sky" width="156" height="88" rx="8" />
+                      <circle class="bright" cx="112" cy="28" r="10" />
+                      <path class="hill" d="M0 66 38 34l34 30 20-16 64 34v-2 0a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" />
+                    </svg>
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                      <svg x={24 + i * 34} y="112" width="33" height="26" viewBox="0 0 33 26" opacity={i > 1 && i < 6 ? 1 : 0.45}>
+                        <rect class="sky" width="33" height="26" />
+                        <circle class="bright" cx={26 - i * 2} cy="8" r="2.5" />
+                        <path class="hill" d={`M0 20 ${8 + i} 11l8 8 5-4 ${12 - i} 9v2H0z`} />
+                      </svg>
+                    ))}
+                    <rect class="cut" x="90" y="111" width="140" height="28" rx="5" />
+                    <path class="grip" d="M97 110h-4a5 5 0 0 0-5 5v20a5 5 0 0 0 5 5h4zM223 110h4a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5h-4z" />
+                    <path class="head" d="M118 106v38" />
+                  </>
+                )}
+                {id === 'pdf' && ['left', 'right', 'front'].map((side) => (
+                  <g class={`sheet ${side}`}>
+                    <rect x="120" y="22" width="80" height="108" rx="5" />
+                    <path d="M131 38h34" class="heading" />
+                    <path d="M131 51h58M131 60h58M131 69h44M131 110h58M131 119h30" />
+                    <rect class="picture" x="130" y="78" width="60" height="23" rx="2" />
+                  </g>
+                ))}
+              </svg>
+              <h2>{name}</h2>
+              <p>{page.does[id]}</p>
+            </a>
+            <ul>
+              {tasks.map((task) => <li><a href={conversionPath(task, lang)}>{task[lang].name}</a></li>)}
+            </ul>
+          </div>
+        ))
+      }
+    </section>
+
+    <ConversionLinks lang={lang} />
+    <VerifyOffline lang={lang} />
+    <Faq lang={lang} items={page.faq} />
+  </div>
+</Base>
+
+<Toast />
+<script src="../scripts/home.js"></script>
+
+<style>
+  .home {
+    padding-top: 32px;
+  }
+
+  @media (min-width: 720px) {
+    .home :global(#dropzone) {
+      min-height: 300px;
+      padding-block: 40px 64px;
+    }
+  }
+
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .tool {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .tool:hover {
+    border-color: var(--line-strong);
+  }
+
+  .tool-main {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .tool-main:focus-visible {
+    outline-offset: -3px;
+    border-radius: var(--radius-large);
+  }
+
+  .art {
+    display: block;
+    width: 100%;
+    height: 168px;
+    background: #111113;
+  }
+
+  .dim { fill: #3d3d42; }
+  .bright { fill: #d9d9d8; }
+  .sky { fill: #3a3a40; }
+  .hill { fill: #6b6b73; }
+  .cut { fill: none; stroke: var(--red); stroke-width: 2; }
+  .grip { fill: var(--red); }
+  .tick { stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+
+  .head {
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    transition: translate 1.1s var(--ease);
+  }
+
+  .tool:hover .head {
+    translate: 84px 0;
+  }
+
+  .sheet {
+    fill: #5d5d64;
+    transform-origin: 160px 150px;
+    transition: rotate 0.45s var(--ease), translate 0.45s var(--ease);
+  }
+
+  .sheet path {
+    fill: none;
+    stroke: #3a3a40;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  .sheet .picture { fill: #47474d; }
+  .left { rotate: -13deg; translate: -26px 4px; }
+  .right { rotate: 13deg; translate: 26px 4px; }
+  .front { fill: #fff; }
+  .front path { stroke: #c4c4c8; }
+  .front .heading { stroke: var(--ink); stroke-width: 5; }
+  .front .picture { fill: #dedee1; }
+  .tool:hover .left { rotate: -20deg; translate: -44px 6px; }
+  .tool:hover .right { rotate: 20deg; translate: 44px 6px; }
+
+  h2 {
+    padding: 20px 20px 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  .tool p {
+    padding: 4px 20px 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .tool ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 18px 20px 20px;
+    list-style: none;
+  }
+
+  .tool li a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s;
+  }
+
+  .tool li a:hover {
+    background: #303035;
+  }
+
+  /* Son adorno: sin movimiento, los dibujos se quedan quietos. */
+  @media (prefers-reduced-motion: reduce) {
+    .head,
+    .sheet {
+      transition: none;
+    }
+
+    .tool:hover .head {
+      translate: none;
+    }
+
+    .tool:hover .left { rotate: -13deg; translate: -26px 4px; }
+    .tool:hover .right { rotate: 13deg; translate: 26px 4px; }
+  }
+
+  @media (max-width: 559px) {
+    .home {
+      padding-top: 16px;
+    }
+  }
+
+  @media (max-width: 719px) {
+    .tools {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Con una sola columna, la tarjeta puede ser muy ancha: el dibujo crece sin recortarse. */
+    .art {
+      height: auto;
+      min-height: 168px;
+      aspect-ratio: 320 / 152;
+    }
+  }
+</style>

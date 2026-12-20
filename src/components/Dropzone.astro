@@ -1,8 +1,10 @@
 ---
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', tool = 'audio' } = Astro.props;
+// Sin `tool` es la portada: acepta de todo.
+const { lang = 'es', tool } = Astro.props;
 const text = ui[lang];
+const copy = tool ? text.tools[tool] : text.landing;
 const accepts = {
   audio: 'audio/*,video/*,.mp3,.wav,.ogg,.opus,.aac,.m4a,.flac,.mp4,.m4v,.mov,.mkv,.webm,.ts',
   video: 'video/*,.mp4,.m4v,.mov,.mkv,.webm,.ts',
@@ -12,14 +14,14 @@ const accepts = {
 
 <div class="drop enter enter-1">
   <section class="dropzone" id="dropzone" aria-label={text.dropzone.label}>
-    <p class="dropzone-title" id="dropzoneTitle">{text.tools[tool].dropTitle}</p>
+    <p class="dropzone-title" id="dropzoneTitle">{copy.dropTitle}</p>
     <button type="button" class="btn btn-primary dropzone-btn" id="btnBrowse">{text.dropzone.browse}</button>
-    <p class="dropzone-meta">{text.tools[tool].dropMeta}</p>
+    <p class="dropzone-meta">{copy.dropMeta}</p>
   </section>
   <p class="trust" id="trustLine">{text.dropzone.trust}</p>
 </div>
 <!-- Fuera de la tarjeta: su clic burbujearía hasta el manejador que lo abre. -->
-<input type="file" id="fileInput" accept={accepts[tool]} multiple hidden aria-label={text.dropzone.input} />
+<input type="file" id="fileInput" accept={accepts[tool] ?? Object.values(accepts).join()} multiple hidden aria-label={text.dropzone.input} />
 
 <style>
   /* En una pantalla táctil no se arrastra: basta con el botón. */

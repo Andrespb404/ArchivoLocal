@@ -1,5 +1,7 @@
 // Utilidades de interfaz comunes a todas las herramientas.
 import { Zip, ZipPassThrough } from "fflate";
+import { takeFiles } from "./handoff.js";
+import { t } from "./messages.js";
 
 export const ZIP_MAX_BYTES = 4 * 1024 ** 3;
 const ZIP_FLUSH_BYTES = 32 * 1024 ** 2;
@@ -124,7 +126,7 @@ export function bindFilePicker(onFiles, dropText) {
   const title = $("dropzoneTitle");
   const openPicker = () => fileInput.click();
   $("dropzone").addEventListener("click", openPicker);
-  $("btnAddMore").addEventListener("click", openPicker);
+  $("btnAddMore")?.addEventListener("click", openPicker);
   fileInput.addEventListener("change", () => {
     onFiles(fileInput.files);
     fileInput.value = "";
@@ -151,6 +153,11 @@ export function bindFilePicker(onFiles, dropText) {
     event.preventDefault();
     setDragging(false);
     onFiles(event.dataTransfer.files);
+  });
+
+  takeFiles().then((files) => {
+    if (files) onFiles(files);
+    else if (files === undefined) showToast(t.filesLost, "warning");
   });
 }
 

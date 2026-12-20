@@ -2,15 +2,15 @@
 import { conversionPath, conversionsFor } from '../data/conversions.js';
 import { ui } from '../i18n/ui.js';
 
-const { lang, tool = 'audio', current } = Astro.props;
+const { lang, tool, current } = Astro.props;
 const text = ui[lang];
 // La portada enlaza todas las herramientas: es la página que más visita Google, y desde ahí llega a las demás.
-const isHome = tool === 'audio' && !current;
+const isHome = !tool;
 const groups = isHome ? ['audio', 'video', 'pdf'] : [tool];
 ---
 
 <nav class="links card reveal" aria-labelledby="otherConversions">
-  <h2 class="section-title" id="otherConversions">{current ? text.otherConversions : text.popularConversions}</h2>
+  <h2 class="section-title" id="otherConversions">{isHome ? text.landing.allTools : current ? text.otherConversions : text.popularConversions}</h2>
   {
     groups.map((group) => (
       <>

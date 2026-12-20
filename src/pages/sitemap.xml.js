@@ -3,6 +3,7 @@ import { conversionPath, conversions } from '../data/conversions.js';
 // Fecha del último cambio de contenido de cada página fija. Google deja de hacerle caso si no es real: cámbiala solo cuando cambie la página.
 const staticPages = {
   '/': '2026-12-19',
+  '/audio.html': '2026-12-19',
   '/video.html': '2026-11-06',
   '/pdf.html': '2026-12-01',
   '/about.html': '2026-12-19',
@@ -10,6 +11,7 @@ const staticPages = {
   '/terms.html': '2026-11-06',
   '/licenses.html': '2026-11-07',
   '/en.html': '2026-12-19',
+  '/en/audio.html': '2026-12-19',
   '/en/video.html': '2026-11-06',
   '/en/pdf.html': '2026-12-01',
   '/en/about.html': '2026-12-19',
