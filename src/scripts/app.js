@@ -29,7 +29,7 @@ import {
 import { countConversions } from "./counter.js";
 import { t } from "./messages.js";
 import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
-import { PEAKS, addPeaks, drawTimeline, shapePeaks } from "./timeline.js";
+import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
 import { $, UserError, ZIP_MAX_BYTES, animateRowOut, bindFilePicker, saveFile, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
@@ -79,6 +79,8 @@ let zipLabel = null; // Texto temporal del botón: "Preparando ZIP…" o "Descar
 let zipLabelTimer = null;
 let reading = null; // AbortController mientras se lee la línea de tiempo
 const tracks = new WeakMap(); // Por archivo o resultado: { peaks, frames, ready }
+const dub = new Audio(); // Hace oír el audio nuevo mientras el video suena en silencio
+let dubFile = null;
 let combined = null; // Audio unido: { blob, url, name, format, sampleRate, channels, downloaded }
 
 const joining = (current = settings.get()) => TOOL === "audio" && current.join;
@@ -368,8 +370,8 @@ async function startConversion() {
         result = await convertFile(item.file, current, report);
       }
       // Con margen: cambiar de contenedor sin recodificar puede sumar unos pocos KB, y eso no merece un aviso.
-      if (TOOL === "video" && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
-      return { ...result, warnings, silent: Boolean(current.mute), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
+      if (TOOL === "video" && !current.soundtrack && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
+      return { ...result, warnings, silent: current.mute || !(item.meta.channels || current.soundtrack), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
     },
     {
       signal,
@@ -554,13 +556,50 @@ function showResult() {
   else renderPlayer();
 }
 
+/** El audio que reemplazará al del video, mientras se ve el original. */
+const soundtrackFile = () => (selected && source() === "original" && settings.get().soundtrack?.file) || null;
+
+/** Su forma de onda, a la escala del video que está en el editor. */
+function soundtrackPeaks() {
+  const file = soundtrackFile();
+  if (!file) return null;
+  const { duration } = selected.meta;
+  if (tracks.get(file)?.duration !== duration) tracks.set(file, { duration, peaks: new Float32Array(PEAKS), ready: false });
+  return tracks.get(file);
+}
+
+/** Mantiene el audio nuevo en el mismo instante que el video. */
+function syncDub() {
+  const file = soundtrackFile();
+  if (file !== dubFile) {
+    URL.revokeObjectURL(dub.src);
+    if (file) dub.src = URL.createObjectURL(file);
+    else dub.removeAttribute("src");
+    dubFile = file;
+  }
+  const time = audio.currentTime - (selected?.trim?.start ?? 0);
+  const over = time >= dub.duration || (dub.ended && time > dub.duration - 0.25);
+  // Mientras el video busca o carga, el audio lo espera.
+  if (!file || audio.paused || audio.seeking || audio.readyState < 3 || dub.error || time < 0 || over) return dub.pause();
+  if (Math.abs(dub.currentTime - time) > 0.2) dub.currentTime = time;
+  // Safari solo deja sonar desde un clic: en pausa, el próximo inicia los dos.
+  if (dub.paused) dub.play().catch((err) => err.name === "NotAllowedError" && audio.pause());
+}
+
 function paintTimeline() {
   const { width, height } = outputOf(selected) && source() === "converted" ? outputOf(selected) : selected.meta;
   const track = { ...tracks.get(playingBlob()) };
   const duration = playerLength();
+  const extra = soundtrackPeaks();
+  if (extra) track.peaks = delayPeaks(extra.peaks, (selected.trim?.start ?? 0) / duration);
   // El resultado ya trae el volumen y los fundidos: solo el original necesita imitarlos.
-  if (source() === "original" && track.peaks) track.peaks = shapePeaks(track.peaks, { ...settings.get(), duration, trim: selected.trim });
-  drawTimeline($("timelineCanvas"), { ...track, duration, aspect: width / height, muted: audio.muted });
+  if (source() === "original" && track.peaks) {
+    const current = settings.get();
+    const trim = selected.trim ?? { start: 0, end: duration };
+    const end = Math.min(trim.end, trim.start + (current.soundtrack?.duration ?? Infinity)); // El fundido cae donde acaba el audio nuevo
+    track.peaks = shapePeaks(track.peaks, { ...current, duration, trim: { ...trim, end } });
+  }
+  drawTimeline($("timelineCanvas"), { ...track, duration, aspect: width / height, muted: source() === "original" && settings.get().mute });
 }
 
 const playingBlob = () => (source() === "converted" ? outputOf(selected).blob : selected.file);
@@ -575,13 +614,23 @@ async function readTimeline() {
   if (!tracks.has(blob)) tracks.set(blob, { peaks: new Float32Array(PEAKS), frames: TOOL === "video" ? Array.from({ length: FRAMES }) : null, ready: false });
   const track = tracks.get(blob);
   paintTimeline();
-  if (track.ready || converting) return;
+  const extraFile = soundtrackFile(); // Puede quitarse mientras se lee
+  const extra = soundtrackPeaks();
+  if ((track.ready && (!extra || extra.ready)) || converting) return;
 
   reading = new AbortController();
   const { signal } = reading;
   const repaint = () => signal.aborted || paintTimeline();
   try {
     const media = await loadVideoModule();
+    if (extra && !extra.ready) {
+      // Si falla, queda sin onda, pero el video sí debe leerse.
+      await media.readPeaks(extraFile, extra.peaks, repaint, signal, extra.duration).catch(console.warn);
+      if (signal.aborted) return;
+      extra.ready = true;
+      repaint();
+    }
+    if (track.ready) return;
     if (track.frames) await media.readFrames(blob, track.frames, FRAME_PIXELS, repaint, signal);
     if (!signal.aborted) await media.readPeaks(blob, track.peaks, repaint, signal);
   } catch (err) {
@@ -619,10 +668,11 @@ function renderPlayer() {
 
   if (TOOL === "video") {
     // El resultado ya sale girado y sin sonido: solo el original necesita imitarlo.
-    const { rotate, mute } = settings.get();
-    audio.muted = original && mute;
+    const { rotate, mute, soundtrack } = settings.get();
+    audio.muted = original && Boolean(mute || soundtrack);
     audio.dataset.turn = original ? rotate : 0;
-    timeline.classList.toggle("is-silent", !item.meta.channels || Boolean(!original && item.result.silent));
+    timeline.classList.toggle("is-silent", original ? !(item.meta.channels || soundtrack) : item.result.silent);
+    syncDub();
   }
   paintTimeline();
 }
@@ -724,6 +774,8 @@ function togglePlay() {
       console.error(err);
       showToast(t.cannotPlay, "error");
     });
+    if (soundtrackFile()) dub.play().catch(() => {}); // Dentro del clic: Safari no deja sonar otro audio más tarde
+    syncDub();
   } else {
     audio.pause();
   }
@@ -734,6 +786,7 @@ function syncPlayState() {
   $("iconPlay").toggleAttribute("hidden", !paused);
   $("iconPause").toggleAttribute("hidden", paused);
   $("btnPlay").setAttribute("aria-label", paused ? t.play : t.pause);
+  syncDub();
   if (selected) updateRow(selected);
   if (!paused) requestAnimationFrame(followPlayback);
 }
@@ -748,6 +801,7 @@ settings.controls.forEach((element) => {
     updateAllRows();
     updateState();
     renderPlayer();
+    if (soundtrackPeaks()?.ready === false) readTimeline();
   });
 });
 
@@ -845,6 +899,7 @@ function syncPosition() {
   seek.setAttribute("aria-valuetext", audio.paused ? formatTime(time) : formatDuration(time));
   setText($("playerCurrent"), formatTime(time));
   setText($("playerTotal"), formatDuration(length));
+  syncDub();
 }
 
 /** timeupdate llega cuatro veces por segundo: el cursor necesita seguir cada cuadro. */
@@ -904,6 +959,8 @@ audio.addEventListener("error", () => {
   $("playerNote").hidden = false;
   $("btnPlay").disabled = true;
 });
+
+dub.addEventListener("error", () => dub.getAttribute("src") && showToast(t.cannotPreviewSound, "warning"));
 
 addEventListener("beforeunload", (event) => {
   if (converting || hasUnsaved()) event.preventDefault();

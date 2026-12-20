@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALL_FORMATS, BufferSource, BufferTarget, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Output, WebMOutputFormat } from "mediabunny";
-import { opaqueVideoTrack } from "../src/scripts/video.js";
+import { ALL_FORMATS, BufferSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Output, WebMOutputFormat } from "mediabunny";
+import { convertVideo, opaqueVideoTrack } from "../src/scripts/video.js";
 
 test("un WebM transparente se lee sin su transparencia", async () => {
   const source = new EncodedVideoPacketSource("vp8");
@@ -18,4 +18,37 @@ test("un WebM transparente se lee sin su transparencia", async () => {
   const opaque = await firstPacket(await opaqueVideoTrack(open()));
   assert.equal(opaque.sideData.alpha, undefined);
   assert.deepEqual([...opaque.data], [1, 2, 3]);
+});
+
+/** WebM con paquetes inventados: sirven para copiarlos, no para verlos ni oírlos. */
+async function webm(source, config, packets, seconds, from = 0) {
+  const output = new Output({ format: new WebMOutputFormat(), target: new BufferTarget() });
+  if (source instanceof EncodedVideoPacketSource) output.addVideoTrack(source);
+  else output.addAudioTrack(source);
+  await output.start();
+  for (let i = 0; i < packets; i++) await source.add(new EncodedPacket(Uint8Array.of(0xfc, i), "key", from + i * seconds, seconds), { decoderConfig: config });
+  await output.finalize();
+  return new Blob([output.target.buffer]);
+}
+
+test("el audio nuevo reemplaza al del video, desde el inicio y sin alargarlo", async () => {
+  const video = await webm(new EncodedVideoPacketSource("vp8"), { codec: "vp8", codedWidth: 16, codedHeight: 16 }, 50, 0.04);
+  const sound = (packets, from) => webm(new EncodedAudioPacketSource("opus"), { codec: "opus", numberOfChannels: 2, sampleRate: 48000 }, packets, 0.02, from);
+  const convert = async (file, picture = video) => {
+    const warnings = [];
+    const { blob } = await convertVideo(picture, { container: "webm", quality: "same", height: 0, soundtrack: { file } }, { onWarning: (message) => warnings.push(message) });
+    const input = new Input({ source: new BufferSource(await blob.arrayBuffer()), formats: ALL_FORMATS });
+    const [track] = await input.getAudioTracks();
+    return { seconds: await track.computeDuration(), total: await input.computeDuration(), first: (await new EncodedPacketSink(track).getFirstPacket()).timestamp, warnings: warnings.length };
+  };
+  const long = await convert(await sound(500));
+  assert.ok(Math.abs(long.seconds - 2) < 0.05 && Math.abs(long.total - 2) < 0.05, JSON.stringify(long));
+  assert.deepEqual([long.first, long.warnings], [0, 0]);
+  // Un .ts suele empezar después de cero: ni el video ni el audio deben arrastrar ese hueco.
+  const lateVideo = await webm(new EncodedVideoPacketSource("vp8"), { codec: "vp8", codedWidth: 16, codedHeight: 16 }, 50, 0.04, 1.4);
+  const late = await convert(await sound(500, 1.4), lateVideo);
+  assert.ok(Math.abs(late.seconds - 2) < 0.05 && Math.abs(late.total - 2) < 0.05 && late.first < 0.03, JSON.stringify(late));
+  const short = await convert(await sound(50));
+  assert.ok(Math.abs(short.seconds - 1) < 0.05 && Math.abs(short.total - 2) < 0.05, JSON.stringify(short));
+  assert.equal(short.warnings, 1);
 });

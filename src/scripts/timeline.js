@@ -42,6 +42,12 @@ export function shapePeaks(peaks, { duration, trim, normalize, fadeIn = 0, fadeO
   });
 }
 
+/** La onda del audio nuevo, que empieza donde empieza el recorte del video. */
+export const delayPeaks = (peaks, share) => {
+  const offset = Math.round(share * peaks.length);
+  return peaks.map((_, index) => peaks[index - offset] ?? 0);
+};
+
 function drawRuler(ctx, width, duration) {
   const step = rulerStep(duration, width);
   ctx.font = `500 11px ${getComputedStyle(ctx.canvas).fontFamily}`;
