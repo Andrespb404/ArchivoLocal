@@ -4,6 +4,9 @@ import { Zip, ZipPassThrough } from "fflate";
 export const ZIP_MAX_BYTES = 4 * 1024 ** 3;
 const ZIP_FLUSH_BYTES = 32 * 1024 ** 2;
 const ROW_LEAVE_MS = 220;
+const DONATE_STORE = "audiolocal-donate";
+const DONATE_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+const DONATE_DELAY_MS = 1200; // La descarga empieza primero: el aviso no debe taparla.
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 export const $ = (id) => document.getElementById(id);
@@ -21,6 +24,28 @@ export function showToast(message, type = "info") {
   toast.timeoutId = setTimeout(() => toast.classList.remove("show"), 4000);
 }
 
+/** Invita a donar tras una descarga, cuando el usuario ya tiene lo suyo. Si no se puede recordar la fecha, no se muestra: saldría siempre. */
+function inviteToDonate() {
+  const dialog = $("donateDialog");
+  if (!dialog?.showModal || document.body.dataset.state !== "done") return;
+  // Con archivos por descargar uno a uno, taparía el siguiente botón.
+  if (document.querySelector('#queueList [data-action="download"]:not([hidden], .is-saved)')) return;
+  try {
+    if (Date.now() - Number(localStorage.getItem(DONATE_STORE)) < DONATE_EVERY_MS) return;
+    localStorage.setItem(DONATE_STORE, Date.now());
+  } catch {
+    return;
+  }
+  // Los eventos van aquí y no al cargar: el worker de PDF también importa este archivo y no tiene página.
+  dialog.addEventListener("click", (event) => {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    // Safari todavía no cierra con closedby al tocar fuera. Con el teclado, las coordenadas del clic no sirven.
+    const outside = event.target === dialog && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom);
+    if (outside || event.target.closest("a, button")) dialog.close();
+  });
+  dialog.showModal();
+}
+
 export function saveFile(blob, name) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -30,6 +55,7 @@ export function saveFile(blob, name) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(inviteToDonate, DONATE_DELAY_MS);
 }
 
 // shortcut: fflate no escribe ZIP64, así que el total se limita a 4 GB; cambiar de librería si hace falta más.

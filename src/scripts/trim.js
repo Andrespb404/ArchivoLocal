@@ -23,6 +23,14 @@ export function applyTrimPoint(trim, which, time, duration) {
   return start === 0 && end === duration ? null : { start, end };
 }
 
+/** Recorte al arrastrar un extremo: se detiene antes del otro, en vez de moverlo. */
+export function dragTrimPoint(trim, which, time, duration) {
+  let { start, end } = trim ?? { start: 0, end: duration };
+  if (which === "start") start = Math.max(0, Math.min(time, end - MIN_TRIM_SECONDS));
+  else end = Math.min(duration, Math.max(time, start + MIN_TRIM_SECONDS));
+  return start === 0 && end === duration ? null : { start, end };
+}
+
 /** Duración que tendrá el resultado. */
 export const trimmedDuration = (trim, duration) => (trim ? trim.end - trim.start : duration);
 

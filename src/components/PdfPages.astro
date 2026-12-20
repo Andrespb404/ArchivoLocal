@@ -1,0 +1,322 @@
+---
+import { ui } from '../i18n/ui.js';
+
+const { lang = 'es' } = Astro.props;
+const text = ui[lang].pdfOptions;
+---
+
+<!-- Las mismas miniaturas sirven para elegir la página a la vista y, en Organizar, para moverlas, girarlas o quitarlas. -->
+<div class="pdf-editor enter" id="pdfEditor" hidden>
+  <section class="pages card" id="pagesPanel" aria-labelledby="pageGridLabel">
+    <div class="grid-head">
+      <h2 class="field-label" id="pageGridLabel">{text.pages}</h2>
+      <div class="grid-tools">
+        <button type="button" class="btn" id="btnPagesRotate">{text.rotateAll}</button>
+        <button type="button" class="btn" id="btnPdfsRotate" hidden>{text.rotatePdfs}</button>
+        <button type="button" class="btn" id="btnPagesReset">{text.reset}</button>
+      </div>
+    </div>
+    <p class="hint" id="pageGridHint">{text.pagesHint}</p>
+    <ol class="page-grid" id="pageGrid" aria-labelledby="pageGridLabel"></ol>
+    <p class="sr-only" id="pageGridStatus" role="status"></p>
+  </section>
+
+  <section class="preview card" id="previewPanel" aria-label={text.preview}>
+    <div class="preview-stage" id="previewStage"></div>
+    <div class="preview-bar" id="previewBar">
+      <button type="button" class="thumb-btn" id="btnPagePrev" aria-label={text.prevPage}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+      </button>
+      <span id="previewLabel" role="status"></span>
+      <button type="button" class="thumb-btn" id="btnPageNext" aria-label={text.nextPage}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+      </button>
+    </div>
+  </section>
+
+  <template id="pageThumbTemplate">
+    <li class="page-thumb" draggable="true">
+      <button type="button" class="thumb-open" data-action="show"></button>
+      <div class="thumb-frame"><canvas aria-hidden="true"></canvas></div>
+      <span class="thumb-number" data-field="page"></span>
+      <div class="thumb-actions">
+        <button type="button" class="thumb-btn" data-action="before">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        </button>
+        <button type="button" class="thumb-btn" data-action="after">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
+        <button type="button" class="thumb-btn" data-action="rotate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"></path></svg>
+        </button>
+        <button type="button" class="thumb-btn" data-action="remove">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
+    </li>
+  </template>
+</div>
+
+<style>
+  .pdf-editor {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .pages,
+  .preview {
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .grid-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .grid-head .field-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .grid-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hint {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .pages:not(:global(.is-editing)) :is(.grid-tools, .hint) {
+    display: none;
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .preview-stage {
+    position: relative;
+    flex: 1;
+  }
+
+  .preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .preview-bar .thumb-btn {
+    inline-size: 44px;
+  }
+
+  /* En el celular no cabe la tira: se pasa de página con los botones, y las herramientas quedan a la vista. */
+  @media (max-width: 719px) {
+    .pages:not(:global(.is-editing)) {
+      display: none;
+    }
+
+    .preview {
+      height: 38dvh;
+      min-height: 260px;
+    }
+  }
+
+  @media (min-width: 720px) {
+    .pdf-editor:not(:has(> [hidden])) {
+      grid-template-columns: 148px minmax(0, 1fr);
+    }
+
+    .preview,
+    .pages:not(:global(.is-editing)) {
+      height: clamp(380px, 100dvh - 176px, 900px);
+    }
+
+    .pages:not(:global(.is-editing)) {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+  }
+</style>
+
+<!-- Global: las miniaturas y la página se crean en el navegador. -->
+<style is:global>
+  .page-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .page-thumb {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    /* Con cientos de páginas, las que no se ven no se dibujan. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+  }
+
+  @media (pointer: fine) {
+    .page-thumb {
+      cursor: grab;
+    }
+  }
+
+  .page-thumb.is-dragging {
+    opacity: 0.4;
+  }
+
+  /* Marca dónde caerá la página arrastrada. */
+  .page-thumb[data-drop]::after {
+    content: '';
+    position: absolute;
+    inset-block: 8px;
+    inline-size: 3px;
+    border-radius: 2px;
+    background: var(--red);
+  }
+
+  .page-thumb[data-drop='before']::after {
+    inset-inline-start: 2px;
+  }
+
+  .page-thumb[data-drop='after']::after {
+    inset-inline-end: 2px;
+  }
+
+  .thumb-frame {
+    position: relative;
+    aspect-ratio: 1;
+  }
+
+  /* Cuadrado con la página contenida: al girarla 90° sigue cabiendo. */
+  .thumb-frame canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    rotate: calc(var(--turns, 0) * 90deg);
+    transition: rotate 0.2s var(--ease);
+  }
+
+  .page-thumb:not(.is-drawn) canvas {
+    visibility: hidden;
+  }
+
+  .thumb-number {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+
+  .thumb-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .thumb-btn {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: transparent;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .thumb-btn:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    background: var(--surface);
+  }
+
+  .thumb-btn:disabled {
+    opacity: 0.35;
+  }
+
+  .thumb-btn svg {
+    inline-size: 20px;
+    block-size: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thumb-frame canvas {
+      transition: none;
+    }
+  }
+
+  .preview-stage canvas {
+    position: absolute;
+    inset: 0;
+    max-inline-size: 100%;
+    max-block-size: 100%;
+    margin: auto;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  .thumb-open {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+  }
+
+  .is-editing .thumb-open,
+  .pages:not(.is-editing) .thumb-actions {
+    display: none;
+  }
+
+  .pages:not(.is-editing) .page-thumb {
+    cursor: pointer;
+  }
+
+  .pages:not(.is-editing) .page-thumb:hover {
+    border-color: var(--field-line);
+  }
+
+  .pages:not(.is-editing) .page-thumb:has([aria-current]) {
+    border-color: var(--red);
+    background: var(--red-tint);
+  }
+
+  .pages:not(.is-editing) .page-thumb:has([aria-current]) .thumb-number {
+    color: var(--text);
+  }
+
+  .pages:not(.is-editing) .page-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+</style>

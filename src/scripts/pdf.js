@@ -100,12 +100,12 @@ export async function pdfToImages(file, { format, dpi }, { onProgress = () => {}
 // Lado mayor en píxeles reales: nítido a unos 100 px en pantallas 2x, y 300 miniaturas ocupan unos 30 MB.
 const THUMB_PIXELS = 200;
 
-/** Dibuja una página pequeña en el lienzo, con su propio giro. */
-export async function renderThumb(pdf, number, canvas) {
+/** Dibuja una página en el lienzo, con su propio giro. `pixels` es su lado mayor. */
+export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS) {
   const page = await pdf.getPage(number);
   try {
     const natural = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: THUMB_PIXELS / Math.max(natural.width, natural.height) });
+    const viewport = page.getViewport({ scale: pixels / Math.max(natural.width, natural.height) });
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport, background: "rgb(255,255,255)" }).promise;

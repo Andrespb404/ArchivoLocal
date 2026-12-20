@@ -1,19 +1,19 @@
 ---
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', preset = 'to-images' } = Astro.props;
+const { lang = 'es', preset } = Astro.props;
 const text = ui[lang].pdfOptions;
 const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
 ---
 
-<!-- pdf-app.js oculta #pdfModes mientras convierte: la pregunta se va con las tarjetas. -->
-<fieldset class="pdf-modes enter enter-1" id="pdfModes">
+<!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. -->
+<fieldset class="pdf-modes enter enter-1" id="pdfModes" data-preset={preset} hidden>
   <legend class="modes-title">{text.modesLabel}</legend>
   <div class="mode-grid">
     {
       modes.map((mode) => (
         <label>
-          <input class="sr-only" type="radio" name="pdfMode" value={mode} checked={mode === preset} />
+          <input class="sr-only" type="radio" name="pdfMode" value={mode} checked={mode === (preset ?? 'to-images')} />
           <span class="choice-box">
             <span class="choice-name">{text.modes[mode].name}</span>
             <span class="choice-detail">{text.modes[mode].detail}</span>
@@ -26,8 +26,9 @@ const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compre
 
 <style>
   .pdf-modes {
+    container-type: inline-size;
     min-inline-size: 0;
-    margin: 32px 0 0;
+    margin: 16px 0 0;
     padding: 0;
     border: 0;
   }
@@ -101,25 +102,22 @@ const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compre
     outline-offset: 2px;
   }
 
-  /* La tarjeta blanca ya no necesita tanta separación con el selector encima. */
-  .pdf-modes + :global(.dropzone) {
-    margin-top: 16px;
-  }
-
-  @media (max-width: 559px) {
-    .pdf-modes {
-      margin-top: 24px;
-    }
-
-    /* En el celular, 3 × 3 solo con el nombre: el detalle no cabe. */
+  /* En el celular y en el panel del editor, 3 × 3 solo con el nombre: el detalle no cabe. */
+  @container (max-width: 520px) {
     .choice-detail {
       display: none;
     }
 
     .choice-box {
       justify-content: center;
-      padding: 10px 6px;
+      min-height: 48px;
+      padding: 6px 4px;
       text-align: center;
+    }
+
+    .choice-name {
+      font-size: 0.875rem;
+      line-height: 1.25;
     }
 
     input:checked + .choice-box::after {
