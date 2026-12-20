@@ -69,6 +69,13 @@ const fades = [0, 1, 2, 3, 5];
       <input type="checkbox" id="videoMute" />
       {text.mute}
     </label>
+    <button type="button" class="btn soundtrack-btn" id="btnSoundtrack">{text.soundtrack}</button>
+    <input type="file" id="soundtrackInput" accept="audio/*,video/*,.mp3,.wav,.ogg,.opus,.aac,.m4a,.flac,.mp4,.m4v,.mov,.mkv,.webm,.ts" hidden aria-label={text.soundtrack} />
+    <div class="soundtrack" id="soundtrackChosen" hidden>
+      <span class="soundtrack-name" id="soundtrackName"></span>
+      <button type="button" class="text-btn" id="btnSoundtrackClear" aria-label={text.soundtrackClearLabel}>{text.soundtrackClear}</button>
+      <p class="note">{text.soundtrackNote}</p>
+    </div>
     <label class="check">
       <input type="checkbox" id="normalize" />
       {ui[lang].options.normalize}
@@ -114,6 +121,35 @@ const fades = [0, 1, 2, 3, 5];
     margin-top: 16px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+  }
+
+  .soundtrack-btn {
+    width: 100%;
+    margin-block: 4px;
+  }
+
+  .soundtrack:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    margin-block: 4px;
+    padding: 4px 12px 12px;
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+  }
+
+  .soundtrack-name {
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .soundtrack .note {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 
   .fades {

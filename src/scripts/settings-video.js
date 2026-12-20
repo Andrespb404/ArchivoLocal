@@ -1,6 +1,7 @@
 // Ajustes de la herramienta de video.
+import { validateFile } from "./audio.js";
 import { t } from "./messages.js";
-import { $ } from "./shared-ui.js";
+import { $, UserError, setText, showToast } from "./shared-ui.js";
 
 const STORE = "audiolocal-video";
 const containerRadios = [...document.querySelectorAll('input[name="videoContainer"]')];
@@ -13,6 +14,51 @@ const normalizeCheckbox = $("normalize");
 const fadeInSelect = $("fadeIn");
 const fadeOutSelect = $("fadeOut");
 const soundEdits = [normalizeCheckbox, fadeInSelect, fadeOutSelect];
+
+const soundtrackInput = $("soundtrackInput");
+let soundtrack = null; // { file, duration }: audio que reemplaza al de los videos
+
+/** Cambia el audio nuevo y avisa al editor por la casilla de silencio: uno y otra se excluyen. */
+function setSoundtrack(file) {
+  soundtrack = file && { file };
+  if (file) muteCheckbox.checked = false;
+  muteCheckbox.dispatchEvent(new Event("change"));
+}
+
+// Antes que el editor: cuando este lea los ajustes, ya no debe haber audio nuevo.
+// Con "?." porque la página de audio también carga este módulo, sin estos controles.
+muteCheckbox?.addEventListener("change", () => {
+  if (muteCheckbox.checked) soundtrack = null;
+});
+
+$("btnSoundtrack")?.addEventListener("click", () => soundtrackInput.click());
+$("btnSoundtrackClear")?.addEventListener("click", () => {
+  setSoundtrack(null);
+  $("btnSoundtrack").focus();
+});
+soundtrackInput?.addEventListener("change", async () => {
+  const [file] = soundtrackInput.files;
+  soundtrackInput.value = "";
+  if (!file) return;
+  const rejection = validateFile(file, "audio");
+  if (rejection) return showToast(rejection, "error");
+  // Vale desde ya: si se convierte mientras se comprueba, no debe salir con el sonido anterior.
+  setSoundtrack(file);
+  $("btnSoundtrackClear").focus();
+  try {
+    const { probeMedia } = await import("./video.js");
+    const { duration } = await probeMedia(file, "audio");
+    if (soundtrack?.file !== file) return;
+    soundtrack.duration = duration;
+    muteCheckbox.dispatchEvent(new Event("change"));
+  } catch (err) {
+    console.warn(err);
+    if (soundtrack?.file !== file) return;
+    setSoundtrack(null);
+    $("btnSoundtrack").focus();
+    showToast(err instanceof UserError ? err.message : t.unreadable, "error");
+  }
+});
 
 const checked = (radios) => radios.find((radio) => radio.checked)?.value;
 
@@ -34,6 +80,7 @@ export const videoSettings = {
       normalize: normalizeCheckbox.checked,
       fadeIn: Number(fadeInSelect.value),
       fadeOut: Number(fadeOutSelect.value),
+      soundtrack,
     };
   },
 
@@ -85,5 +132,8 @@ export const videoSettings = {
 
   sync() {
     for (const control of soundEdits) control.disabled = muteCheckbox.checked;
+    $("btnSoundtrack").hidden = Boolean(soundtrack);
+    $("soundtrackChosen").hidden = !soundtrack;
+    setText($("soundtrackName"), soundtrack?.file.name ?? "");
   },
 };

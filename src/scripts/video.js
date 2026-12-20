@@ -108,16 +108,16 @@ export async function sourceSampleRate(file) {
 const FULL_READ_SECONDS = 10 * 60;
 const REDRAW_MS = 100;
 
-/** Llena `peaks` con la forma de onda. `onUpdate` avisa cada tanto, para dibujarla mientras se lee. */
-export async function readPeaks(blob, peaks, onUpdate, signal) {
+/** Llena `peaks` con la forma de onda, o solo con sus primeros `span` segundos. `onUpdate` avisa cada tanto, para dibujarla mientras se lee. */
+export async function readPeaks(blob, peaks, onUpdate, signal, span) {
   const input = openInput(blob);
   try {
     const track = await input.getPrimaryAudioTrack();
     if (!track || !(await track.canDecode())) return;
-    const duration = await input.computeDuration();
+    const duration = span ?? (await input.computeDuration());
     const sink = new AudioSampleSink(track);
     // shortcut: en audios largos se lee un instante de cada tramo, así que un golpe breve puede no verse; leer completo si hace falta precisión.
-    const samples = duration > FULL_READ_SECONDS ? sink.samplesAtTimestamps(Array.from(peaks, (_, i) => ((i + 0.5) / peaks.length) * duration)) : sink.samples();
+    const samples = duration > FULL_READ_SECONDS ? sink.samplesAtTimestamps(Array.from(peaks, (_, i) => ((i + 0.5) / peaks.length) * duration)) : sink.samples(0, span);
     let lastUpdate = performance.now();
     for await (const sample of samples) {
       if (signal.aborted) return void sample?.close();
@@ -158,33 +158,56 @@ export async function readFrames(blob, frames, height, onUpdate, signal) {
   }
 }
 
-/** Ejecuta una conversión con progreso y cancelación, y devuelve el archivo generado. */
-async function runConversion({ format, ...options }, mime, { onProgress, signal, start = 0 }, stage) {
+/**
+ * Ejecuta una conversión con progreso y cancelación, y devuelve el archivo generado.
+ * `soundtrack` ({ input, trim }) pone el audio de otro archivo en lugar del propio; `audio` se aplica a ese.
+ */
+async function runConversion({ format, soundtrack, ...options }, mime, { onProgress, signal, start = 0 }, stage) {
   const parts = [];
   const target = new StreamTarget(new WritableStream({ write: ({ data, position }) => writeAt(parts, data, position) }), { chunked: true, chunkSize: PART_SIZE });
-  const conversion = await Conversion.init({ tracks: "primary", showWarnings: false, output: new Output({ format, target }), ...options });
+  const output = new Output({ format, target });
+  const base = { tracks: "primary", showWarnings: false, output };
+  const conversion = await Conversion.init({ ...base, ...options, ...(soundtrack && { audio: { discard: true }, composable: true }) });
+  const conversions = [conversion];
+  if (soundtrack) conversions.push(await Conversion.init({ ...base, ...soundtrack, video: { discard: true }, audio: options.audio, composable: true }));
+  const discarded = conversions.flatMap(({ discardedTracks }) => discardedTracks);
   // Mediabunny da por válida una conversión sin imagen si conserva el audio: sin este control se entregaría un "video" vacío.
-  const lostVideo = conversion.discardedTracks.some(({ track, reason }) => track.isVideoTrack() && reason !== "discarded_by_user");
+  const lostVideo = discarded.some(({ track, reason }) => track.isVideoTrack() && reason !== "discarded_by_user");
   if (!conversion.isValid || lostVideo) {
-    console.warn(conversion.discardedTracks);
+    console.warn(discarded);
     throw new UserError(t.cannotConvertVideo);
   }
   conversion.onProgress = (progress) => onProgress(Math.round(start + progress * (99 - start)), stage);
-  const cancel = () => conversion.cancel();
+  const cancel = () => conversions.forEach((each) => each.state === "canceled" || each.cancel());
   signal?.throwIfAborted(); // Cancelar durante la preparación: el evento ya pasó y no llegaría a la conversión.
   signal?.addEventListener("abort", cancel, { once: true });
   try {
-    await conversion.execute();
+    // Cuando dos conversiones comparten el archivo, empezarlo y cerrarlo no le toca a ninguna de ellas.
+    if (soundtrack) {
+      const { raw: _raw, creationTime: _creationTime, ...tags } = await options.input.getMetadataTags();
+      output.setMetadataTags(tags);
+      await output.start();
+    }
+    // Avanzan a la par: si la imagen se adelantara, esperaría en memoria a que llegue su audio.
+    for (let until = 1; soundtrack && conversions.some(({ state }) => state !== "done"); until++) {
+      await Promise.all(conversions.map((each) => each.execute({ until })));
+    }
+    await (soundtrack ? output.finalize() : conversion.execute());
+  } catch (err) {
+    cancel();
+    if (soundtrack) await output.cancel();
+    throw err;
   } finally {
     signal?.removeEventListener("abort", cancel);
   }
-  return { blob: new Blob(parts, { type: mime }), discarded: conversion.discardedTracks };
+  return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
 
 export async function convertVideo(file, settings, { onProgress = () => {}, onWarning = () => {}, signal } = {}) {
   const input = openInput(file);
+  const soundInput = settings.soundtrack && !settings.mute ? openInput(settings.soundtrack.file) : null;
   try {
     const container = CONTAINERS[settings.container] ?? CONTAINERS.mp4;
     const track = await opaqueVideoTrack(input);
@@ -197,20 +220,29 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
 
     // "Igual" con un códec que el contenedor admite: se copia sin recodificar, y sin pérdida.
     const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(await track.getCodec());
-    const audioTracks = settings.mute ? [] : await input.getAudioTracks();
-    const copyAudio = copy && audioTracks.length > 0 && container.audio.includes(await audioTracks[0].getCodec());
+    const audioTracks = settings.mute || soundInput ? [] : await input.getAudioTracks();
+    const sound = settings.mute ? null : await (soundInput ?? input).getPrimaryAudioTrack();
+    const copyAudio = Boolean(copy && sound && container.audio.includes(await sound.getCodec()));
+    if (soundInput && !sound) throw new UserError(t.noAudioTrack);
+    let total = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
+    let soundTrim = settings.trim;
+    if (soundInput) {
+      // El audio nuevo empieza con la imagen, ya recortada, y no la alarga. Un .ts no suele empezar en cero.
+      if (!settings.trim) total = (await track.computeDuration()) - Math.max(0, await track.getFirstTimestamp());
+      const from = Math.max(0, await soundInput.getFirstTimestamp());
+      soundTrim = { start: from, end: Math.min(await sound.computeDuration(), from + total) };
+    }
     const video = copy ? {} : { codec: await getFirstEncodableVideoCodec(container.video) };
     const trim = settings.trim ? { trim: settings.trim } : {};
     let audio = {};
     let start = 0;
     if (settings.mute) audio = { discard: true };
     else if (!copyAudio) audio = { codec: await getFirstEncodableAudioCodec(container.audio) };
-    const sound = settings.mute ? null : await input.getPrimaryAudioTrack();
     if (sound && (settings.normalize || settings.fadeIn > 0 || settings.fadeOut > 0)) {
       const codec = audio.codec ?? (await getFirstEncodableAudioCodec(container.audio));
       if (codec && (await sound.canDecode())) {
-        const duration = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
-        const gain = settings.normalize ? await findPeak(sound, onProgress, duration, signal, settings.trim) : 1;
+        const duration = soundTrim ? soundTrim.end - soundTrim.start : total;
+        const gain = settings.normalize ? await findPeak(sound, onProgress, duration, signal, soundTrim) : 1;
         if (settings.normalize) start = 30;
         if (gain !== 1 || settings.fadeIn > 0 || settings.fadeOut > 0) {
           const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
@@ -227,8 +259,10 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
 
     const format = container.format(file.size);
-    const { blob, discarded } = await runConversion({ input, format, video, audio, ...trim }, container.mime, { onProgress, signal, start }, t.converting);
+    const soundtrack = soundInput && { input: soundInput, trim: soundTrim };
+    const { blob, discarded } = await runConversion({ input, format, video, audio, soundtrack, ...trim }, container.mime, { onProgress, signal, start }, t.converting);
     if (discarded.some(({ track: lost, reason }) => lost.isAudioTrack() && reason !== "discarded_by_user")) onWarning(t.audioDropped);
+    else if (soundInput && total - (soundTrim.end - soundTrim.start) > 0.5) onWarning(t.soundtrackShort);
     if (audioTracks.length > 1) onWarning(t.extraTracksDropped);
     return { blob, ext: container.ext, format: container.label, width, height };
   } catch (err) {
@@ -236,6 +270,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     throw friendlyError(err);
   } finally {
     input.dispose();
+    soundInput?.dispose();
   }
 }
 

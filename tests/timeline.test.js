@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addPeaks, rulerStep, shapePeaks } from "../src/scripts/timeline.js";
+import { addPeaks, rulerStep, shapePeaks, delayPeaks } from "../src/scripts/timeline.js";
 
 test("la regla separa las marcas según el ancho", () => {
   assert.equal(rulerStep(60, 640), 10);
@@ -26,4 +26,8 @@ test("normalizar y los fundidos cambian la onda solo dentro del recorte", () => 
   assert.ok(faded[1] < peaks[1]);
   assert.equal(faded[0], peaks[0]);
   assert.deepEqual([...shapePeaks(new Float32Array(2), { duration: 2, normalize: true })], [0, 0]);
+});
+
+test("la onda del audio nuevo empieza con el recorte", () => {
+  assert.deepEqual([...delayPeaks(Float32Array.of(1, 2, 3, 4), 0.5)], [0, 0, 1, 2]);
 });
