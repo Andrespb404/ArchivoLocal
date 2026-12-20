@@ -12,6 +12,7 @@ const containers = [
 const qualities = ['same', 'high', 'medium', 'low'];
 const heights = [0, 1080, 720, 480];
 const rotations = [0, 90, 180, 270];
+const fades = [0, 1, 2, 3, 5];
 ---
 
 <section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" hidden>
@@ -60,10 +61,30 @@ const rotations = [0, 90, 180, 270];
         {rotations.map((angle) => <option value={angle}>{text.rotations[angle]}</option>)}
       </select>
     </div>
+  </div>
+
+  <div class="sound" role="group" aria-labelledby="videoSoundLabel">
+    <span class="field-label" id="videoSoundLabel">{text.sound}</span>
     <label class="check">
       <input type="checkbox" id="videoMute" />
       {text.mute}
     </label>
+    <label class="check">
+      <input type="checkbox" id="normalize" />
+      {ui[lang].options.normalize}
+    </label>
+    <div class="fades">
+      {
+        ['fadeIn', 'fadeOut'].map((id) => (
+          <div class="field">
+            <label class="field-label" for={id}>{ui[lang].options[id]}</label>
+            <select id={id}>
+              {fades.map((seconds) => <option value={seconds}>{seconds ? `${seconds} s` : ui[lang].options.no}</option>)}
+            </select>
+          </div>
+        ))
+      }
+    </div>
   </div>
 
   <p class="note" id="videoNote" hidden>{text.noEncoders}</p>
@@ -87,6 +108,19 @@ const rotations = [0, 90, 180, 270];
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     margin-top: 16px;
+  }
+
+  .sound {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .fades {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 12px;
   }
 
   @container (max-width: 480px) {

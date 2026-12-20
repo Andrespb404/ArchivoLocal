@@ -557,7 +557,7 @@ function paintTimeline() {
   const track = { ...tracks.get(playingBlob()) };
   const duration = playerLength();
   // El resultado ya trae el volumen y los fundidos: solo el original necesita imitarlos.
-  if (TOOL === "audio" && source() === "original" && track.peaks) track.peaks = shapePeaks(track.peaks, { ...settings.get(), duration, trim: selected.trim });
+  if (source() === "original" && track.peaks) track.peaks = shapePeaks(track.peaks, { ...settings.get(), duration, trim: selected.trim });
   drawTimeline($("timelineCanvas"), { ...track, duration, aspect: width / height, muted: audio.muted });
 }
 
@@ -679,6 +679,7 @@ function loadAudio(time = 0, resume = false) {
   $("playerNote").hidden = true;
   $("btnPlay").disabled = false;
   if (!item) {
+    reading?.abort();
     audio.removeAttribute("src");
     audio.load();
     return;
