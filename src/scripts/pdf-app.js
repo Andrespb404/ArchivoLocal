@@ -17,6 +17,7 @@ import {
   splitPdf,
   unlockPdf,
 } from "./pdf.js";
+import { countConversions } from "./counter.js";
 import { STATUS, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, uniqueName } from "./queue.js";
 import { parseRanges } from "./ranges.js";
 import { $, UserError, ZIP_MAX_BYTES, animateRowOut, bindFilePicker, saveFile, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
@@ -628,7 +629,7 @@ const SINGLE_OUTPUT = { compress: compressPdf, number: numberPages, protect: pro
 
 async function perFile(name, signal) {
   const settings = settingsFor(name);
-  await runQueue(
+  return runQueue(
     items,
     async (item) => {
       const report = {
@@ -703,9 +704,10 @@ async function start() {
   if (hadFocus) btnCancel.focus();
   if (mode().ordered) {
     await combine(name, signal);
+    if (combined) countConversions("pdf", 1);
     // Si llegó un archivo durante la ejecución (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
     if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
-  } else await perFile(name, signal);
+  } else countConversions("pdf", await perFile(name, signal));
   const focusLost = document.activeElement === btnCancel;
   converting = null;
   updateAllRows();

@@ -26,6 +26,7 @@ import {
   runQueue,
   uniqueName,
 } from "./queue.js";
+import { countConversions } from "./counter.js";
 import { t } from "./messages.js";
 import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
 import { PEAKS, addPeaks, drawTimeline, shapePeaks } from "./timeline.js";
@@ -333,9 +334,10 @@ async function startConversion() {
 
   if (joining(current)) {
     await joinPending(current, signal);
+    if (combined) countConversions(TOOL, 1);
     // Si llegó un archivo durante la unión (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
     if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
-  } else await runQueue(
+  } else countConversions(TOOL, await runQueue(
     items,
     async (item) => {
       // Además del aviso pasajero, quedan en la fila: cambian lo que el usuario se lleva.
@@ -377,7 +379,7 @@ async function startConversion() {
         if (item === selected) showResult();
       },
     },
-  );
+  ));
 
   const focusLost = document.activeElement === btnCancel;
   converting = null;
