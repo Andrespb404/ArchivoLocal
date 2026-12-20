@@ -12,7 +12,7 @@ const text = ui[lang];
 const page = text.tools[tool];
 const url = new URL(page.path, Astro.site).href;
 const schemas = [appJsonLd(lang, url, page.description)];
-if (tool === 'audio') schemas.unshift({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'AudioLocal', url, inLanguage: lang, description: page.description });
+if (tool === 'audio') schemas.unshift({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'ArchivoLocal', url, inLanguage: lang, description: page.description });
 ---
 
 <Base

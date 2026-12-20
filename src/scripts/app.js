@@ -510,7 +510,7 @@ async function downloadAll() {
   try {
     const taken = new Set();
     const zip = await zipBlobs(done.map((item) => ({ name: uniqueName(item.result.name, taken), blob: item.result.blob })));
-    saveFile(zip, "AudioLocal.zip");
+    saveFile(zip, "ArchivoLocal.zip");
     done.forEach((item) => (item.downloaded = true));
     updateAllRows();
     setZipLabel(t.downloaded, ZIP_DONE_MS);
