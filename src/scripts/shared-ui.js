@@ -39,7 +39,8 @@ function inviteToDonate() {
   // Los eventos van aquí y no al cargar: el worker de PDF también importa este archivo y no tiene página.
   dialog.addEventListener("click", (event) => {
     const { left, right, top, bottom } = dialog.getBoundingClientRect();
-    // Safari todavía no cierra con closedby al tocar fuera. Con el teclado, las coordenadas del clic no sirven.
+    // Sin closedby: Chrome en Android cierra al levantar el dedo, y el clic del mismo toque activa lo que haya debajo.
+    // Con el teclado, las coordenadas del clic no sirven: por eso también se mira el destino.
     const outside = event.target === dialog && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom);
     if (outside || event.target.closest("a, button")) dialog.close();
   });
