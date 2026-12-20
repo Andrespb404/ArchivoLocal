@@ -11,8 +11,6 @@ const { lang, tool = 'audio' } = Astro.props;
 const text = ui[lang];
 const page = text.tools[tool];
 const url = new URL(page.path, Astro.site).href;
-const schemas = [appJsonLd(lang, url, page.description)];
-if (tool === 'audio') schemas.unshift({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'ArchivoLocal', url, inLanguage: lang, description: page.description });
 ---
 
 <Base
@@ -23,7 +21,7 @@ if (tool === 'audio') schemas.unshift({ '@context': 'https://schema.org', '@type
   lang={lang}
   active={tool}
   ogImageAlt={text.ogImageAlt}
-  jsonLd={schemas}
+  jsonLd={appJsonLd(lang, url, page.description)}
 >
   <ConverterTool lang={lang} tool={tool} title={page.h1} />
   <Coffee lang={lang} />

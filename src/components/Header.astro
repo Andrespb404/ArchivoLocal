@@ -21,6 +21,7 @@ const links = text.nav;
       links.map((link) => (
         <a
           href={link.href}
+          data-nav={link.id}
           class:list={{ active: active === link.id, donate: link.external }}
           aria-current={active === link.id ? 'page' : undefined}
           target={link.external ? '_blank' : undefined}

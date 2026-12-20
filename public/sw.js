@@ -13,6 +13,15 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Archivos que la portada le pasa a una herramienta (src/scripts/handoff.js). Solo en memoria, y se entregan una vez.
+const handoffs = new Map();
+
+self.addEventListener("message", ({ data, ports: [port] }) => {
+  if (data.files) handoffs.set(data.id, data.files);
+  port.postMessage(data.files ? null : handoffs.get(data.id));
+  if (!data.files) handoffs.delete(data.id);
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);

@@ -1,7 +1,9 @@
 import { t } from "./messages.js";
 
 const CACHE_NAME = "audiolocal-v2";
-const PAGES = ["/", "/about.html", "/privacy.html", "/terms.html", "/en.html", "/en/about.html", "/en/privacy.html", "/en/terms.html"];
+const PAGES = ["/", "/audio.html", "/about.html", "/privacy.html", "/terms.html", "/en.html", "/en/audio.html", "/en/about.html", "/en/privacy.html", "/en/terms.html"];
+// La portada abre cualquier herramienta: sin guardarlas todas, "Listo sin conexión" sería mentira ahí.
+const HOME_TOOLS = { "/": ["/video.html", "/pdf.html"], "/en.html": ["/en/video.html", "/en/pdf.html"] };
 
 // Los recursos de esta primera carga se pidieron antes de que existiera el service worker, y se
 // puede entrar por cualquier página: se guardan con sus assets para funcionar sin conexión.
@@ -9,16 +11,17 @@ const PAGES = ["/", "/about.html", "/privacy.html", "/terms.html", "/en.html", "
 // aparecería lista sin conexión y fallaría al usarla.
 async function cacheSite() {
   const cache = await caches.open(CACHE_NAME);
-  const urls = new Set([...PAGES, location.pathname, "/js/lame.min.js"]);
+  const pages = [...PAGES, ...(HOME_TOOLS[location.pathname] ?? [])];
+  const urls = new Set([...pages, location.pathname, "/js/lame.min.js"]);
 
   for (const entry of performance.getEntriesByType("resource")) {
     const url = new URL(entry.name);
     // Solo archivos del sitio: las peticiones de Vercel Analytics no se pueden guardar y harían fallar todo el resultado.
     if (url.origin === location.origin && /^\/(_astro|js|assets|pdfjs)\//.test(url.pathname)) urls.add(url.pathname);
   }
-  for (const page of PAGES) {
+  for (const page of pages) {
     const html = await (await fetch(page)).text();
-    for (const [asset] of html.matchAll(/\/_astro\/[^"'\s)]+/g)) urls.add(asset);
+    for (const [asset] of html.matchAll(/\/(?:_astro|js)\/[^"'\s)]+/g)) urls.add(asset);
   }
   // Los scripts se dividen en partes que el HTML no nombra: hay que seguir lo que referencian.
   // Se exige el hash del nombre, tras punto o guion (los workers usan guion): pdf.js también menciona
