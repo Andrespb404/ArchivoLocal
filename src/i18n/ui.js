@@ -8,7 +8,7 @@ export const ui = {
       { id: 'video', href: '/video.html', label: 'Video' },
       { id: 'pdf', href: '/pdf.html', label: 'PDF' },
       { id: 'about', href: '/about.html', label: 'Acerca de' },
-      { id: 'donate', href: 'https://ko-fi.com/audiolocal', label: 'Apoyar', external: true },
+      { id: 'donate', href: 'https://ko-fi.com/archivolocal', label: 'Apoyar', external: true },
     ],
     footerNav: [
       { href: '/privacy.html', label: 'Privacidad' },
@@ -282,7 +282,7 @@ export const ui = {
       { id: 'video', href: '/en/video.html', label: 'Video' },
       { id: 'pdf', href: '/en/pdf.html', label: 'PDF' },
       { id: 'about', href: '/en/about.html', label: 'About' },
-      { id: 'donate', href: 'https://ko-fi.com/audiolocal', label: 'Donate', external: true },
+      { id: 'donate', href: 'https://ko-fi.com/archivolocal', label: 'Donate', external: true },
     ],
     footerNav: [
       { href: '/en/privacy.html', label: 'Privacy' },
