@@ -39,6 +39,17 @@ const CONTAINERS = {
 
 const openInput = (file) => new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 
+/**
+ * Pista de video sin su transparencia. Ningún resultado la conserva, y Mediabunny la mezcla en un worker de tipo blob, que la CSP bloquea.
+ * shortcut: usa un campo interno de Mediabunny 1.x; cambiarlo si la librería permite ignorar la transparencia al leer.
+ */
+export async function opaqueVideoTrack(input) {
+  const track = await input.getPrimaryVideoTrack();
+  const info = track?._backing?.internalTrack?.info;
+  if (info?.alphaMode) info.alphaMode = false;
+  return track;
+}
+
 /** Traduce los errores conocidos a un mensaje claro; el detalle técnico queda en la consola. */
 function friendlyError(err) {
   if (err instanceof UserError) return err;
@@ -132,7 +143,7 @@ export async function readPeaks(blob, peaks, onUpdate, signal) {
 export async function readFrames(blob, frames, height, onUpdate, signal) {
   const input = openInput(blob);
   try {
-    const track = await input.getPrimaryVideoTrack();
+    const track = await opaqueVideoTrack(input);
     if (!(await track.canDecode())) return;
     const duration = await input.computeDuration();
     const times = frames.map((_, i) => ((i + 0.5) / frames.length) * duration);
@@ -176,7 +187,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
   const input = openInput(file);
   try {
     const container = CONTAINERS[settings.container] ?? CONTAINERS.mp4;
-    const track = await input.getPrimaryVideoTrack();
+    const track = await opaqueVideoTrack(input);
     // Mediabunny gira antes de redimensionar: el tamaño final se calcula sobre la imagen ya girada.
     const rotate = settings.rotate || 0;
     const turned = rotate % 180 !== 0;
