@@ -189,9 +189,24 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const audioTracks = settings.mute ? [] : await input.getAudioTracks();
     const copyAudio = copy && audioTracks.length > 0 && container.audio.includes(await audioTracks[0].getCodec());
     const video = copy ? {} : { codec: await getFirstEncodableVideoCodec(container.video) };
+    const trim = settings.trim ? { trim: settings.trim } : {};
     let audio = {};
+    let start = 0;
     if (settings.mute) audio = { discard: true };
     else if (!copyAudio) audio = { codec: await getFirstEncodableAudioCodec(container.audio) };
+    const sound = settings.mute ? null : await input.getPrimaryAudioTrack();
+    if (sound && (settings.normalize || settings.fadeIn > 0 || settings.fadeOut > 0)) {
+      const codec = audio.codec ?? (await getFirstEncodableAudioCodec(container.audio));
+      if (codec && (await sound.canDecode())) {
+        const duration = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
+        const gain = settings.normalize ? await findPeak(sound, onProgress, duration, signal, settings.trim) : 1;
+        if (settings.normalize) start = 30;
+        if (gain !== 1 || settings.fadeIn > 0 || settings.fadeOut > 0) {
+          const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
+          audio = { codec, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
+        }
+      } else if (copyAudio) onWarning(t.soundUnchanged); // Si tampoco se puede copiar, ya se avisa que el audio se pierde.
+    }
     if (rotate) video.rotate = rotate;
 
     // Nunca agranda, y deja ambos lados en números pares, que es lo que exigen los codificadores.
@@ -201,8 +216,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
 
     const format = container.format(file.size);
-    const trim = settings.trim ? { trim: settings.trim } : {};
-    const { blob, discarded } = await runConversion({ input, format, video, audio, ...trim }, container.mime, { onProgress, signal }, t.converting);
+    const { blob, discarded } = await runConversion({ input, format, video, audio, ...trim }, container.mime, { onProgress, signal, start }, t.converting);
     if (discarded.some(({ track: lost, reason }) => lost.isAudioTrack() && reason !== "discarded_by_user")) onWarning(t.audioDropped);
     if (audioTracks.length > 1) onWarning(t.extraTracksDropped);
     return { blob, ext: container.ext, format: container.label, width, height };

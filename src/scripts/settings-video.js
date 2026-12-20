@@ -6,9 +6,13 @@ const STORE = "audiolocal-video";
 const containerRadios = [...document.querySelectorAll('input[name="videoContainer"]')];
 const qualityRadios = [...document.querySelectorAll('input[name="videoQuality"]')];
 const heightSelect = $("videoHeight");
-// Girar y quitar el sonido no se guardan: son ediciones de un video, no preferencias.
+// Girar y los cambios del sonido no se guardan: son ediciones de un video, no preferencias.
 const rotateSelect = $("videoRotate");
 const muteCheckbox = $("videoMute");
+const normalizeCheckbox = $("normalize");
+const fadeInSelect = $("fadeIn");
+const fadeOutSelect = $("fadeOut");
+const soundEdits = [normalizeCheckbox, fadeInSelect, fadeOutSelect];
 
 const checked = (radios) => radios.find((radio) => radio.checked)?.value;
 
@@ -18,7 +22,7 @@ function checkRadio(radios, value) {
 }
 
 export const videoSettings = {
-  controls: [...containerRadios, ...qualityRadios, heightSelect, rotateSelect, muteCheckbox],
+  controls: [...containerRadios, ...qualityRadios, heightSelect, rotateSelect, muteCheckbox, ...soundEdits],
 
   get() {
     return {
@@ -27,6 +31,9 @@ export const videoSettings = {
       height: Number(heightSelect.value),
       rotate: Number(rotateSelect.value),
       mute: muteCheckbox.checked,
+      normalize: normalizeCheckbox.checked,
+      fadeIn: Number(fadeInSelect.value),
+      fadeOut: Number(fadeOutSelect.value),
     };
   },
 
@@ -57,6 +64,8 @@ export const videoSettings = {
     // Fijarlos también evita que el navegador restaure al recargar un giro o un silencio de antes.
     rotateSelect.value = preset?.presetRotate ?? "0";
     muteCheckbox.checked = preset?.presetMute !== undefined;
+    normalizeCheckbox.checked = false;
+    fadeInSelect.value = fadeOutSelect.value = "0";
   },
 
   async prepare() {
@@ -74,5 +83,7 @@ export const videoSettings = {
     $("videoNote").hidden = containerRadios.some((radio) => !radio.disabled);
   },
 
-  sync() {},
+  sync() {
+    for (const control of soundEdits) control.disabled = muteCheckbox.checked;
+  },
 };
