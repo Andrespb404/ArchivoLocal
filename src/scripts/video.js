@@ -5,6 +5,7 @@ import {
   AudioSampleSink,
   BlobSource,
   BufferTarget,
+  CanvasSink,
   Conversion,
   EncodedAudioPacketSource,
   EncodedPacketSink,
@@ -26,6 +27,7 @@ import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, ta
 import { PART_SIZE, writeAt } from "./blob-parts.js";
 import { t } from "./messages.js";
 import { UserError } from "./shared-ui.js";
+import { addPeaks } from "./timeline.js";
 
 const QUALITIES = { high: QUALITY_HIGH, medium: QUALITY_MEDIUM, low: QUALITY_LOW };
 // Dejar el índice al inicio ayuda al publicar en la web, pero obliga a tener todo el video en memoria: solo vale la pena si es pequeño.
@@ -87,6 +89,59 @@ export async function sourceSampleRate(file) {
   const input = openInput(file);
   try {
     return (await input.getPrimaryAudioTrack())?.sampleRate;
+  } finally {
+    input.dispose();
+  }
+}
+
+const FULL_READ_SECONDS = 10 * 60;
+const REDRAW_MS = 100;
+
+/** Llena `peaks` con la forma de onda. `onUpdate` avisa cada tanto, para dibujarla mientras se lee. */
+export async function readPeaks(blob, peaks, onUpdate, signal) {
+  const input = openInput(blob);
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !(await track.canDecode())) return;
+    const duration = await input.computeDuration();
+    const sink = new AudioSampleSink(track);
+    // shortcut: en audios largos se lee un instante de cada tramo, así que un golpe breve puede no verse; leer completo si hace falta precisión.
+    const samples = duration > FULL_READ_SECONDS ? sink.samplesAtTimestamps(Array.from(peaks, (_, i) => ((i + 0.5) / peaks.length) * duration)) : sink.samples();
+    let lastUpdate = performance.now();
+    for await (const sample of samples) {
+      if (signal.aborted) return void sample?.close();
+      if (!sample) continue;
+      const data = new Float32Array(sample.numberOfFrames);
+      for (let plane = 0; plane < sample.numberOfChannels; plane++) {
+        sample.copyTo(data, { planeIndex: plane, format: "f32-planar" });
+        addPeaks(peaks, data, sample.timestamp, sample.sampleRate, duration);
+      }
+      sample.close();
+      if (performance.now() - lastUpdate > REDRAW_MS) {
+        onUpdate();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        lastUpdate = performance.now();
+      }
+    }
+  } finally {
+    input.dispose();
+  }
+}
+
+/** Llena `frames` con fotogramas repartidos por todo el video, de `height` píxeles de alto. */
+export async function readFrames(blob, frames, height, onUpdate, signal) {
+  const input = openInput(blob);
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!(await track.canDecode())) return;
+    const duration = await input.computeDuration();
+    const times = frames.map((_, i) => ((i + 0.5) / frames.length) * duration);
+    let index = 0;
+    for await (const frame of new CanvasSink(track, { height }).canvasesAtTimestamps(times)) {
+      if (signal.aborted) return;
+      frames[index++] = frame?.canvas ?? null;
+      onUpdate();
+    }
   } finally {
     input.dispose();
   }

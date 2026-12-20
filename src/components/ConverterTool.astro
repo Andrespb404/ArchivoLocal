@@ -10,6 +10,7 @@ import ScriptVideo from './ScriptVideo.astro';
 import VideoOptions from './VideoOptions.astro';
 import PdfModes from './PdfModes.astro';
 import PdfOptions from './PdfOptions.astro';
+import PdfPages from './PdfPages.astro';
 import { ui } from '../i18n/ui.js';
 
 const { lang, title, tool = 'audio', preset, presetQuality, presetRotate, presetMute, presetJoin } = Astro.props;
@@ -18,18 +19,29 @@ const { lang, title, tool = 'audio', preset, presetQuality, presetRotate, preset
 <div class="converter" data-tool={tool}>
   <h1 class="title enter">{title}</h1>
   <p class="load-error" id="loadError" role="alert" hidden>{ui[lang].loadError}</p>
-  {tool === 'pdf' && <PdfModes lang={lang} preset={preset} />}
   <Dropzone lang={lang} tool={tool} />
   <Queue lang={lang} />
-  {tool === 'audio' && <Options lang={lang} preset={preset} presetJoin={presetJoin} />}
-  {tool === 'video' && <VideoOptions lang={lang} preset={preset} presetQuality={presetQuality} presetRotate={presetRotate} presetMute={presetMute} />}
-  {tool === 'pdf' && <PdfOptions lang={lang} />}
-  <Actions lang={lang}>
-    <button type="button" class="btn" id="btnAgain" hidden>{tool === 'pdf' ? ui[lang].pdfOptions.again : ui[lang].options.again}</button>
-  </Actions>
+  {tool !== 'pdf' && <Player lang={lang} tool={tool} />}
+  <div class="side">
+    {tool === 'pdf' && <PdfModes lang={lang} preset={preset} />}
+    {tool === 'audio' && <Options lang={lang} preset={preset} presetJoin={presetJoin} />}
+    {tool === 'video' && <VideoOptions lang={lang} preset={preset} presetQuality={presetQuality} presetRotate={presetRotate} presetMute={presetMute} />}
+    {tool === 'pdf' && <PdfOptions lang={lang} />}
+    <Actions lang={lang}>
+      <button type="button" class="btn" id="btnAgain" hidden>{tool === 'pdf' ? ui[lang].pdfOptions.again : ui[lang].options.again}</button>
+    </Actions>
+    {
+      tool !== 'pdf' && (
+        <a class="btn btn-coffee side-coffee" href="https://ko-fi.com/audiolocal" target="_blank" rel="noopener">
+          {ui[lang].coffee}
+          <span class="sr-only">{ui[lang].newTab}</span>
+        </a>
+      )
+    }
+  </div>
+  {tool === 'pdf' && <PdfPages lang={lang} />}
 </div>
 
-{tool !== 'pdf' && <Player lang={lang} tool={tool} />}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 {tool === 'audio' && <ScriptAudio />}
@@ -87,17 +99,93 @@ const { lang, title, tool = 'audio', preset, presetQuality, presetRotate, preset
     border-color: var(--warning);
   }
 
-  :global(body:has(.player:not([hidden]))) .toast {
-    bottom: 100px;
-  }
-
   @media (max-width: 559px) {
     .converter {
       padding-top: 16px;
     }
+  }
 
-    :global(body:has(.player:not([hidden]))) .toast {
-      bottom: 160px;
+  /* En una columna, las piezas de .side son hijas directas: la barra fija del celular puede acompañar toda la página. */
+  .side {
+    display: contents;
+  }
+
+  /* Solo al terminar y al lado del editor, que deja la card de apoyo más abajo, fuera de la vista. */
+  .side-coffee {
+    display: none;
+  }
+
+  /* En PDF, la página va debajo de las herramientas. Al bajar por las miniaturas, la acción se queda arriba. */
+  @media (max-width: 1199px) {
+    [data-tool='pdf'] :global(#actions) {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding-block: 12px;
+      background: var(--bg);
+    }
+
+    :global(html:has([data-tool='pdf'])) {
+      scroll-padding-block-start: 140px;
+    }
+  }
+
+  /* Archivos y editor a la izquierda; herramientas, opciones y acciones a la derecha. */
+  @media (min-width: 1200px) {
+    :global(body:is([data-state='queue'], [data-state='done'])) .converter {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-rows: repeat(4, auto) 1fr;
+      column-gap: 16px;
+      align-items: start;
+    }
+
+    .title,
+    .load-error {
+      grid-column: 1 / -1;
+    }
+
+    .converter > :global(.drop) {
+      grid-row: 3;
+    }
+
+    .converter > :global(#filesSection) {
+      grid-row: 4;
+      margin-top: 16px;
+    }
+
+    .converter > :global(:is(#pdfEditor, #player)) {
+      grid-row: 5;
+    }
+
+    /* Panel de propiedades: se desplazan las opciones, y la acción principal queda siempre a la vista. */
+    :global(body:is([data-state='queue'], [data-state='done'])) .side {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      grid-area: 4 / 2 / span 2;
+      max-height: calc(100dvh - 84px); /* Lo que queda debajo del título */
+    }
+
+    :global(body[data-state='done']) .side-coffee {
+      display: inline-flex;
+      margin-top: 8px;
+    }
+
+    .side :global(#optionsSection) {
+      min-height: 160px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+
+    .side > :global(:not(#optionsSection)) {
+      flex: none;
+    }
+
+    .side :global(#actions > .btn:not(.btn-wide)) {
+      flex-grow: 1;
     }
   }
 </style>

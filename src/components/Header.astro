@@ -159,4 +159,54 @@ const links = text.nav;
       font-size: 0.875rem;
     }
   }
+
+  /* Riel a la izquierda; la columna la pone .page en global.css. */
+  @media (min-width: 1024px) {
+    .site-header {
+      position: sticky;
+      top: 0;
+      grid-row: 1 / -1;
+      flex-flow: column nowrap;
+      align-items: stretch;
+      align-self: start;
+      justify-content: flex-start;
+      gap: 28px;
+      height: 100dvh;
+      min-height: min-content;
+      padding: 28px 0;
+    }
+
+    nav {
+      flex-direction: column;
+      gap: 0;
+      margin-left: 0;
+    }
+
+    nav a {
+      padding-left: 16px;
+      font-size: 1rem;
+    }
+
+    nav a::after,
+    .nav-line {
+      top: 12px;
+      right: auto;
+      bottom: 12px;
+      width: 3px;
+      height: auto;
+    }
+
+    nav a::after {
+      transform: scaleY(0);
+    }
+
+    nav a:hover:not(.active)::after {
+      transform: none;
+    }
+
+    .language {
+      margin-top: auto;
+      padding-left: 16px;
+    }
+  }
 </style>

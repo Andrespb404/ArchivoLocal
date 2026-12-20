@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyTrimPoint, formatTime, trimmedDuration } from "../src/scripts/trim.js";
+import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "../src/scripts/trim.js";
 
 test("marca inicio y fin por separado", () => {
   const trim = applyTrimPoint(null, "start", 10, 60);
@@ -24,6 +24,15 @@ test("los puntos fuera del archivo se ajustan y un fragmento imposible no cambia
   assert.deepEqual(applyTrimPoint(null, "end", 99, 60), null);
   assert.deepEqual(applyTrimPoint(null, "start", -5, 60), null);
   assert.equal(applyTrimPoint(null, "start", 0.2, 0.4), null);
+});
+
+test("al arrastrar, un extremo se detiene antes del otro", () => {
+  assert.deepEqual(dragTrimPoint(null, "start", 10, 60), { start: 10, end: 60 });
+  assert.deepEqual(dragTrimPoint({ start: 10, end: 45 }, "start", 50, 60), { start: 44.5, end: 45 });
+  assert.deepEqual(dragTrimPoint({ start: 10, end: 45 }, "end", 5, 60), { start: 10, end: 10.5 });
+  assert.equal(dragTrimPoint({ start: 10, end: 60 }, "start", 0, 60), null);
+  assert.equal(dragTrimPoint(null, "start", 0.2, 0.3), null); // Más corto que el mínimo: no se puede recortar
+  assert.equal(dragTrimPoint(null, "end", 0.1, 0.3), null);
 });
 
 test("calcula la duración y la muestra con décimas", () => {

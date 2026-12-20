@@ -290,7 +290,7 @@ export const conversions = [
   },
   {
     id: 'trim-audio',
-    updated: '2026-12-18',
+    updated: '2026-12-19',
     tool: 'audio',
     format: 'mp3',
     slugs: { es: 'recortar-audio', en: 'trim-audio' },
@@ -299,7 +299,7 @@ export const conversions = [
       title: 'Recortar audio gratis y sin registro | AudioLocal',
       description: 'Corta un fragmento de un MP3, WAV, M4A o nota de voz en tu navegador. Gratis, sin subir el archivo y sin anuncios.',
       h1: 'Recortar audio gratis, sin registro',
-      intro: 'Agrega el archivo, pulsa Escuchar y, en el reproductor, marca "Inicio aquí" y "Fin aquí". Solo se convierte ese fragmento.',
+      intro: 'Agrega el archivo y arrastra los extremos de la forma de onda, o marca "Inicio aquí" y "Fin aquí" mientras lo escuchas. Solo se convierte ese fragmento.',
       when: [
         'Quieres quedarte con una parte de una grabación, una entrevista o una canción.',
         'Necesitas un clip corto para compartir o usar como tono.',
@@ -308,7 +308,7 @@ export const conversions = [
       expect: 'El corte es preciso a la décima de segundo y conserva las etiquetas del original. Funciona en navegadores actuales como Chrome o Edge; en navegadores antiguos el recorte no está disponible.',
       faq: [
         { question: '¿Se pierde calidad al recortar?', answer: 'Con WAV, no. Con MP3, OGG o AAC, el fragmento se vuelve a codificar con la calidad que elijas.' },
-        { question: '¿Puedo recortar varios archivos a la vez?', answer: 'Sí. Cada archivo guarda su propio recorte: márcalo en el reproductor y luego conviértelos todos juntos.' },
+        { question: '¿Puedo recortar varios archivos a la vez?', answer: 'Sí. Cada archivo guarda su propio recorte: pulsa "Recortar" en cada uno, márcalo y luego conviértelos todos juntos.' },
         { question: '¿Puedo suavizar el inicio y el final?', answer: 'Sí. En "Más opciones", elige un fundido de entrada o de salida: el sonido sube o baja poco a poco en vez de empezar o cortarse de golpe.' },
       ],
     },
@@ -317,7 +317,7 @@ export const conversions = [
       title: 'Trim audio for free, with no sign-up | AudioLocal',
       description: 'Cut a section of an MP3, WAV, M4A or voice note in your browser. Free, with no file uploads and no ads.',
       h1: 'Trim audio for free, with no sign-up',
-      intro: 'Add the file, press Listen and, in the player, mark "Start here" and "End here". Only that section is converted.',
+      intro: 'Add the file and drag the ends of the waveform, or mark "Start here" and "End here" while you listen. Only that section is converted.',
       when: [
         'You want to keep one part of a recording, an interview or a song.',
         'You need a short clip to share or use as a ringtone.',
@@ -326,7 +326,7 @@ export const conversions = [
       expect: 'The cut is accurate to a tenth of a second and keeps the original\'s tags. It works in current browsers such as Chrome or Edge; in older browsers trimming isn\'t available.',
       faq: [
         { question: 'Do I lose quality when trimming?', answer: 'With WAV, no. With MP3, OGG or AAC, the section is re-encoded at the quality you choose.' },
-        { question: 'Can I trim several files at once?', answer: 'Yes. Each file keeps its own trim: mark it in the player, then convert them all together.' },
+        { question: 'Can I trim several files at once?', answer: 'Yes. Each file keeps its own trim: press "Trim" on each one, mark it, then convert them all together.' },
         { question: 'Can I smooth out the start and end?', answer: 'Yes. Under "More options", choose a fade in or fade out: the sound rises or falls gradually instead of starting or stopping abruptly.' },
       ],
     },
@@ -540,7 +540,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
-    updated: '2026-11-10',
+    updated: '2026-12-19',
     tool: 'video',
     format: 'mp4',
     quality: 'same',
@@ -550,13 +550,13 @@ export const conversions = [
       title: 'Recortar video gratis y sin registro | AudioLocal',
       description: 'Corta un fragmento de un MP4, MOV o MKV en tu navegador. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Recortar video gratis, sin registro',
-      intro: 'Agrega el video, pulsa Ver y, en el reproductor, marca "Inicio aquí" y "Fin aquí". Solo se guarda ese fragmento.',
+      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves. Solo se guarda ese fragmento.',
       when: [
         'Quieres compartir solo un momento de un video largo.',
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'Con la calidad "Igual" el video no se recodifica: es instantáneo y no pierde calidad, aunque el archivo puede incluir unos segundos previos que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
+      expect: 'En MP4 con la calidad "Igual", el video no se recodifica: es instantáneo y no pierde calidad, aunque el archivo puede incluir unos segundos previos que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -567,13 +567,13 @@ export const conversions = [
       title: 'Trim video for free, with no sign-up | AudioLocal',
       description: 'Cut a section of an MP4, MOV or MKV in your browser. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Trim video for free, with no sign-up',
-      intro: 'Add the video, press Watch and, in the player, mark "Start here" and "End here". Only that section is saved.',
+      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch. Only that section is saved.',
       when: [
         'You want to share just one moment of a long video.',
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'With "Same" quality the video isn\'t re-encoded: it\'s instant and loses no quality, although the file may include a few earlier seconds that the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
+      expect: 'In MP4 with "Same" quality, the video isn\'t re-encoded: it\'s instant and loses no quality, although the file may include a few earlier seconds that the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
@@ -643,7 +643,7 @@ export const conversions = [
       expect: 'En Gmail, las cuentas personales admiten hasta 25 MB en adjuntos; si pesa más, Gmail lo envía como enlace de Google Drive. Para videos de pocos minutos, 480p con calidad Baja suele bastar. Si aún no entra, recórtalo.',
       faq: [
         { question: '¿Cuánto puede pesar un adjunto?', answer: 'Depende del servicio. En las cuentas personales de Gmail el límite es de 25 MB; en cuentas de trabajo o de otros servicios puede ser distinto.' },
-        { question: '¿Puedo enviar solo una parte del video?', answer: 'Sí. Pulsa Ver, marca "Inicio aquí" y "Fin aquí" en el reproductor, y convierte solo ese fragmento.' },
+        { question: '¿Puedo enviar solo una parte del video?', answer: 'Sí. Arrastra los extremos de la línea de tiempo hasta el fragmento que quieras y conviértelo.' },
       ],
     },
     en: {
@@ -660,7 +660,7 @@ export const conversions = [
       expect: 'In Gmail, personal accounts allow up to 25 MB in attachments; if it is larger, Gmail sends it as a Google Drive link. For videos of a few minutes, 480p at Low quality is usually enough. If it still doesn\'t fit, trim it.',
       faq: [
         { question: 'How large can an attachment be?', answer: 'It depends on the service. Personal Gmail accounts allow 25 MB; work accounts or other services may differ.' },
-        { question: 'Can I send just part of the video?', answer: 'Yes. Press Watch, mark "Start here" and "End here" in the player, and convert only that section.' },
+        { question: 'Can I send just part of the video?', answer: 'Yes. Drag the ends of the timeline to the section you want, then convert it.' },
       ],
     },
   },
@@ -728,7 +728,7 @@ export const conversions = [
       ],
       expect: 'En MP4 con la calidad "Igual", el giro se guarda como una indicación dentro del archivo: es casi instantáneo, no pierde calidad y los reproductores actuales la respetan. En WebM, o con otra calidad, la imagen se recodifica ya girada.',
       faq: [
-        { question: '¿Puedo girarlo y recortarlo a la vez?', answer: 'Sí. Marca el recorte en el reproductor y elige el giro antes de convertir.' },
+        { question: '¿Puedo girarlo y recortarlo a la vez?', answer: 'Sí. Marca el recorte en la línea de tiempo y elige el giro antes de convertir.' },
         { question: 'Un programa lo sigue mostrando de lado, ¿qué hago?', answer: 'Algunos programas antiguos ignoran la indicación de giro. Conviértelo de nuevo con calidad Alta: la imagen se recodifica ya girada y se ve bien en todas partes.' },
       ],
     },
@@ -745,7 +745,7 @@ export const conversions = [
       ],
       expect: 'In MP4 with "Same" quality, the rotation is stored as a flag inside the file: it\'s nearly instant, loses no quality and current players respect it. In WebM, or at another quality, the picture is re-encoded already rotated.',
       faq: [
-        { question: 'Can I rotate and trim at the same time?', answer: 'Yes. Mark the trim in the player and choose the rotation before converting.' },
+        { question: 'Can I rotate and trim at the same time?', answer: 'Yes. Mark the trim on the timeline and choose the rotation before converting.' },
         { question: 'A program still shows it sideways. What can I do?', answer: 'Some older programs ignore the rotation flag. Convert it again with High quality: the picture is re-encoded already rotated and looks right everywhere.' },
       ],
     },
@@ -957,7 +957,7 @@ export const conversions = [
   },
   {
     id: 'rotate-pdf',
-    updated: '2026-12-01',
+    updated: '2026-12-19',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'rotar-pdf', en: 'rotate-pdf' },
@@ -972,9 +972,9 @@ export const conversions = [
         'Una página horizontal se ve girada en el visor.',
         'Necesitas imprimir el PDF con la orientación correcta.',
       ],
-      expect: 'Con un solo PDF verás cada página: gira solo las que lo necesiten. El contenido no se recomprime, así que no pierde calidad.',
+      expect: 'Verás cada página: gira solo las que lo necesiten. El contenido no se recomprime, así que no pierde calidad.',
       faq: [
-        { question: '¿Puedo girar solo algunas páginas?', answer: 'Sí. Agrega un solo PDF y usa el botón de girar en la miniatura de cada página. Con varios PDF a la vez, el giro se aplica a todas las páginas.' },
+        { question: '¿Puedo girar solo algunas páginas?', answer: 'Sí. Usa el botón de girar en la miniatura de cada página, o "Girar todas". Con varios PDF a la vez, cada uno guarda sus propios giros, y "Girar todos los PDF" los gira juntos.' },
         { question: '¿Se pierde calidad?', answer: 'No. Girar solo cambia la orientación de la página; el contenido queda igual.' },
       ],
     },
@@ -989,16 +989,16 @@ export const conversions = [
         'A landscape page shows up rotated in the viewer.',
         'You need to print the PDF the right way up.',
       ],
-      expect: 'With a single PDF you see every page: rotate only the ones that need it. The content isn\'t recompressed, so it loses no quality.',
+      expect: 'You see every page: rotate only the ones that need it. The content isn\'t recompressed, so it loses no quality.',
       faq: [
-        { question: 'Can I rotate only some pages?', answer: 'Yes. Add a single PDF and use the rotate button on each page thumbnail. With several PDFs at once, the rotation applies to every page.' },
+        { question: 'Can I rotate only some pages?', answer: 'Yes. Use the rotate button on each page thumbnail, or "Rotate all". With several PDFs at once, each one keeps its own rotations, and "Rotate every PDF" turns them together.' },
         { question: 'Do I lose quality?', answer: 'No. Rotating only changes the page orientation; the content stays the same.' },
       ],
     },
   },
   {
     id: 'organize-pdf',
-    updated: '2026-12-01',
+    updated: '2026-12-19',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'ordenar-pdf', en: 'organize-pdf' },
@@ -1013,9 +1013,9 @@ export const conversions = [
         'Quieres quitar páginas en blanco o que sobran.',
         'Necesitas poner una portada o un anexo en otro lugar.',
       ],
-      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, escribe el orden, por ejemplo "3, 1-2". El contenido no se recomprime.',
+      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime.',
       faq: [
-        { question: '¿Cómo quito una página?', answer: 'Pulsa el botón de quitar en su miniatura. Con varios PDF a la vez, escribe solo las páginas que quieres conservar: "1-2, 4-5" quita la 3.' },
+        { question: '¿Cómo quito una página?', answer: 'Pulsa el botón de quitar en su miniatura. Si te equivocas, "Restablecer" devuelve todas las páginas.' },
         { question: '¿Puedo mover las páginas arrastrándolas?', answer: 'Sí, con el mouse. En el celular o con el teclado, usa los botones de mover de cada miniatura.' },
       ],
     },
@@ -1030,9 +1030,9 @@ export const conversions = [
         'You want to remove blank or unneeded pages.',
         'You need to move a cover or an appendix.',
       ],
-      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, type the order, for example "3, 1-2". The content isn\'t recompressed.',
+      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed.',
       faq: [
-        { question: 'How do I remove a page?', answer: 'Press the remove button on its thumbnail. With several PDFs at once, type only the pages you want to keep: "1-2, 4-5" removes page 3.' },
+        { question: 'How do I remove a page?', answer: 'Press the remove button on its thumbnail. If you make a mistake, "Reset" brings every page back.' },
         { question: 'Can I drag the pages to move them?', answer: 'Yes, with a mouse. On a phone or with the keyboard, use the move buttons on each thumbnail.' },
       ],
     },

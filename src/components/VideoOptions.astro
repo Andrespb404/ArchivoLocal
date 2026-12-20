@@ -47,10 +47,6 @@ const rotations = [0, 90, 180, 270];
     </div>
   </div>
 
-  <p class="note">{text.qualityNote}</p>
-  <p class="note">{text.dropped}</p>
-  <p class="note" id="videoNote" hidden>{text.noEncoders}</p>
-
   <div class="video-grid">
     <div class="field">
       <label class="field-label" for="videoHeight">{text.resolution}</label>
@@ -69,6 +65,11 @@ const rotations = [0, 90, 180, 270];
       {text.mute}
     </label>
   </div>
+
+  <p class="note" id="videoNote" hidden>{text.noEncoders}</p>
+  <p class="note">{text.qualityNote}</p>
+  <p class="note">{text.copyNote}</p>
+  <p class="note">{text.dropped}</p>
 </section>
 
 <style>
@@ -88,7 +89,7 @@ const rotations = [0, 90, 180, 270];
     margin-top: 16px;
   }
 
-  @media (max-width: 559px) {
+  @container (max-width: 480px) {
     .video-grid {
       grid-template-columns: minmax(0, 1fr);
     }

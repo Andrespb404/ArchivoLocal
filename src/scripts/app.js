@@ -27,12 +27,15 @@ import {
   uniqueName,
 } from "./queue.js";
 import { t } from "./messages.js";
-import { applyTrimPoint, formatTime, trimmedDuration } from "./trim.js";
+import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
+import { PEAKS, addPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
 import { $, UserError, ZIP_MAX_BYTES, animateRowOut, bindFilePicker, saveFile, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
 
 const ZIP_DONE_MS = 2200;
+const FRAMES = 24; // Fotogramas de la línea de tiempo: con más, un video largo tarda demasiado en leerse
+const FRAME_PIXELS = 112; // Alto de cada fotograma: el doble de lo que mide en pantalla
 const TOOL = document.querySelector("[data-tool]").dataset.tool;
 const settings = TOOL === "video" ? videoSettings : audioSettings;
 
@@ -61,6 +64,8 @@ const btnClear = $("btnClear");
 
 const audio = $("playerAudio");
 const seek = $("playerSeek");
+const timeline = $("timeline");
+const trimHandles = { start: $("trimHandleStart"), end: $("trimHandleEnd") };
 const sourceRadios = [...document.querySelectorAll('input[name="playerSource"]')];
 
 const items = [];
@@ -71,6 +76,8 @@ let converting = null; // AbortController mientras la cola corre
 let selected = null;
 let zipLabel = null; // Texto temporal del botón: "Preparando ZIP…" o "Descargado"
 let zipLabelTimer = null;
+let reading = null; // AbortController mientras se lee la línea de tiempo
+const tracks = new WeakMap(); // Por archivo o resultado: { peaks, frames, ready }
 let combined = null; // Audio unido: { blob, url, name, format, sampleRate, channels, downloaded }
 
 const joining = (current = settings.get()) => TOOL === "audio" && current.join;
@@ -123,6 +130,9 @@ function pdfToolLink() {
   return link;
 }
 
+/** Con varios archivos, cada uno se recorta por separado: su botón lo abre en el editor. */
+const canEdit = (item) => Boolean(item.streamed) && item.status === STATUS.PENDING;
+
 function updateRow(item, current = settings.get()) {
   const row = rows.get(item.id) ?? createRow(item);
   const { name } = item.file;
@@ -134,7 +144,8 @@ function updateRow(item, current = settings.get()) {
   row.classList.toggle("is-busy", busy);
   row.classList.toggle("is-done", isDone);
   row.classList.toggle("is-error", isError);
-  row.classList.toggle("is-selected", item === selected);
+  const several = items.length > 1;
+  row.classList.toggle("is-selected", several && item === selected);
   row.classList.toggle("is-playing", playing);
   row.classList.toggle("is-warned", isDone && item.result?.warnings.length > 0);
   row.style.setProperty("--p", item.progress / 100);
@@ -148,8 +159,12 @@ function updateRow(item, current = settings.get()) {
   progress.value = item.progress;
 
   const action = (actionName) => row.querySelector(`[data-action="${actionName}"]`);
-  action("play").hidden = !item.meta;
-  setRowButton(action("play"), playing ? t.pause : TOOL === "video" ? t.watch : t.listen, name);
+  // Con un solo archivo, se reproduce desde el editor.
+  action("play").hidden = !item.meta || !several;
+  let playLabel = TOOL === "video" ? t.watch : t.listen;
+  if (canEdit(item)) playLabel = t.trim;
+  else if (playing) playLabel = t.pause;
+  setRowButton(action("play"), playLabel, name);
   action("download").hidden = !(isDone && item.result);
   action("download").classList.toggle("is-saved", item.downloaded);
   setRowButton(action("download"), item.downloaded ? t.downloaded : t.download, name);
@@ -202,6 +217,9 @@ function updateState() {
   btnAgain.hidden = state !== "done";
   btnClear.hidden = running;
 
+  $("queueHint").hidden = items.length < 2 || running || !items.some(canEdit);
+  setText($("queueHint"), t.severalHint);
+
   let title = t.files;
   if (state === "done") title = counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
   setText($("filesTitle"), title);
@@ -247,6 +265,10 @@ async function analyze(item) {
           status: STATUS.PENDING,
           meta: { duration: buffer.duration, sampleRate: buffer.sampleRate, channels: buffer.numberOfChannels },
         });
+        // El audio ya está en memoria: la forma de onda sale de aquí, sin decodificarlo otra vez.
+        const peaks = new Float32Array(PEAKS);
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) addPeaks(peaks, buffer.getChannelData(channel), 0, buffer.sampleRate, buffer.duration);
+        tracks.set(item.file, { peaks, ready: true });
       }
     }
   } catch (err) {
@@ -256,6 +278,7 @@ async function analyze(item) {
   if (!items.includes(item)) return;
   updateRow(item);
   updateState();
+  ensureSelected();
 }
 
 function addFiles(files) {
@@ -270,6 +293,7 @@ function addFiles(files) {
     // Uno a la vez: decodificar en paralelo varios archivos grandes puede agotar la memoria.
     if (!rejection) analysis = analysis.then(() => analyze(item));
   });
+  updateAllRows();
   updateState();
   // El botón que abrió el selector ya no está visible: el foco no debe perderse.
   if (wasEmpty && items.length) $("filesTitle").focus();
@@ -300,6 +324,7 @@ async function startConversion() {
   const hadFocus = document.activeElement === btnConvert;
   converting = new AbortController();
   const { signal } = converting;
+  reading?.abort(); // Leer la línea de tiempo le quitaría velocidad a la conversión
   const current = settings.get();
   updateState();
   if (hadFocus) btnCancel.focus();
@@ -342,14 +367,14 @@ async function startConversion() {
       }
       // Con margen: cambiar de contenedor sin recodificar puede sumar unos pocos KB, y eso no merece un aviso.
       if (TOOL === "video" && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
-      return { ...result, warnings, url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
+      return { ...result, warnings, silent: Boolean(current.mute), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
     },
     {
       signal,
       onChange: (item) => {
         updateRow(item);
         updateState();
-        if (item === selected) renderPlayer();
+        if (item === selected) showResult();
       },
     },
   );
@@ -358,6 +383,9 @@ async function startConversion() {
   converting = null;
   updateAllRows();
   updateState();
+  if (combined) showResult();
+  else renderPlayer();
+  readTimeline();
   if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
   if (signal.aborted) showToast(t.cancelled);
 }
@@ -430,6 +458,7 @@ function moveUp(item) {
   const row = rows.get(item.id);
   const up = row.querySelector('[data-action="up"]');
   (up.hidden ? row.querySelector('[data-action="remove"]') : up).focus({ preventScroll: true });
+  row.scrollIntoView({ block: "nearest" });
 }
 
 function convertAgain() {
@@ -508,6 +537,59 @@ function playerMetaText(item) {
   return `${getFileFormatLabel(item.file)} · ${channelsLabel(item.meta.channels)} · ${formatBytes(item.file.size)}`;
 }
 
+/** Duración de lo que está a la vista. La del resultado la da el navegador al abrirlo. */
+const playerLength = () => (source() === "original" ? selected.meta.duration : audio.duration || trimmedDuration(selected.trim, selected.meta.duration));
+
+/** Siempre hay un archivo en el editor, si alguno se pudo leer. */
+function ensureSelected() {
+  const next = selected ? null : items.find((item) => item.meta);
+  if (next) selectItem(next);
+}
+
+/** Al terminar, el editor muestra el resultado, salvo que se esté escuchando el original. */
+function showResult() {
+  if (outputOf(selected) && source() === "original" && audio.paused) selectItem(selected);
+  else renderPlayer();
+}
+
+function paintTimeline() {
+  const { width, height } = outputOf(selected) && source() === "converted" ? outputOf(selected) : selected.meta;
+  const track = { ...tracks.get(playingBlob()) };
+  const duration = playerLength();
+  // El resultado ya trae el volumen y los fundidos: solo el original necesita imitarlos.
+  if (TOOL === "audio" && source() === "original" && track.peaks) track.peaks = shapePeaks(track.peaks, { ...settings.get(), duration, trim: selected.trim });
+  drawTimeline($("timelineCanvas"), { ...track, duration, aspect: width / height, muted: audio.muted });
+}
+
+const playingBlob = () => (source() === "converted" ? outputOf(selected).blob : selected.file);
+
+/** Lee fotogramas y forma de onda de lo que está en el editor. Sin ellos, todo lo demás funciona igual. */
+async function readTimeline() {
+  reading?.abort();
+  if (!selected) return;
+  const blob = playingBlob();
+  // El camino clásico no recorta: el resultado tiene la misma forma de onda que el original.
+  if (!selected.streamed) tracks.set(blob, tracks.get(selected.file));
+  if (!tracks.has(blob)) tracks.set(blob, { peaks: new Float32Array(PEAKS), frames: TOOL === "video" ? Array.from({ length: FRAMES }) : null, ready: false });
+  const track = tracks.get(blob);
+  paintTimeline();
+  if (track.ready || converting) return;
+
+  reading = new AbortController();
+  const { signal } = reading;
+  const repaint = () => signal.aborted || paintTimeline();
+  try {
+    const media = await loadVideoModule();
+    if (track.frames) await media.readFrames(blob, track.frames, FRAME_PIXELS, repaint, signal);
+    if (!signal.aborted) await media.readPeaks(blob, track.peaks, repaint, signal);
+  } catch (err) {
+    console.warn(err);
+  }
+  if (signal.aborted) return;
+  track.ready = true;
+  paintTimeline();
+}
+
 /** Actualiza textos y controles sin interrumpir lo que esté sonando. */
 function renderPlayer() {
   const item = selected;
@@ -524,25 +606,62 @@ function renderPlayer() {
   $("playerMeta").textContent = playerMetaText(item);
 
   // Se recorta sobre el original; el camino clásico no sabe recortar.
-  $("playerTrim").hidden = !item.streamed || source() !== "original";
+  const original = source() === "original";
+  const canTrim = Boolean(item.streamed && original);
+  $("playerTrim").hidden = !canTrim;
+  timeline.classList.toggle("can-trim", canTrim);
   const busy = item.status === STATUS.CONVERTING;
-  for (const id of ["btnTrimStart", "btnTrimEnd", "btnTrimClear"]) $(id).disabled = busy;
-  $("btnTrimClear").hidden = !item.trim;
-  setText($("trimStatus"), item.trim ? t.trimmed(formatTime(item.trim.start), formatTime(item.trim.end)) : "");
+  for (const control of [$("btnTrimStart"), $("btnTrimEnd"), $("btnTrimClear"), ...Object.values(trimHandles)]) control.disabled = busy;
+  for (const handle of Object.values(trimHandles)) handle.hidden = !canTrim;
+  renderTrim(original ? item.trim : null);
+
+  if (TOOL === "video") {
+    // El resultado ya sale girado y sin sonido: solo el original necesita imitarlo.
+    const { rotate, mute } = settings.get();
+    audio.muted = original && mute;
+    audio.dataset.turn = original ? rotate : 0;
+    timeline.classList.toggle("is-silent", !item.meta.channels || Boolean(!original && item.result.silent));
+  }
+  paintTimeline();
 }
 
-/** Marca el inicio o el fin del recorte en la posición actual, o lo quita. Un resultado ya hecho deja de valer. */
-function setTrim(which) {
+/** Al control que se arrastra no se le cambia el valor: Safari ya no avisaría con "change" al soltarlo. */
+function renderTrim(trim, dragging = null) {
+  const { duration } = selected.meta;
+  const { start, end } = trim ?? { start: 0, end: duration };
+  timeline.style.setProperty("--from", start / duration);
+  timeline.style.setProperty("--to", end / duration);
+  for (const [which, time] of Object.entries({ start, end })) {
+    const handle = trimHandles[which];
+    handle.max = seekSteps(duration);
+    if (which !== dragging) handle.value = (time / duration) * handle.max;
+    handle.setAttribute("aria-valuetext", formatTime(time));
+  }
+  timeline.classList.toggle("is-trimmed", Boolean(trim));
+  $("btnTrimClear").hidden = !trim;
+  setText($("trimStatus"), trim ? t.trimmed(formatTime(start), formatTime(end)) : "");
+}
+
+/** Pasos de los controles: décimas de segundo, o más finos si el archivo es corto. */
+const seekSteps = (duration) => Math.max(500, Math.round(duration * 10));
+
+const draggedTrim = (which) => {
+  const handle = trimHandles[which];
+  const { duration } = selected.meta;
+  return dragTrimPoint(selected.trim, which, (handle.value / handle.max) * duration, duration);
+};
+
+/** Aplica un recorte, o lo quita con null. Un resultado ya hecho deja de valer. */
+function setTrim(trim) {
   const item = selected;
-  if (!item || item.status === STATUS.CONVERTING) return;
-  const trim = which === "clear" ? null : applyTrimPoint(item.trim, which, audio.currentTime, item.meta.duration);
-  if (JSON.stringify(trim) === JSON.stringify(item.trim ?? null)) return;
+  if (item.status === STATUS.CONVERTING) return renderPlayer();
+  if (JSON.stringify(trim) === JSON.stringify(item.trim ?? null)) return renderPlayer();
   if (item.result) {
-    if (!item.downloaded && !confirm(t.confirmReconvert)) return;
+    if (!item.downloaded && !confirm(t.confirmReconvert)) return renderPlayer();
     URL.revokeObjectURL(item.result.url);
     requeue(item);
   } else if (combined && item.status === STATUS.DONE) {
-    if (!combined.downloaded && !confirm(t.confirmReconvert)) return;
+    if (!combined.downloaded && !confirm(t.confirmReconvert)) return renderPlayer();
     dropCombined();
   }
   item.trim = trim;
@@ -551,8 +670,14 @@ function setTrim(which) {
   renderPlayer();
 }
 
+function markTrim(which) {
+  setTrim(applyTrimPoint(selected.trim, which, audio.currentTime, selected.meta.duration));
+}
+
 function loadAudio(time = 0, resume = false) {
   const item = selected;
+  $("playerNote").hidden = true;
+  $("btnPlay").disabled = false;
   if (!item) {
     audio.removeAttribute("src");
     audio.load();
@@ -564,31 +689,34 @@ function loadAudio(time = 0, resume = false) {
     item.originalUrl ??= URL.createObjectURL(item.file);
     audio.src = item.originalUrl;
   }
-  audio.addEventListener(
-    "loadedmetadata",
-    () => {
-      audio.currentTime = Math.min(time, audio.duration || 0);
-      if (resume) audio.play().catch(() => {});
-    },
-    { once: true },
-  );
+  readTimeline();
+  // Una sola función a la vez: la de un archivo que no llegó a cargar no debe reproducir el siguiente.
+  audio.onloadedmetadata = () => {
+    // Sin posición pedida no se toca: el usuario pudo buscar mientras cargaba.
+    if (time) audio.currentTime = Math.min(time, audio.duration || 0);
+    if (resume) audio.play().catch(() => {});
+  };
 }
 
 function selectItem(item, { play = false } = {}) {
   const previous = selected;
   selected = item;
   sourceRadios[outputOf(item) ? 1 : 0].checked = true;
-  seek.value = 0;
-  seek.style.setProperty("--pos", "0%");
-  $("playerCurrent").textContent = "0:00";
-  loadAudio(0, play);
+  $("player").hidden = !item; // Antes de dibujar: oculto, el lienzo no tiene tamaño
+  loadAudio(source() === "original" ? item?.trim?.start : 0, play);
   renderPlayer();
+  syncPosition();
   if (previous && rows.has(previous.id)) updateRow(previous);
   if (item) updateRow(item);
 }
 
+/** El recorte que limita la reproducción: en el original se oye lo mismo que se va a convertir. */
+const playedTrim = () => (source() === "original" && selected?.trim) || null;
+
 function togglePlay() {
   if (audio.paused) {
+    const trim = playedTrim();
+    if (trim && (audio.currentTime < trim.start || audio.currentTime >= trim.end - 0.05)) audio.currentTime = trim.start;
     audio.play().catch((err) => {
       console.error(err);
       showToast(t.cannotPlay, "error");
@@ -604,6 +732,7 @@ function syncPlayState() {
   $("iconPause").toggleAttribute("hidden", paused);
   $("btnPlay").setAttribute("aria-label", paused ? t.play : t.pause);
   if (selected) updateRow(selected);
+  if (!paused) requestAnimationFrame(followPlayback);
 }
 
 // ==================== EVENTOS ====================
@@ -615,21 +744,29 @@ settings.controls.forEach((element) => {
     settings.save();
     updateAllRows();
     updateState();
+    renderPlayer();
   });
 });
 
 queueList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
-  if (!button) return;
-  const item = items.find((candidate) => candidate.id === Number(button.closest("li").dataset.id));
+  const item = items.find((candidate) => candidate.id === Number(event.target.closest("li")?.dataset.id));
   if (!item) return;
+  if (!button) {
+    if (item !== selected && item.meta && !event.target.closest("a")) selectItem(item);
+    return;
+  }
 
   switch (button.dataset.action) {
     case "up":
       moveUp(item);
       break;
     case "play":
-      if (item === selected) togglePlay();
+      if (canEdit(item)) {
+        if (item !== selected) selectItem(item);
+        $("player").scrollIntoView({ block: "nearest" });
+        trimHandles.start.focus({ preventScroll: true });
+      } else if (item === selected) togglePlay();
       else selectItem(item, { play: true });
       break;
     case "download":
@@ -643,7 +780,10 @@ queueList.addEventListener("click", (event) => {
       break;
     case "remove": {
       const losesResult = item.result ? hasUnsavedResults([item]) : Boolean(combined && item.status === STATUS.DONE && !combined.downloaded);
-      if (!losesResult || confirm(t.confirmRemove)) removeItem(item);
+      if (!losesResult || confirm(t.confirmRemove)) {
+        removeItem(item);
+        ensureSelected();
+      }
       break;
     }
   }
@@ -664,45 +804,102 @@ btnClear.addEventListener("click", () => {
 });
 
 $("btnPlay").addEventListener("click", togglePlay);
-$("btnTrimStart").addEventListener("click", () => setTrim("start"));
-$("btnTrimEnd").addEventListener("click", () => setTrim("end"));
-$("btnTrimClear").addEventListener("click", () => setTrim("clear"));
-$("btnPlayerClose").addEventListener("click", () => {
-  const row = selected && rows.get(selected.id);
-  selectItem(null);
-  row?.querySelector('[data-action="play"]').focus();
+$("btnTrimStart").addEventListener("click", () => markTrim("start"));
+$("btnTrimEnd").addEventListener("click", () => markTrim("end"));
+$("btnTrimClear").addEventListener("click", () => {
+  setTrim(null);
+  $("btnTrimStart").focus(); // "Quitar recorte" se oculta al usarlo
 });
+for (const [which, handle] of Object.entries(trimHandles)) {
+  // Mientras se arrastra solo se muestra; se aplica al soltar, porque puede pedir confirmación.
+  handle.addEventListener("input", () => {
+    const trim = draggedTrim(which);
+    audio.pause();
+    renderTrim(trim, which);
+    audio.currentTime = which === "start" ? (trim?.start ?? 0) : (trim?.end ?? selected.meta.duration);
+    syncPosition();
+  });
+  handle.addEventListener("change", () => setTrim(draggedTrim(which)));
+}
 
 sourceRadios.forEach((radio) => {
   radio.addEventListener("change", () => {
-    loadAudio(audio.currentTime, !audio.paused);
+    // El mismo instante cae antes en el resultado, si se recortó el inicio.
+    const cut = selected.result ? (selected.trim?.start ?? 0) : 0;
+    loadAudio(Math.max(0, audio.currentTime + (source() === "original" ? cut : -cut)), !audio.paused);
     renderPlayer();
   });
 });
 
-function syncSeekFill() {
-  const position = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
-  seek.style.setProperty("--pos", `${position}%`);
+function syncPosition() {
+  if (!selected) return;
+  const length = playerLength();
+  const time = Math.min(audio.currentTime, length);
+  timeline.style.setProperty("--at", time / length);
+  seek.max = seekSteps(length);
+  seek.value = (time / length) * seek.max;
+  // Con décimas mientras suena, un lector de pantalla no pararía de hablar.
+  seek.setAttribute("aria-valuetext", audio.paused ? formatTime(time) : formatDuration(time));
+  setText($("playerCurrent"), formatTime(time));
+  setText($("playerTotal"), formatDuration(length));
+}
+
+/** timeupdate llega cuatro veces por segundo: el cursor necesita seguir cada cuadro. */
+function followPlayback() {
+  syncPosition();
+  if (!audio.paused) requestAnimationFrame(followPlayback);
 }
 
 seek.addEventListener("input", () => {
-  audio.currentTime = Number(seek.value);
-  syncSeekFill();
+  audio.currentTime = (seek.value / seek.max) * playerLength();
+  syncPosition();
 });
+
+// Con el mouse o el dedo se busca en toda la línea de tiempo; los extremos del recorte se arrastran aparte.
+function seekTo(event) {
+  const { left, width } = timeline.getBoundingClientRect();
+  audio.currentTime = Math.min(Math.max((event.clientX - left) / width, 0), 1) * playerLength();
+  syncPosition();
+}
+let timeBefore = null;
+timeline.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || event.target.type === "range") return;
+  timeBefore = audio.currentTime;
+  timeline.setPointerCapture(event.pointerId);
+  seekTo(event);
+});
+timeline.addEventListener("pointermove", (event) => {
+  if (timeline.hasPointerCapture(event.pointerId)) seekTo(event);
+});
+timeline.addEventListener("pointerup", () => (timeBefore = null));
+// El dedo no buscaba: estaba desplazando la página. Sobre un tirador no hay posición que devolver.
+timeline.addEventListener("pointercancel", () => {
+  if (timeBefore === null) return;
+  audio.currentTime = timeBefore;
+  timeBefore = null;
+  syncPosition();
+});
+new ResizeObserver(() => selected && paintTimeline()).observe(timeline);
+
 audio.addEventListener("loadedmetadata", () => {
-  seek.max = audio.duration || 0;
-  $("playerTotal").textContent = formatDuration(audio.duration || 0);
+  if (!selected) return;
+  paintTimeline();
+  syncPosition();
 });
 audio.addEventListener("timeupdate", () => {
-  seek.value = audio.currentTime;
-  syncSeekFill();
-  const current = formatDuration(audio.currentTime);
-  $("playerCurrent").textContent = current;
-  seek.setAttribute("aria-valuetext", current);
+  const trim = playedTrim();
+  if (trim && !audio.paused && audio.currentTime >= trim.end) {
+    audio.pause();
+    audio.currentTime = trim.end;
+  }
+  syncPosition();
 });
-["play", "pause", "ended"].forEach((name) => audio.addEventListener(name, syncPlayState));
+// Cambiar de archivo detiene el sonido sin avisar con "pause": por eso también "emptied".
+["play", "pause", "ended", "emptied"].forEach((name) => audio.addEventListener(name, syncPlayState));
 audio.addEventListener("error", () => {
-  if (audio.getAttribute("src")) showToast(t.browserCannotPlay, "warning");
+  if (!audio.getAttribute("src")) return;
+  $("playerNote").hidden = false;
+  $("btnPlay").disabled = true;
 });
 
 addEventListener("beforeunload", (event) => {

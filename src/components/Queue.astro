@@ -18,6 +18,8 @@ const text = ui[lang];
     <button type="button" class="btn" id="btnAddMore">{text.queue.addMore}</button>
   </div>
 
+  <p class="queue-hint" id="queueHint" hidden></p>
+
   <ul class="queue-list" id="queueList"></ul>
 
   <template id="queueRowTemplate">
@@ -78,6 +80,12 @@ const text = ui[lang];
     color: var(--red-text);
   }
 
+  .queue-hint {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
   .queue-list {
     margin-top: 14px;
     padding: 0;
@@ -102,6 +110,11 @@ const text = ui[lang];
 
   .queue-row:last-child {
     margin-bottom: 0;
+  }
+
+  /* Con varios archivos, tocar uno lo abre en el editor. */
+  body[data-state='queue'] .queue-row:not(:only-child, .is-error) {
+    cursor: pointer;
   }
 
   .queue-row.is-done {
@@ -205,5 +218,44 @@ const text = ui[lang];
     .queue-row-actions {
       margin-left: -10px;
     }
+  }
+
+  /* En audio y video, una lista larga se desplaza aparte mientras se edita: el editor va debajo. */
+  .converter:has(#player):has(#optionsSection:not([hidden])) .queue-list {
+    max-height: 236px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  /* Con un solo archivo, la lista es una barra: el protagonista es el editor. */
+  body[data-state='queue'] .queue:has(.queue-row:only-child) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  body[data-state='queue'] .queue:has(.queue-row:only-child) .queue-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  body[data-state='queue'] .queue:has(.queue-row:only-child) .queue-list {
+    flex: 1 1 280px;
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  body[data-state='queue'] .queue-row:only-child {
+    flex-wrap: nowrap;
+  }
+
+  body[data-state='queue'] .queue-row:only-child .queue-info {
+    flex-basis: 0;
   }
 </style>

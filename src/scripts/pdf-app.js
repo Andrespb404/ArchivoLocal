@@ -13,7 +13,7 @@ import {
   pageOrder,
   pdfToImages,
   protectPdf,
-  renderThumb,
+  renderPage,
   splitPdf,
   unlockPdf,
 } from "./pdf.js";
@@ -54,8 +54,13 @@ const passwordHintText = $("passwordHint").textContent;
 const unlockPassword = $("pdfUnlockPassword");
 const pageGrid = $("pageGrid");
 const thumbTemplate = $("pageThumbTemplate");
+const previewStage = $("previewStage");
+const pagesLabel = $("pageGridLabel").textContent;
 // shortcut: con más páginas se usa el campo de texto; para miles de miniaturas habría que virtualizar la lista.
 const MAX_THUMBS = 500;
+// Lado mayor de la página a la vista: nítida en pantallas 2x, y unos 7 MB de memoria.
+const PREVIEW_PIXELS = 1600;
+const ANY_ACCEPT = $("fileInput").accept; // Sin archivos, sirve cualquiera: la herramienta se elige después.
 const queueList = $("queueList");
 const rowTemplate = $("queueRowTemplate");
 const btnConvert = $("btnConvert");
@@ -73,19 +78,24 @@ let combined = null; // Resultado único de "unir" e "imágenes a PDF": { blob, 
 let zipLabel = null;
 let zipLabelTimer = null;
 let parked = []; // Archivos que no sirven para el modo actual: vuelven si el usuario regresa a uno que los admita.
-let thumbs = null; // Miniaturas de Organizar: { item, pdf, observer, near, removed, closed, drawing }
+let chosen = null; // Archivo elegido con "Ver" cuando hay varios.
+let view = null; // Documento a la vista: { item, pdf, page, shown, observer, near, removed, closed, drawing, painting }
+let editing = false; // Organizar: las miniaturas del PDF a la vista se pueden mover, girar y quitar.
 let announceTimer = null;
 let dragged = null;
 
 const currentMode = () => modeRadios.find((radio) => radio.checked).value;
 const mode = () => MODES[currentMode()];
 
+function kindOf(file) {
+  if (/^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name)) return "image";
+  return file.type === "application/pdf" || /\.pdf$/i.test(file.name) ? "pdf" : null;
+}
+
 function validate(file) {
-  if (mode().kind === "image") {
-    const isImage = /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
-    return isImage ? null : t.imageInvalid;
-  }
-  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return t.pdfInvalid;
+  const kind = kindOf(file);
+  if (mode().kind === "image") return kind === "image" ? null : t.imageInvalid;
+  if (kind !== "pdf") return t.pdfInvalid;
   return file.size > MAX_PDF_SIZE ? t.pdfTooLarge : null;
 }
 
@@ -111,7 +121,7 @@ function createRow(item, order = 0) {
   nameField.textContent = name;
   nameField.title = name;
   row.querySelector('[data-field="progress"]').setAttribute("aria-label", t.progressOf(name));
-  row.querySelector('[data-action="play"]').hidden = true;
+  setRowButton(row.querySelector('[data-action="play"]'), t.view, name);
   setRowButton(row.querySelector('[data-action="retry"]'), t.retry, name);
   setRowButton(row.querySelector('[data-action="remove"]'), t.remove, name);
   setRowButton(row.querySelector('[data-action="up"]'), t.moveUp, name);
@@ -143,6 +153,10 @@ function updateRow(item) {
   setRowButton(action("download"), item.downloaded ? t.downloaded : t.download, item.file.name);
   action("retry").hidden = !(isError && item.retryable);
   action("up").hidden = !mode().ordered || items.indexOf(item) === 0 || Boolean(converting) || Boolean(combined);
+  const canView = items.length > 1 && item.status !== STATUS.DONE && viewable(item);
+  action("play").hidden = !canView;
+  action("play").setAttribute("aria-pressed", String(view?.item === item));
+  row.classList.toggle("is-selected", canView && view?.item === item);
   // Unir toma la lista al empezar: quitar un archivo a mitad no lo sacaría del resultado.
   action("remove").disabled = busy || (Boolean(converting) && mode().ordered);
 }
@@ -163,28 +177,37 @@ function updateState() {
   $("trustLine").hidden = state !== "empty";
   $("filesSection").hidden = state === "empty";
   $("actions").hidden = state === "empty";
-  $("pdfModes").hidden = running || state === "done";
+  // Con archivos apartados, las herramientas siguen a la vista para poder volver a ellos.
+  $("pdfModes").hidden = running || state === "done" || (state === "empty" && !parked.length);
+  $("fileInput").accept = items.length ? mode().accept : ANY_ACCEPT;
   $("btnAddMore").hidden = running && mode().ordered;
 
   const currentModeName = currentMode();
-  $("optionsSection").hidden = state !== "queue" || running || ["from-images", "merge"].includes(currentModeName);
+  syncView();
+  $("pdfEditor").hidden = !view || state !== "queue" || (running && editing);
+  $("pagesPanel").hidden = !pageGrid.children.length;
+  $("pagesPanel").classList.toggle("is-editing", editing);
+  $("btnPdfsRotate").hidden = rotatable().length < 2;
+  $("previewPanel").hidden = editing;
+  // Con varios PDF, la lista puede quedar fuera de la vista: el título dice cuál se está cambiando.
+  setText($("pageGridLabel"), editing && items.length > 1 ? `${pagesLabel}: ${view.item.file.name}` : pagesLabel);
+  $("optionsSection").hidden = state !== "queue" || running || ["from-images", "merge"].includes(currentModeName) || (currentModeName === "organize" && Boolean(view) && hasThumbs(view.item));
   $("imageOptions").hidden = currentModeName !== "to-images";
   for (const panel of OPTION_PANELS) $(`${panel}Options`).hidden = currentModeName !== panel;
-  syncThumbs();
-  $("pageGridWrap").hidden = !thumbs;
-  $("orderFields").hidden = Boolean(thumbs);
 
   btnConvert.hidden = running || state === "done";
   const needsTwo = currentModeName === "merge" && counts.pending === 1;
   let badRanges = null;
   for (const [mode, [input, hintId, hintText]] of Object.entries(PAGE_FIELDS)) {
     // Con miniaturas, el campo de texto no se usa: lo que tenga escrito no debe bloquear Convertir.
-    const active = currentModeName === mode && !(mode === "organize" && thumbs);
-    const bad = active && items.find((item) => item.status === STATUS.PENDING && !parseRanges(input.value, item.meta.pages));
+    const uses = (item) => mode !== "organize" || !hasThumbs(item);
+    const bad = currentModeName === mode && items.find((item) => item.status === STATUS.PENDING && uses(item) && !parseRanges(input.value, item.meta.pages));
     input.setAttribute("aria-invalid", String(Boolean(bad)));
     setText($(hintId), bad ? t.rangesInvalid(bad.meta.pages) : hintText);
     badRanges ||= bad;
   }
+  // El campo de orden puede estar oculto por el PDF a la vista: si es lo que impide convertir, debe verse.
+  if (badRanges && !running) $("optionsSection").hidden = false;
   const mismatch = Boolean(passwordRepeat.value) && password.value !== passwordRepeat.value;
   passwordRepeat.setAttribute("aria-invalid", String(mismatch));
   setText($("passwordHint"), mismatch ? t.passwordMismatch : passwordHintText);
@@ -202,6 +225,10 @@ function updateState() {
   setText($("zipLabel"), zipLabel ?? (singleOutput ? t.download : t.downloadAll));
   btnClear.hidden = running;
   btnAgain.hidden = state !== "done";
+
+  // Al unir no hace falta: todos terminan en el mismo archivo.
+  $("queueHint").hidden = items.length < 2 || state !== "queue" || running || mode().ordered;
+  setText($("queueHint"), currentModeName === "organize" ? t.pdfOrganizeHint : t.pdfSeveralHint);
 
   let title = t.files;
   if (state === "done") title = counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
@@ -244,10 +271,20 @@ async function analyze(item) {
   updateState();
 }
 
+/** Con la lista vacía, unas imágenes llevan a "Imagen a PDF", y un PDF saca de ahí. */
+function matchMode(files) {
+  const kinds = files.map(kindOf);
+  if (items.length || kinds.includes(mode().kind) || !kinds.some(Boolean)) return;
+  modeRadios.find((radio) => radio.value === (mode().kind === "pdf" ? "from-images" : "to-images")).checked = true;
+  changeMode();
+}
+
 function addFiles(files, { focus = true } = {}) {
   const wasEmpty = items.length === 0;
+  files = [...files];
+  matchMode(files);
   dropCombined();
-  [...files].forEach((file, order) => {
+  files.forEach((file, order) => {
     const rejection = validate(file);
     const item = createItem(nextId++, file, rejection);
     items.push(item);
@@ -294,28 +331,42 @@ function moveUp(item) {
 
 const hasUnsaved = () => hasUnsavedResults(items.filter((item) => item.result)) || Boolean(combined && !combined.downloaded);
 
-// ==================== MINIATURAS DE ORGANIZAR ====================
-/** Con un solo PDF se ven sus páginas. Con varios, el campo de texto se aplica a todos. */
-function thumbsItem() {
-  const [item] = items;
-  const pages = item?.meta?.pages;
-  return currentMode() === "organize" && items.length === 1 && pages > 0 && pages <= MAX_THUMBS && !item.meta.encrypted ? item : null;
+// ==================== PÁGINAS A LA VISTA ====================
+const viewable = (item) => Boolean(item.meta) && (kindOf(item.file) === "image" || item.meta.pages > 0);
+
+/** Organizar con miniaturas. Sin ellas (demasiadas páginas) queda el campo de texto. */
+const hasThumbs = (item) => item.meta.pages > 0 && item.meta.pages <= MAX_THUMBS;
+
+/** Abre, cambia o cierra el documento a la vista según la lista. Se llama en cada cambio de estado: si ya está bien, no hace nada. */
+function syncView() {
+  // Lo movido o girado solo vale en Organizar.
+  if (currentMode() !== "organize") for (const item of items) item.layout = null;
+  const opens = (item) => items.includes(item) && viewable(item);
+  // Primero lo que falta convertir: en un PDF ya hecho, los cambios no llegarían a ningún resultado. Durante la conversión no se salta de uno a otro.
+  let item = items.find((candidate) => candidate.status === STATUS.PENDING && viewable(candidate));
+  if (opens(view?.item) && (converting || !item)) ({ item } = view);
+  if (opens(chosen) && chosen.status !== STATUS.DONE) item = chosen;
+  item ??= items.find(viewable) ?? null;
+  if ((view?.item ?? null) !== item) {
+    if (view) closeView();
+    if (item) openView(item);
+    updateAllRows();
+  }
+  const canEdit = currentMode() === "organize" && Boolean(item) && hasThumbs(item) && !item.meta.encrypted;
+  // En otra herramienta, las páginas a la vista deben ser las del archivo.
+  if (editing && !canEdit) resetPages();
+  editing = canEdit;
 }
 
-/** Abre o cierra las miniaturas según la lista. Se llama en cada cambio de estado, así que no hace nada si ya están bien. */
-function syncThumbs() {
-  const item = thumbsItem();
-  if (thumbs?.item === item) return;
-  if (thumbs) closeThumbs();
-  if (item) openThumbs(item);
-}
-
-function closeThumbs() {
-  thumbs.closed = true;
-  thumbs.observer.disconnect();
-  thumbs.pdf?.loadingTask.destroy();
+function closeView() {
+  if (editing) view.item.layout = thumbPages(); // Al volver a este PDF, sus páginas siguen como se dejaron.
+  editing = false;
+  view.closed = true;
+  view.observer.disconnect();
+  view.pdf?.loadingTask.destroy();
   pageGrid.replaceChildren();
-  thumbs = null;
+  previewStage.replaceChildren();
+  view = null;
 }
 
 function createThumb(page) {
@@ -331,11 +382,19 @@ function createThumb(page) {
   return node;
 }
 
-async function openThumbs(item) {
-  const state = { item, pdf: null, near: new Set(), removed: new Map(), closed: false, drawing: false };
-  thumbs = state;
-  const nodes = Array.from({ length: item.meta.pages }, (_, index) => createThumb(index + 1));
-  pageGrid.replaceChildren(...nodes);
+async function openView(item) {
+  const pages = item.meta.pages ?? 1; // Una imagen es una sola página y no necesita miniaturas.
+  const state = { item, pdf: null, page: 1, shown: null, near: new Set(), removed: new Map(), closed: false, drawing: false, painting: false };
+  view = state;
+  const nodes = hasThumbs(item) ? Array.from({ length: pages }, (_, index) => createThumb(index + 1)) : [];
+  if (item.layout) {
+    nodes.forEach((node) => state.removed.set(Number(node.dataset.page), node));
+    for (const { page, rotate } of item.layout) {
+      setTurns(nodes[page - 1], rotate / 90);
+      state.removed.delete(page);
+    }
+  }
+  pageGrid.replaceChildren(...(item.layout?.map(({ page }) => nodes[page - 1]) ?? nodes));
   updateThumbButtons();
   // Se dibujan solo las que están cerca de la pantalla, una a la vez: al desplazarse rápido no se dibujan las que ya pasaron.
   state.observer = new IntersectionObserver(
@@ -349,14 +408,85 @@ async function openThumbs(item) {
     { rootMargin: "400px 0px" },
   );
   nodes.forEach((node) => state.observer.observe(node));
+  $("previewBar").hidden = pages === 1;
+  showPage(1);
+  if (!item.meta.pages) return paintPage(state);
   try {
     const pdf = await openWithPdfJs(item.file);
     if (state.closed) return pdf.loadingTask.destroy();
     state.pdf = pdf;
+    paintPage(state);
     drawThumbs(state);
   } catch {
-    // Sin vista previa quedan los números de página: el PDF se puede organizar igual.
+    // Sin vista previa quedan los números de página: las herramientas funcionan igual.
   }
+}
+
+/** Desplaza solo la tira: scrollIntoView también movería la página. */
+function revealThumb(node) {
+  const strip = $("pagesPanel");
+  const box = node.getBoundingClientRect();
+  const frame = strip.getBoundingClientRect();
+  if (box.top < frame.top) strip.scrollTop += box.top - frame.top;
+  else if (box.bottom > frame.bottom) strip.scrollTop += box.bottom - frame.bottom;
+}
+
+function showPage(number) {
+  const pages = view.item.meta.pages ?? 1;
+  view.page = Math.min(Math.max(number, 1), pages);
+  setText($("previewLabel"), t.pageOf(view.page, pages));
+  $("btnPagePrev").disabled = view.page === 1;
+  $("btnPageNext").disabled = view.page === pages;
+  // Solo la miniatura actual entra en el orden de Tab; las demás, con las flechas.
+  for (const node of pageGrid.children) {
+    const open = node.querySelector('[data-action="show"]');
+    const current = Number(node.dataset.page) === view.page;
+    open.tabIndex = current ? 0 : -1;
+    if (current) open.setAttribute("aria-current", "true");
+    else open.removeAttribute("aria-current");
+    if (current && !editing) revealThumb(node);
+  }
+  if (view.pdf) paintPage(view);
+}
+
+/** En la primera o la última página, el botón usado se desactiva: el foco pasa al otro. */
+function turnPage(step) {
+  showPage(view.page + step);
+  const [used, other] = step < 0 ? [$("btnPagePrev"), $("btnPageNext")] : [$("btnPageNext"), $("btnPagePrev")];
+  if (used.disabled) other.focus();
+}
+
+async function paintImage(file, canvas) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, PREVIEW_PIXELS / Math.max(bitmap.width, bitmap.height));
+  canvas.width = Math.ceil(bitmap.width * scale);
+  canvas.height = Math.ceil(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+}
+
+/** Dibuja la última página pedida. Cada una va en un lienzo nuevo: la anterior sigue a la vista hasta que esta termina. */
+async function paintPage(state) {
+  if (state.painting) return;
+  state.painting = true;
+  while (!state.closed && state.shown !== state.page) {
+    const { page } = state;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `${state.item.file.name}, ${t.pageNumber(page)}`);
+    try {
+      if (state.pdf) await renderPage(state.pdf, page, canvas, PREVIEW_PIXELS);
+      else await paintImage(state.item.file, canvas);
+      if (!state.closed && page === state.page) previewStage.replaceChildren(canvas);
+    } catch (err) {
+      if (!state.closed) {
+        console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
+        previewStage.replaceChildren();
+      }
+    }
+    state.shown = page;
+  }
+  state.painting = false;
 }
 
 async function drawThumbs(state) {
@@ -367,7 +497,7 @@ async function drawThumbs(state) {
     state.near.delete(node);
     state.observer.unobserve(node);
     try {
-      await renderThumb(state.pdf, Number(node.dataset.page), node.querySelector("canvas"));
+      await renderPage(state.pdf, Number(node.dataset.page), node.querySelector("canvas"));
       node.classList.add("is-drawn");
     } catch (err) {
       if (!state.closed) console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
@@ -402,6 +532,18 @@ function moveThumb(node, reference) {
   else pageGrid.insertBefore(node, reference);
 }
 
+/** Deja las páginas como en el archivo. */
+function resetPages() {
+  if (!view) return;
+  const nodes = [...pageGrid.children, ...view.removed.values()].sort((a, b) => a.dataset.page - b.dataset.page);
+  view.removed.clear();
+  for (const node of nodes) {
+    setTurns(node, 0);
+    moveThumb(node, null);
+  }
+  updateThumbButtons();
+}
+
 function announce(message) {
   const status = $("pageGridStatus");
   clearTimeout(announceTimer);
@@ -419,13 +561,14 @@ function thumbAction(button) {
   const node = button.closest("li");
   const page = Number(node.dataset.page);
   const action = button.dataset.action;
+  if (action === "show") return showPage(page);
   if (action === "rotate") {
     setTurns(node, Number(node.dataset.turns) + 1);
     return announce(t.pageRotated(page, thumbRotation(node)));
   }
   if (action === "remove") {
     const next = node.nextElementSibling ?? node.previousElementSibling;
-    thumbs.removed.set(page, node);
+    view.removed.set(page, node);
     node.remove();
     updateThumbButtons();
     const again = next.querySelector('[data-action="remove"]');
@@ -456,9 +599,25 @@ function settingsFor(name) {
   return { ranges: rangesInput.value };
 }
 
+/** Páginas de un PDF con miniaturas: como se dejaron o, si no se tocó, como están en el archivo. */
+const layoutOf = (item) => item.layout ?? Array.from({ length: item.meta.pages }, (_, index) => ({ page: index + 1, rotate: 0 }));
+
+/** PDF cuyas páginas se pueden girar a la vez desde Organizar. */
+const rotatable = () => items.filter((item) => item.status === STATUS.PENDING && hasThumbs(item));
+
+function rotateEveryPdf() {
+  const targets = rotatable();
+  for (const item of targets) {
+    if (item === view.item) for (const node of pageGrid.children) setTurns(node, Number(node.dataset.turns) + 1);
+    else item.layout = layoutOf(item).map(({ page, rotate }) => ({ page, rotate: (rotate + 90) % 360 }));
+  }
+  showToast(t.pdfsRotated(targets.length));
+}
+
 /** Páginas de salida de Organizar: [{ page, rotate }], de las miniaturas o del campo de texto y el giro general. */
 function organizePages(item, { order, rotate }) {
-  if (thumbs?.item === item) return thumbPages();
+  if (editing && view.item === item) return thumbPages();
+  if (hasThumbs(item)) return layoutOf(item);
   const pages = pageOrder(order, item.meta.pages);
   if (!pages) throw new UserError(t.rangesInvalid(item.meta.pages));
   return pages.map((page) => ({ page, rotate }));
@@ -603,8 +762,7 @@ async function downloadAll() {
 }
 
 // ==================== AJUSTES Y EVENTOS ====================
-function syncMode() {
-  $("fileInput").accept = mode().accept;
+function syncDropText() {
   const dropTitle = $("dropzoneTitle");
   const meta = document.querySelector(".dropzone-meta");
   const copy = t.pdfDrop[currentMode()];
@@ -665,7 +823,7 @@ function changeMode() {
   const usable = parked.filter((file) => !validate(file));
   parked = parked.filter((file) => validate(file));
   addFiles(usable, { focus: false });
-  syncMode();
+  syncDropText();
   updateAllRows();
   updateState();
   if (newlyParked) showToast(t.filesParked(newlyParked));
@@ -673,12 +831,19 @@ function changeMode() {
 
 queueList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
-  if (!button) return;
-  const item = items.find((candidate) => candidate.id === Number(button.closest("li").dataset.id));
+  const item = items.find((candidate) => candidate.id === Number(event.target.closest("li")?.dataset.id));
   if (!item) return;
+  if (!button) {
+    if (viewable(item)) chosen = item;
+    return updateState();
+  }
   switch (button.dataset.action) {
     case "up":
       moveUp(item);
+      break;
+    case "play":
+      chosen = item;
+      updateState();
       break;
     case "download":
       downloadItem(item);
@@ -705,18 +870,23 @@ $("btnPagesRotate").addEventListener("click", () => {
   for (const node of pageGrid.children) setTurns(node, Number(node.dataset.turns) + 1);
   announce(t.pagesRotated);
 });
+$("btnPdfsRotate").addEventListener("click", rotateEveryPdf);
 $("btnPagesReset").addEventListener("click", () => {
-  const nodes = [...pageGrid.children, ...thumbs.removed.values()].sort((a, b) => a.dataset.page - b.dataset.page);
-  thumbs.removed.clear();
-  for (const node of nodes) {
-    setTurns(node, 0);
-    moveThumb(node, null);
-  }
-  updateThumbButtons();
+  resetPages();
   announce(t.pagesReset);
 });
+pageGrid.addEventListener("keydown", (event) => {
+  const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+  if (!step || !event.target.matches('[data-action="show"]')) return;
+  event.preventDefault();
+  showPage(view.page + step);
+  pageGrid.querySelector("[aria-current]").focus({ preventScroll: true });
+});
+$("btnPagePrev").addEventListener("click", () => turnPage(-1));
+$("btnPageNext").addEventListener("click", () => turnPage(1));
 // shortcut: el arrastre nativo no funciona con el dedo en todos los navegadores; en el celular están los botones.
 pageGrid.addEventListener("dragstart", (event) => {
+  if (!editing) return event.preventDefault();
   dragged = event.target.closest("li");
   event.dataTransfer.effectAllowed = "move";
   event.dataTransfer.setData("text/plain", dragged.dataset.page); // Firefox no empieza el arrastre sin datos.
@@ -780,7 +950,7 @@ addEventListener("beforeunload", (event) => {
 
 // ==================== INICIO ====================
 loadSettings();
-syncMode();
+if ($("pdfModes").dataset.preset) syncDropText(); // En la página general, el texto vale para todas las herramientas.
 changeMode.previous = currentMode();
 bindFilePicker(addFiles, t.dropHere);
 updateState();

@@ -76,15 +76,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Mantiene el contenido visible por encima del reproductor fijo. */
-body:has(.player:not([hidden])) {
-  padding-bottom: 140px;
-}
-
-body:has(.player:not([hidden]) .player-video) {
-  padding-bottom: calc(38dvh + 140px);
-}
-
 [hidden] {
   display: none !important;
 }
@@ -266,6 +257,20 @@ main {
   flex: 1;
 }
 
+/* En pantallas anchas, la cabecera es un riel a la izquierda. */
+@media (min-width: 1024px) {
+  .page {
+    display: grid;
+    grid-template: 1fr auto / 168px minmax(0, 1fr);
+    column-gap: 32px;
+    width: min(100% - 48px, 1200px);
+  }
+
+  .page > :is(main, footer) {
+    grid-column: 2;
+  }
+}
+
 .card {
   padding: 24px;
   border: 1px solid var(--line);
@@ -329,6 +334,20 @@ main {
 .btn-primary:hover:not(:disabled) {
   border-color: var(--red-hover);
   background: var(--red-hover);
+}
+
+/* Crema: solo para donar. */
+.btn-coffee {
+  border-color: var(--coffee);
+  background: var(--coffee);
+  color: var(--coffee-ink);
+  font-weight: 600;
+}
+
+.btn-coffee:hover:not(:disabled) {
+  border-color: var(--coffee-hover);
+  background: var(--coffee-hover);
+  transform: translateY(var(--lift));
 }
 
 .btn-wide {
@@ -516,6 +535,7 @@ details[open] > summary::after {
 
 /* ---------- Páginas de texto ---------- */
 .doc {
+  max-width: 760px;
   padding: 32px 0 8px;
 }
 
@@ -607,6 +627,7 @@ body.drag-over:not([data-state="empty"]):lang(en)::after {
 
 /* ---------- Opciones comunes a todas las herramientas ---------- */
 .options {
+  container-type: inline-size;
   margin-top: 16px;
 }
 
@@ -754,14 +775,14 @@ body.drag-over:not([data-state="empty"]):lang(en)::after {
   margin-top: 16px;
 }
 
-/* En el celular, la acción principal no debe quedar fuera de la pantalla. El reproductor ya ocupa ese borde. */
+/* En el celular, la acción principal no debe quedar fuera de la pantalla. */
 @media (max-width: 559px) {
   /* Al tabular o mover una miniatura, lo enfocado no debe quedar debajo de esa barra. */
   html {
     scroll-padding-block-end: 140px;
   }
 
-  body:not(:has(.player:not([hidden]))) .actions {
+  .actions {
     position: sticky;
     bottom: 0;
     z-index: 10;
@@ -776,7 +797,8 @@ body.drag-over:not([data-state="empty"]):lang(en)::after {
   }
 }
 
-@media (max-width: 559px) {
+/* Mide el panel y no la pantalla: en escritorio también es angosto, al lado de los archivos. */
+@container (max-width: 480px) {
   .seg-four {
     --cols: 2;
     --rows: 2;

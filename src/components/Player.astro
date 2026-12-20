@@ -1,86 +1,122 @@
 ---
 import { ui } from '../i18n/ui.js';
+import { messagesFor } from '../scripts/messages.js';
 
 const { lang = 'es', tool = 'audio' } = Astro.props;
-const text = ui[lang];
+const text = ui[lang].player;
 ---
 
-<section class="player" id="player" aria-label={text.player.label} hidden>
-  {tool === 'video' && <video id="playerAudio" class="player-video" preload="metadata" playsinline />}
-  <div class="player-inner">
-    <button type="button" class="play-btn" id="btnPlay" aria-label={text.player.play}>
+<!-- Video: reproductor grande y tira de fotogramas. Audio: la forma de onda es la protagonista. -->
+<section class:list={['player', 'card', 'enter', tool]} id="player" aria-label={text.label} hidden>
+  {tool === 'video' ? (
+    <div class="stage">
+      <video id="playerAudio" preload="metadata" playsinline />
+    </div>
+  ) : (
+    <audio id="playerAudio" preload="metadata" />
+  )}
+
+  <div class="bar">
+    <button type="button" class="play-btn" id="btnPlay" aria-label={text.play}>
       <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
       <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"></path></svg>
     </button>
-
-    <div class="player-main">
-      <div class="player-info">
-        <p class="player-name" id="playerName"></p>
-        <p class="player-meta" id="playerMeta"></p>
-      </div>
-      <div class="player-seek">
-        <span id="playerCurrent">0:00</span>
-        <input type="range" id="playerSeek" min="0" max="0" step="0.1" value="0" aria-label={text.player.position} />
-        <span id="playerTotal">0:00</span>
-      </div>
-      <div class="player-trim" id="playerTrim" hidden>
-        <button type="button" class="text-btn" id="btnTrimStart">{text.player.trimStart}</button>
-        <button type="button" class="text-btn" id="btnTrimEnd">{text.player.trimEnd}</button>
-        <button type="button" class="text-btn" id="btnTrimClear" hidden>{text.player.trimClear}</button>
-        <span class="trim-status" id="trimStatus" role="status"></span>
-      </div>
+    <p class="time"><span class="time-now" id="playerCurrent">0:00.0</span> / <span id="playerTotal">0:00</span></p>
+    <div class="info">
+      <p class="name" id="playerName"></p>
+      <p class="meta" id="playerMeta"></p>
     </div>
-
-    <div class="seg player-compare" id="playerCompare" role="radiogroup" aria-label={text.player.compare} hidden>
+    <div class="seg compare" id="playerCompare" role="radiogroup" aria-label={text.compare} hidden>
       <span class="seg-slider" aria-hidden="true"></span>
       <label>
         <input class="sr-only" type="radio" name="playerSource" value="original" checked />
-        <span class="compare-box">{text.player.original}</span>
+        <span class="compare-box">{text.original}</span>
       </label>
       <label>
         <input class="sr-only" type="radio" name="playerSource" value="converted" />
-        <span class="compare-box">{text.player.converted}</span>
+        <span class="compare-box">{text.converted}</span>
       </label>
     </div>
-
-    <button type="button" class="text-btn player-close" id="btnPlayerClose" aria-label={text.player.closeLabel}>{text.player.close}</button>
   </div>
-  {tool !== 'video' && <audio id="playerAudio" preload="metadata" />}
+
+  <div class="timeline" id="timeline">
+    <canvas id="timelineCanvas" aria-hidden="true"></canvas>
+    <span class="shade shade-start"></span>
+    <span class="shade shade-end"></span>
+    <span class="frame"></span>
+    <span class="playhead"></span>
+    <input class="seek" type="range" id="playerSeek" min="0" max="500" value="0" aria-label={text.position} />
+    <input class="handle handle-start" type="range" id="trimHandleStart" min="0" max="500" value="0" aria-label={text.startHandle} />
+    <input class="handle handle-end" type="range" id="trimHandleEnd" min="0" max="500" value="500" aria-label={text.endHandle} />
+  </div>
+
+  <div class="trim" id="playerTrim" hidden>
+    <button type="button" class="text-btn" id="btnTrimStart">{text.trimStart}</button>
+    <button type="button" class="text-btn" id="btnTrimEnd">{text.trimEnd}</button>
+    <button type="button" class="text-btn" id="btnTrimClear" hidden>{text.trimClear}</button>
+    <span class="trim-status" id="trimStatus" role="status"></span>
+  </div>
+  <p class="unplayable" id="playerNote" role="status" hidden>{messagesFor(lang).browserCannotPlay}</p>
 </section>
 
 <style>
   .player {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-    animation: slide-up 0.35s var(--ease) backwards;
+    --handle: 14px;
+    --ruler: 22px; /* Igual que RULER_HEIGHT en timeline.js */
+    margin-top: 16px;
+    padding: 16px;
   }
 
-  .player-video {
-    display: block;
-    width: 100%;
-    max-height: 38dvh;
-    background: #000;
-  }
-
-  /* En el celular, el video no debe tapar las acciones de la lista. */
-  @media (max-width: 559px) {
-    .player-video {
-      max-height: 28dvh;
+  @media (pointer: coarse) {
+    .player {
+      --handle: 22px;
     }
   }
 
-  .player-inner {
+  /* Contenedor de tamaño: un video girado toma como ancho el alto del escenario. */
+  .stage {
+    position: relative;
+    height: clamp(220px, 100dvh - 460px, 640px);
+    margin-bottom: 12px;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: #000;
+    container-type: size;
+  }
+
+  .stage video {
+    position: absolute;
+    inset: 0;
+    width: 100cqw;
+    height: 100cqh;
+    margin: auto;
+    object-fit: contain;
+    transition: rotate 0.25s var(--ease);
+  }
+
+  .stage video:is([data-turn='90'], [data-turn='270']) {
+    inset: calc((100cqh - 100cqw) / 2) calc((100cqw - 100cqh) / 2);
+    width: 100cqh;
+    height: 100cqw;
+  }
+
+  .stage video[data-turn='90'] {
+    rotate: 90deg;
+  }
+
+  .stage video[data-turn='180'] {
+    rotate: 180deg;
+  }
+
+  .stage video[data-turn='270'] {
+    rotate: 270deg;
+  }
+
+  .bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    width: min(100% - 40px, 720px);
-    margin-inline: auto;
-    padding: 12px 0;
+    gap: 8px 14px;
   }
 
   .play-btn {
@@ -97,12 +133,16 @@ const text = ui[lang];
     transition: transform 0.15s var(--ease);
   }
 
-  .play-btn:hover {
+  .play-btn:hover:not(:disabled) {
     transform: scale(1.05);
   }
 
-  .play-btn:active {
+  .play-btn:active:not(:disabled) {
     transform: scale(var(--press));
+  }
+
+  .play-btn:disabled {
+    opacity: 0.4;
   }
 
   .play-btn svg {
@@ -110,109 +150,50 @@ const text = ui[lang];
     height: 24px;
   }
 
-  .player-main {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .player-info {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .player-name {
-    overflow: hidden;
+  .time {
+    color: var(--muted);
     font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .time-now {
+    color: var(--text);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .audio .time-now {
+    font-size: 2rem;
+    letter-spacing: -0.02em;
+  }
+
+  .info {
+    flex: 1 1 120px;
+    min-width: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .name {
+    overflow: hidden;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .player-meta {
-    flex: none;
+  .meta {
     color: var(--muted);
-    font-size: 0.8125rem;
-    white-space: nowrap;
   }
 
-  .player-trim {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
-    margin-top: 4px;
-    font-size: 0.8125rem;
+  /* Con un solo archivo y sin resultado, la lista ya dice lo mismo. */
+  :global(body:has(.queue-row:only-child)) .player:has(.compare[hidden]) .info {
+    display: none;
   }
 
-  .trim-status {
-    color: var(--red-text);
-  }
-
-  .player-seek {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
-
-  input[type='range'] {
-    flex: 1;
-    min-width: 0;
-    height: 28px;
-    background: transparent;
-    appearance: none;
-  }
-
-  input[type='range']::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(to right, var(--red) var(--pos, 0%), var(--line-strong) var(--pos, 0%));
-  }
-
-  input[type='range']::-webkit-slider-thumb {
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border-radius: 50%;
-    background: #fff;
-    appearance: none;
-    transition: transform 0.15s var(--ease);
-  }
-
-  input[type='range']:hover::-webkit-slider-thumb {
-    transform: scale(1.25);
-  }
-
-  input[type='range']::-moz-range-track {
-    height: 4px;
-    border-radius: 2px;
-    background: var(--line-strong);
-  }
-
-  input[type='range']::-moz-range-progress {
-    height: 4px;
-    border-radius: 2px;
-    background: var(--red);
-  }
-
-  input[type='range']::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border: 0;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s var(--ease);
-  }
-
-  input[type='range']:hover::-moz-range-thumb {
-    transform: scale(1.25);
-  }
-
-  .player-compare {
+  .compare {
     flex: none;
+    margin-left: auto;
   }
 
   .compare-box {
@@ -225,45 +206,222 @@ const text = ui[lang];
     font-weight: 500;
   }
 
+  .timeline {
+    --film: 56px;
+    --edge: var(--line-strong);
+    position: relative;
+    height: calc(var(--ruler) + var(--film) + 48px);
+    margin: 12px var(--handle) 0; /* Los extremos del recorte quedan por fuera del fragmento */
+    cursor: pointer;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Rojo solo cuando hay un recorte activo. */
+  .timeline:is(:global(.is-trimmed), :focus-within:has(.handle:active)) {
+    --edge: var(--red);
+  }
+
+  .timeline:global(.is-silent) {
+    height: calc(var(--ruler) + var(--film));
+  }
+
+  .audio .timeline {
+    height: clamp(180px, 100dvh - 420px, 360px);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    color: var(--muted);
+  }
+
+  .shade,
+  .frame,
+  .playhead {
+    position: absolute;
+    top: var(--ruler);
+    bottom: 0;
+    pointer-events: none;
+  }
+
+  .shade {
+    background: rgb(24 24 26 / 0.78);
+  }
+
+  .shade-start {
+    left: 0;
+    width: calc(var(--from, 0) * 100%);
+  }
+
+  .shade-end {
+    right: 0;
+    width: calc((1 - var(--to, 1)) * 100%);
+  }
+
+  .frame {
+    right: calc((1 - var(--to, 1)) * 100%);
+    left: calc(var(--from, 0) * 100%);
+    border-block: 2px solid var(--edge);
+  }
+
+  .timeline:not(:global(.can-trim)) :is(.shade, .frame) {
+    display: none;
+  }
+
+  .playhead {
+    top: 4px;
+    left: calc(var(--at, 0) * 100%);
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+  }
+
+  .playhead::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  /* El mouse busca en toda la línea; este control es para el teclado y los lectores de pantalla. */
+  .seek {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .timeline:has(.seek:focus-visible) .playhead {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+
+  /* Dos controles nativos encimados: solo el tirador recibe el mouse. */
+  .handle {
+    position: absolute;
+    top: var(--ruler);
+    width: calc(100% + var(--handle));
+    height: calc(100% - var(--ruler));
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    pointer-events: none;
+  }
+
+  .handle-start {
+    left: calc(var(--handle) * -1);
+  }
+
+  .handle-end {
+    left: 0;
+  }
+
+  .handle:focus-visible {
+    outline: none;
+  }
+
+  .handle::-webkit-slider-runnable-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .handle::-webkit-slider-thumb {
+    width: var(--handle);
+    height: 100%;
+    border: 0;
+    border-radius: 6px 0 0 6px;
+    background: linear-gradient(#fff, #fff) center / 2px 18px no-repeat var(--edge);
+    appearance: none;
+    cursor: ew-resize;
+    pointer-events: auto;
+  }
+
+  .handle::-moz-range-track {
+    background: transparent;
+  }
+
+  .handle::-moz-range-thumb {
+    width: var(--handle);
+    height: 100%;
+    border: 0;
+    border-radius: 6px 0 0 6px;
+    background: linear-gradient(#fff, #fff) center / 2px 18px no-repeat var(--edge);
+    cursor: ew-resize;
+    pointer-events: auto;
+  }
+
+  .handle-end::-webkit-slider-thumb {
+    border-radius: 0 6px 6px 0;
+  }
+
+  .handle-end::-moz-range-thumb {
+    border-radius: 0 6px 6px 0;
+  }
+
+  .handle:focus::-webkit-slider-thumb {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .handle:focus::-moz-range-thumb {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .handle:disabled {
+    opacity: 0.5;
+  }
+
+  .trim {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .trim-status {
+    margin-left: auto;
+    color: var(--red-text);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .unplayable {
+    margin-top: 8px;
+    color: var(--warning);
+    font-size: 0.875rem;
+  }
+
   @media (pointer: coarse) {
     .compare-box {
       min-height: 44px;
     }
-
-    input[type='range'] {
-      height: 44px;
-    }
-
-    input[type='range']::-webkit-slider-thumb {
-      width: 20px;
-      height: 20px;
-      margin-top: -8px;
-    }
-
-    input[type='range']::-moz-range-thumb {
-      width: 20px;
-      height: 20px;
-    }
   }
 
   @media (max-width: 559px) {
-    .player-inner {
-      flex-wrap: wrap;
-      gap: 8px 12px;
+    .stage {
+      height: 26dvh;
     }
 
-    .player-meta {
-      display: none;
+    .audio .timeline {
+      height: 200px;
     }
 
-    /* Línea propia solo cuando existe: sin resultado, el reproductor ocupa una sola fila. */
-    .player-compare {
+    .compare {
       flex: 1 0 100%;
-      order: 1;
-    }
-
-    .player-close {
-      margin-left: -4px;
     }
   }
 </style>

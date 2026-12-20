@@ -6,16 +6,18 @@ const text = ui[lang];
 const accepts = {
   audio: 'audio/*,video/*,.mp3,.wav,.ogg,.opus,.aac,.m4a,.flac,.mp4,.m4v,.mov,.mkv,.webm,.ts',
   video: 'video/*,.mp4,.m4v,.mov,.mkv,.webm,.ts',
-  pdf: '.pdf,application/pdf',
+  pdf: '.pdf,application/pdf,.jpg,.jpeg,.png,image/jpeg,image/png',
 };
 ---
 
-<section class="dropzone enter enter-1" id="dropzone" aria-label={text.dropzone.label}>
-  <p class="dropzone-title" id="dropzoneTitle">{text.tools[tool].dropTitle}</p>
-  <button type="button" class="btn btn-primary dropzone-btn" id="btnBrowse">{text.dropzone.browse}</button>
-  <p class="dropzone-meta">{text.tools[tool].dropMeta}</p>
-</section>
-<p class="trust enter enter-2" id="trustLine">{text.dropzone.trust}</p>
+<div class="drop enter enter-1">
+  <section class="dropzone" id="dropzone" aria-label={text.dropzone.label}>
+    <p class="dropzone-title" id="dropzoneTitle">{text.tools[tool].dropTitle}</p>
+    <button type="button" class="btn btn-primary dropzone-btn" id="btnBrowse">{text.dropzone.browse}</button>
+    <p class="dropzone-meta">{text.tools[tool].dropMeta}</p>
+  </section>
+  <p class="trust" id="trustLine">{text.dropzone.trust}</p>
+</div>
 <!-- Fuera de la tarjeta: su clic burbujearía hasta el manejador que lo abre. -->
 <input type="file" id="fileInput" accept={accepts[tool]} multiple hidden aria-label={text.dropzone.input} />
 
@@ -88,6 +90,64 @@ const accepts = {
     .dropzone {
       margin-top: 24px;
       padding: 44px 20px;
+    }
+  }
+
+  /* Muesca: un parche del color del fondo tapa la esquina. La tarjeta sigue entera, así que el foco y el clic no se recortan. */
+  @media (min-width: 720px) {
+    .drop {
+      position: relative;
+    }
+
+    .dropzone {
+      align-items: flex-start;
+      justify-content: center;
+      min-height: min(420px, 55dvh);
+      padding: 48px 48px 88px;
+      text-align: left;
+    }
+
+    .trust {
+      --curve: 20px;
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      max-width: 344px;
+      margin: 0;
+      padding: 16px 0 1px 24px;
+      border-top-left-radius: var(--curve);
+      background: var(--bg);
+      text-align: left;
+      transition: transform 0.25s var(--ease), opacity 0.15s;
+    }
+
+    .trust::before,
+    .trust::after {
+      content: '';
+      position: absolute;
+      /* 1 px de más se monta sobre el parche: sin él, asoma una línea blanca en medidas fraccionarias. */
+      width: calc(var(--curve) + 1px);
+      height: calc(var(--curve) + 1px);
+      background: radial-gradient(circle at 0 0, transparent calc(var(--curve) - 0.5px), var(--bg) var(--curve));
+    }
+
+    .trust::before {
+      right: 0;
+      bottom: calc(100% - 1px);
+    }
+
+    .trust::after {
+      right: calc(100% - 1px);
+      bottom: 0;
+    }
+
+    .dropzone:hover + .trust {
+      transform: translateY(var(--lift));
+    }
+
+    /* Al arrastrar, la muesca se cierra y el contorno rojo queda completo. */
+    :global(body.drag-over) .trust {
+      opacity: 0;
     }
   }
 </style>
