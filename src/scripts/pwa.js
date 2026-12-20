@@ -35,7 +35,7 @@ async function cacheSite() {
     }
   }
 
-  const results = await Promise.allSettled([...urls].map((url) => cache.add(url)));
+  await Promise.allSettled([...urls].map((url) => cache.add(url)));
 
   // Los assets llevan un hash: los que ya no existen en el servidor son de versiones anteriores.
   // No se borran por no estar en la lista, porque los de video y PDF se guardan al abrir esas herramientas.
@@ -45,7 +45,9 @@ async function cacheSite() {
     const response = await fetch(pathname, { method: "HEAD", cache: "no-store" }).catch(() => null);
     if (response?.status === 404) await cache.delete(request);
   }
-  return results.every((result) => result.status === "fulfilled");
+  // El service worker guarda a la vez estas mismas peticiones y `add` puede fallar por duplicado: cuenta lo que quedó guardado.
+  const saved = await Promise.all([...urls].map((url) => cache.match(url)));
+  return saved.every(Boolean);
 }
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
