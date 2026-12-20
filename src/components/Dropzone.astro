@@ -18,7 +18,7 @@ const accepts = {
     <button type="button" class="btn btn-primary dropzone-btn" id="btnBrowse">{text.dropzone.browse}</button>
     <p class="dropzone-meta">{copy.dropMeta}</p>
   </section>
-  <p class="trust" id="trustLine">{text.dropzone.trust}</p>
+  <p class="trust" id="trustLine">{!tool && <span class="total" id="totalLine" hidden />}{text.dropzone.trust}</p>
 </div>
 <!-- Fuera de la tarjeta: su clic burbujearía hasta el manejador que lo abre. -->
 <input type="file" id="fileInput" accept={accepts[tool] ?? Object.values(accepts).join()} multiple hidden aria-label={text.dropzone.input} />
@@ -86,6 +86,12 @@ const accepts = {
     color: var(--muted);
     font-size: 0.9375rem;
     text-align: center;
+  }
+
+  .total:not([hidden]) {
+    display: block;
+    color: var(--text);
+    font-weight: 500;
   }
 
   @media (max-width: 559px) {

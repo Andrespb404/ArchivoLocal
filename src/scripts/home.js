@@ -1,3 +1,4 @@
+import { totalConversions } from "./counter.js";
 import { openWith, toolFor } from "./handoff.js";
 import { t } from "./messages.js";
 import { bindFilePicker, showToast } from "./shared-ui.js";
@@ -13,3 +14,10 @@ bindFilePicker((files) => {
   if (link.pathname === location.pathname) return showToast(t.toolNotSaved, "warning");
   openWith(files, link.pathname);
 }, t.dropHere);
+
+totalConversions().then((total) => {
+  if (!total) return;
+  const line = document.getElementById("totalLine");
+  line.textContent = t.totalConverted(total.toLocaleString(t.locale));
+  line.hidden = false;
+});

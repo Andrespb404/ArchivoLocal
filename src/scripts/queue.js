@@ -29,21 +29,24 @@ export function createItem(id, file, rejection = null) {
  * Convierte de a uno los archivos pendientes. Mira la lista en cada vuelta, así que los archivos
  * agregados durante la ejecución también entran. Un fallo no detiene a los demás.
  */
+/** Convierte los pendientes uno a uno y devuelve cuántos terminaron bien. */
 export async function runQueue(items, convert, { signal, onChange = () => {} } = {}) {
+  let done = 0;
   while (!signal?.aborted) {
     const item = items.find((candidate) => candidate.status === STATUS.PENDING);
-    if (!item) return;
+    if (!item) break;
 
     Object.assign(item, { status: STATUS.CONVERTING, progress: 0, error: null });
     onChange(item);
     try {
       const result = await convert(item);
       Object.assign(item, { status: STATUS.DONE, progress: 100, result, downloaded: false });
+      done++;
     } catch (err) {
       if (signal?.aborted) {
         Object.assign(item, { status: STATUS.PENDING, progress: 0 });
         onChange(item);
-        return;
+        break;
       }
       Object.assign(item, {
         status: STATUS.ERROR,
@@ -54,6 +57,7 @@ export async function runQueue(items, convert, { signal, onChange = () => {} } =
     }
     onChange(item);
   }
+  return done;
 }
 
 /** Devuelve el archivo a pendiente. El resultado anterior queda a cargo de quien llama. */

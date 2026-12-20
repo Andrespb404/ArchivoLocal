@@ -31,7 +31,7 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
       <ul>
         <li>Your files or their contents</li>
         <li>Sign-up data: there are no accounts</li>
-        <li>Conversion history</li>
+        <li>Your conversion history</li>
         <li>User profiles or cross-site tracking</li>
       </ul>
     </section>
@@ -40,6 +40,11 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
       <h2>Visit statistics</h2>
       <p>We use <strong>Vercel Web Analytics</strong> to learn how many people visit the site and how they get here. For each page view it records the page and its filtered parameters, the site you came from (for example, Google), the date, your approximate location, and your type of device, operating system and browser.</p>
       <p>It doesn't use cookies. To count visitors it uses an identifier created from the request, which is discarded after 24 hours, and we only see aggregated statistics. It never includes your files or their names. See <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener">how Vercel handles this data</a>.</p>
+    </section>
+
+    <section class="doc-section">
+      <h2>Conversion counter</h2>
+      <p>When a conversion finishes, your browser tells us which tool you used (audio, video or PDF) and how many files you converted, so we can add them to a total. We only keep that total: it isn't linked to you and never includes your files, their names or their size. The number is stored with <strong>Upstash</strong>, a database service. Nothing is sent while you're offline.</p>
     </section>
 
     <section class="doc-section">
@@ -77,6 +82,6 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
       <p>We may update this Privacy Policy from time to time. The current version will always be the one published on this page. The date of the last update appears at the end.</p>
     </section>
 
-    <p class="updated-note">Last updated: December 19, 2026</p>
+    <p class="updated-note">Last updated: December 20, 2026</p>
   </article>
 </Base>
