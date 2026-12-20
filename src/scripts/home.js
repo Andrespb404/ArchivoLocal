@@ -15,6 +15,10 @@ bindFilePicker((files) => {
   openWith(files, link.pathname);
 }, t.dropHere);
 
+// Solo se ofrece, sin redirigir: los buscadores y quien prefiera el español se quedan aquí.
+const inEnglish = document.getElementById("inEnglish");
+if (inEnglish) inEnglish.hidden = !navigator.language.startsWith("en");
+
 totalConversions().then((total) => {
   if (!total) return;
   const line = document.getElementById("totalLine");

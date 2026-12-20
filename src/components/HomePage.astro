@@ -43,6 +43,7 @@ const CUT = [86, 234]; // Recorte dibujado en la onda
   jsonLd={schemas}
 >
   <div class="home">
+    {lang === 'es' && <a class="in-english" id="inEnglish" href={ui.en.home} hreflang="en" lang="en" hidden>View this site in English</a>}
     <h1 class="title enter">{page.h1}</h1>
     <Dropzone lang={lang} />
 
@@ -112,6 +113,23 @@ const CUT = [86, 234]; // Recorte dibujado en la onda
 <style>
   .home {
     padding-top: 32px;
+  }
+
+  .in-english:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 16px;
+    padding: 0 16px;
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-underline-offset: 3px;
+  }
+
+  .in-english:hover {
+    background: #303035;
   }
 
   @media (min-width: 720px) {
