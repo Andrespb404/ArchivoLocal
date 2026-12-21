@@ -15,7 +15,7 @@ import {
 } from "@cantoo/pdf-lib";
 import { jpegOrientation, orientationMatrix, pngPixels } from "./exif.js";
 import { t } from "./messages.js";
-import { stripScripts } from "./pdf-clean.js";
+import { hideOtherPages, stripScripts } from "./pdf-clean.js";
 import { parseRanges } from "./ranges.js";
 import { UserError } from "./shared-ui.js";
 
@@ -49,11 +49,11 @@ async function openWithPdfLib(file) {
 }
 
 async function copyPagesTo(output, source, indices) {
-  const pages = await output.copyPages(source, indices);
-  for (const page of pages) {
-    stripScripts(page);
-    output.addPage(page);
-  }
+  // Antes de copiar: lo que se quite después ya estaría guardado en el archivo nuevo.
+  for (const index of indices) stripScripts(source.getPage(index));
+  const restore = hideOtherPages(source, indices);
+  const pages = await output.copyPages(source, indices).finally(restore); // Dividir reutiliza el original.
+  for (const page of pages) output.addPage(page);
   return pages;
 }
 

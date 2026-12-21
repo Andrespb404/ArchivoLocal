@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PDFDocument, PDFName, degrees } from "@cantoo/pdf-lib";
+import { PDFDocument, PDFName, PDFString, PDFStream, degrees } from "@cantoo/pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, describeImage, numberPages, numberPlacement, organizePdf, pageOrder, protectPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { canRecompress, describeImage, numberPages, numberPlacement, organizePdf, pageOrder, protectPdf, splitPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
 
 /** PDF de prueba: cada página tiene un ancho distinto (100, 200, 300…) para reconocerla después. */
 async function samplePdf(pages) {
@@ -135,4 +135,65 @@ test("reduce el lado mayor sin agrandar nunca", () => {
   assert.deepEqual(targetSize(3200, 2400, 1600), { width: 1600, height: 1200 });
   assert.deepEqual(targetSize(1000, 3000, 1500), { width: 500, height: 1500 });
   assert.deepEqual(targetSize(800, 600, 1600), { width: 800, height: 600 });
+});
+
+/** Dos páginas unidas por todo lo que podría arrastrar la segunda: enlace, formulario, firma, imágenes compartidas y etiquetas. */
+async function linkedPdf() {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const [first, second] = [doc.addPage([100, 500]), doc.addPage([200, 500])];
+  const image = (text) => context.register(context.stream(text, { Type: "XObject", Subtype: "Image", Width: 1, Height: 1, ColorSpace: "DeviceGray", BitsPerComponent: 8 }));
+  const shared = context.nextRef();
+  const frame = context.register(context.stream("/Uno Do", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 9, 9], Resources: shared })); // Así dibuja LibreOffice.
+  context.assign(shared, context.obj({ XObject: { Marco: frame, Uno: image("imagen-uno"), Dos: image("SECRETO-imagen") } }));
+  const root = context.nextRef();
+  const field = (page, value) => context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Tx", V: PDFString.of(value), Parent: root, P: page.ref, Rect: [0, 0, 9, 9] }));
+  const fields = [field(first, "campo-uno"), field(second, "SECRETO-campo")];
+  context.assign(root, context.obj({ T: PDFString.of("formulario"), Kids: fields }));
+  const tag = context.register(context.obj({ Type: "StructElem", S: "P", ActualText: PDFString.of("SECRETO-etiqueta") }));
+  doc.catalog.set(PDFName.of("Outlines"), context.obj({ Title: PDFString.of("SECRETO-marcador") }));
+  const signature = context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Sig", Rect: [0, 0, 9, 9], V: { Type: "Sig", Reference: [{ Data: context.trailerInfo.Root }] } }));
+  const link = context.obj({ Type: "Annot", Subtype: "Link", Rect: [0, 0, 9, 9], A: { S: "GoTo", D: [second.ref, "Fit"], SD: [tag, "Fit"] } });
+  [first, second].forEach((page, index) => {
+    page.node.set(PDFName.of("Resources"), shared);
+    page.node.set(PDFName.of("Contents"), context.register(context.stream(index ? "/Dos Do % SECRETO-texto" : "/Marco Do % texto-uno")));
+    page.node.set(PDFName.of("Annots"), context.obj(index ? [fields[1]] : [fields[0], signature, context.register(link)]));
+  });
+  return new File([await doc.save()], "enlazado.pdf", { type: "application/pdf" });
+}
+
+/** Todo lo guardado en el archivo, se vea o no. */
+async function everythingIn(blob) {
+  const doc = await PDFDocument.load(await blob.arrayBuffer());
+  return doc.context.enumerateIndirectObjects().map(([, object]) => (object instanceof PDFStream ? `${object.dict} ${object.getContentsString()}` : String(object))).join("\n");
+}
+
+test("una página quitada no queda escondida en el archivo", async () => {
+  const pdf = await linkedPdf();
+  const organized = await organizePdf(pdf, { pages: [{ page: 1, rotate: 0 }] });
+  const [one, two, both] = await splitPdf(pdf, [[1], [2], [1, 2]]);
+  for (const { blob } of [organized, one]) {
+    const content = await everythingIn(blob);
+    assert.doesNotMatch(content, /SECRETO/);
+    for (const expected of ["imagen-uno", "texto-uno", "campo-uno", "/Link"]) assert.ok(content.includes(expected), expected);
+  }
+  // El original se repone entre un archivo y otro.
+  const second = await everythingIn(two.blob);
+  assert.doesNotMatch(second, /-uno/);
+  for (const content of [second, await everythingIn(both.blob)]) {
+    for (const expected of ["SECRETO-imagen", "SECRETO-texto", "SECRETO-campo"]) assert.ok(content.includes(expected), expected);
+  }
+});
+
+test("si un dibujo usa las imágenes de la página, se conservan todas", async () => {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const page = doc.addPage([100, 500]);
+  doc.addPage([200, 500]);
+  const inner = context.register(context.stream("interior", { Type: "XObject", Subtype: "Image", Width: 1, Height: 1 }));
+  const form = context.register(context.stream("/Dentro Do", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 9, 9] }));
+  page.node.set(PDFName.of("Resources"), context.obj({ XObject: { Marco: form, Dentro: inner } }));
+  page.node.set(PDFName.of("Contents"), context.register(context.stream("/Marco Do")));
+  const [{ blob }] = await splitPdf(new File([await doc.save()], "dibujo.pdf"), [[1]]);
+  assert.match(await everythingIn(blob), /interior/);
 });
