@@ -4,30 +4,22 @@ import { ui } from '../i18n/ui.js';
 
 const { lang, tool, current } = Astro.props;
 const text = ui[lang];
-// La portada enlaza todas las herramientas: es la página que más visita Google, y desde ahí llega a las demás.
-const isHome = !tool;
-const groups = isHome ? ['audio', 'video', 'pdf'] : [tool];
 ---
 
 <nav class="links card reveal" aria-labelledby="otherConversions">
-  <h2 class="section-title" id="otherConversions">{isHome ? text.landing.allTools : current ? text.otherConversions : text.popularConversions}</h2>
-  {
-    groups.map((group) => (
-      <>
-        {isHome && <h3>{text.nav.find((link) => link.id === group).label}</h3>}
-        <ul>
-          {conversionsFor(group)
-            .filter((conversion) => conversion.id !== current)
-            .map((conversion) => (
-              <li>
-                <a href={conversionPath(conversion, lang)}>{conversion[lang].name}</a>
-              </li>
-            ))}
-          {current && <li><a href={text.tools[tool].path}>{text.tools[tool].allLink}</a></li>}
-        </ul>
-      </>
-    ))
-  }
+  <h2 class="section-title" id="otherConversions">{current ? text.otherConversions : text.popularConversions}</h2>
+  <ul class="tool-list">
+    {
+      conversionsFor(tool)
+        .filter((conversion) => conversion.id !== current)
+        .map((conversion) => (
+          <li>
+            <a href={conversionPath(conversion, lang)}>{conversion[lang].name}</a>
+          </li>
+        ))
+    }
+    {current && <li><a href={text.tools[tool].path}>{text.tools[tool].allLink}</a></li>}
+  </ul>
 </nav>
 
 <style>
@@ -35,35 +27,7 @@ const groups = isHome ? ['audio', 'video', 'pdf'] : [tool];
     margin-top: 16px;
   }
 
-  h3 {
-    margin-top: 16px;
-    font-size: 1.0625rem;
-    font-weight: 600;
-  }
-
   ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
-    margin-top: 8px;
-    padding: 0;
-    list-style: none;
-  }
-
-  h3 + ul {
-    margin-top: 0;
-  }
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    transition: color 0.15s;
-  }
-
-  a:hover {
-    color: var(--red-text);
+    margin-top: 16px;
   }
 </style>

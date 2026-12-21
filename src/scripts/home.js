@@ -25,3 +25,27 @@ totalConversions().then((total) => {
   line.textContent = t.totalConverted(total.toLocaleString(t.locale));
   line.hidden = false;
 });
+
+// Los dibujos cuentan su historia una vez al verse, y otra al pasar el cursor si ya terminó.
+const play = (art) => {
+  art.classList.remove("play");
+  void art.getBoundingClientRect(); // Sin este reflujo el navegador no reinicia la animación.
+  art.classList.add("play");
+};
+const seen = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    seen.unobserve(target);
+    play(target);
+  }
+}, { threshold: 0.6 });
+for (const art of document.querySelectorAll(".tool-main .art")) {
+  seen.observe(art);
+  const replay = () => {
+    // Solo las animaciones del dibujo: la transición del fondo al pasar el cursor no cuenta.
+    const busy = art.getAnimations({ subtree: true }).some((a) => a.animationName && a.playState === "running");
+    if (art.classList.contains("play") && !busy) play(art);
+  };
+  art.parentElement.addEventListener("pointerenter", replay);
+  art.parentElement.addEventListener("focus", replay);
+}

@@ -181,7 +181,6 @@ export const ui = {
       h1: 'Convierte y edita audio, video y PDF',
       dropTitle: 'Suelta aquí cualquier archivo',
       dropMeta: 'Audio, video, PDF o imagen. Abrimos la herramienta que corresponde.',
-      toolsLabel: 'Herramientas',
       does: { audio: 'Convierte, recorta y une.', video: 'Comprime, recorta y ajusta el sonido.', pdf: 'Une, ordena, comprime y protege.' },
       allTools: 'Todas las herramientas',
       faq: [
@@ -460,7 +459,6 @@ export const ui = {
       h1: 'Convert and edit audio, video and PDF',
       dropTitle: 'Drop any file here',
       dropMeta: 'Audio, video, PDF or image. We open the right tool for it.',
-      toolsLabel: 'Tools',
       does: { audio: 'Convert, trim and join.', video: 'Compress, trim and adjust the sound.', pdf: 'Merge, organize, compress and protect.' },
       allTools: 'All tools',
       faq: [
