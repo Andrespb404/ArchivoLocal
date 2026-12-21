@@ -1,0 +1,294 @@
+---
+// Miniaturas de los editores de verdad. Sin la clase "play" queda el cuadro final;
+// home.js la pone al verse el dibujo y otra vez al pasar el cursor.
+const { id } = Astro.props;
+---
+
+{id === 'audio' && (
+  <svg class="art" viewBox="0 0 320 152" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path class="ruler" d="M25 30h1.5v6h-1.5zM40 33h1.5v3h-1.5zM55 33h1.5v3h-1.5zM70 33h1.5v3h-1.5zM85 30h1.5v6h-1.5zM100 33h1.5v3h-1.5zM115 33h1.5v3h-1.5zM130 33h1.5v3h-1.5zM145 30h1.5v6h-1.5zM160 33h1.5v3h-1.5zM175 33h1.5v3h-1.5zM190 33h1.5v3h-1.5zM205 30h1.5v6h-1.5zM220 33h1.5v3h-1.5zM235 33h1.5v3h-1.5zM250 33h1.5v3h-1.5zM265 30h1.5v6h-1.5zM280 33h1.5v3h-1.5zM295 33h1.5v3h-1.5z"/>
+    <g class="peaks-out"><rect class="peak" x="27.5" y="82" width="5" height="8" rx="2.5"/><rect class="peak" x="37.5" y="79" width="5" height="14" rx="2.5"/><rect class="peak" x="47.5" y="75" width="5" height="22" rx="2.5"/><rect class="peak" x="57.5" y="78" width="5" height="16" rx="2.5"/><rect class="peak" x="67.5" y="72" width="5" height="28" rx="2.5"/><rect class="peak" x="77.5" y="65" width="5" height="42" rx="2.5"/><rect class="peak" x="87.5" y="69" width="5" height="34" rx="2.5"/><rect class="peak" x="97.5" y="74" width="5" height="24" rx="2.5"/></g>
+    <g class="peaks"><rect class="peak" x="107.5" y="68" width="5" height="36" rx="2.5"/><rect class="peak" x="117.5" y="61" width="5" height="50" rx="2.5"/><rect class="peak" x="127.5" y="66" width="5" height="40" rx="2.5"/><rect class="peak" x="137.5" y="72" width="5" height="28" rx="2.5"/><rect class="peak" x="147.5" y="63" width="5" height="46" rx="2.5"/><rect class="peak" x="157.5" y="57" width="5" height="58" rx="2.5"/><rect class="peak" x="167.5" y="64" width="5" height="44" rx="2.5"/><rect class="peak" x="177.5" y="70" width="5" height="32" rx="2.5"/><rect class="peak" x="187.5" y="60" width="5" height="52" rx="2.5"/><rect class="peak" x="197.5" y="67" width="5" height="38" rx="2.5"/><rect class="peak" x="207.5" y="74" width="5" height="24" rx="2.5"/></g>
+    <g class="peaks-out"><rect class="peak" x="217.5" y="68" width="5" height="36" rx="2.5"/><rect class="peak" x="227.5" y="63" width="5" height="46" rx="2.5"/><rect class="peak" x="237.5" y="72" width="5" height="28" rx="2.5"/><rect class="peak" x="247.5" y="76" width="5" height="20" rx="2.5"/><rect class="peak" x="257.5" y="73" width="5" height="26" rx="2.5"/><rect class="peak" x="267.5" y="79" width="5" height="14" rx="2.5"/><rect class="peak" x="277.5" y="81" width="5" height="10" rx="2.5"/><rect class="peak" x="287.5" y="83" width="5" height="6" rx="2.5"/></g>
+    <g class="trim-l"><path class="trim-tab" d="M105 48h-4a4 4 0 0 0-4 4v68a4 4 0 0 0 4 4h4z"/><rect class="trim-grip" x="100" y="79" width="2" height="14" rx="1"/></g>
+    <g class="trim-r"><path class="trim-tab" d="M215 48h4a4 4 0 0 1 4 4v68a4 4 0 0 1-4 4h-4z"/><rect class="trim-grip" x="218" y="79" width="2" height="14" rx="1"/></g>
+    <g class="needle"><rect x="173.5" y="30" width="3" height="96" rx="1.5"/><circle cx="175" cy="30" r="5"/></g>
+  </svg>
+)}
+{id === 'video' && (
+  <svg class="art" viewBox="0 0 320 152" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect class="screen" x="87" y="12" width="146" height="82" rx="8"/>
+    <ellipse class="shadow" cx="171" cy="76" rx="7.06" ry="1.77"/>
+    <circle class="ball-step" cx="136.43" cy="49.81" r="9"/><circle class="ball-step" cx="141.67" cy="65" r="9"/><circle class="ball-step" cx="160" cy="30" r="9"/>
+    <circle class="ball" cx="171" cy="44.43" r="9"/>
+    <rect class="film" x="20" y="106" width="280" height="28" rx="4"/>
+    <g class="film-dots"><circle cx="27.08" cy="116.65" r="3"/><circle cx="71.39" cy="113.33" r="3"/><circle cx="115.69" cy="121.44" r="3"/><circle cx="160" cy="112.15" r="3"/><circle cx="204.31" cy="121.44" r="3"/><circle cx="248.61" cy="113.33" r="3"/><circle cx="292.92" cy="116.65" r="3"/></g>
+    <path class="film-gaps" d="M60 106v28M100 106v28M140 106v28M180 106v28M220 106v28M260 106v28"/>
+    <rect class="film-shade film-shade-l" x="20" y="106" width="80" height="28" rx="4"/>
+    <rect class="film-shade film-shade-r" x="220" y="106" width="80" height="28" rx="4"/>
+    <g class="cut-l"><path class="cut-tab" d="M100 106h-4a4 4 0 0 0-4 4v20a4 4 0 0 0 4 4h4z"/><rect class="cut-grip" x="95" y="113" width="2" height="14" rx="1"/></g>
+    <g class="cut-r"><path class="cut-tab" d="M220 106h4a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4h-4z"/><rect class="cut-grip" x="223" y="113" width="2" height="14" rx="1"/></g>
+    <g class="cursor"><rect x="186.5" y="102" width="3" height="36" rx="1.5"/><circle cx="188" cy="102" r="5"/></g>
+  </svg>
+)}
+{id === 'pdf' && (
+  <svg class="art" viewBox="0 0 320 152" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g class="leaf">
+      <rect class="leaf-bg" x="9" y="42" width="54" height="72" rx="8"/>
+      <rect class="leaf-paper" x="15" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(15 48)"><path class="leaf-lines" d="M7 10h28M7 17h28M7 24h22M7 35h28M7 42h28M7 49h14"/></g>
+    </g>
+    <g class="leaf">
+      <rect class="leaf-bg" x="195" y="42" width="54" height="72" rx="8"/>
+      <rect class="leaf-paper" x="201" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(201 48)"><path class="leaf-lines" d="M7 10h28M7 17h28M7 24h22M7 35h28M7 42h28M7 49h14"/></g>
+    </g>
+    <g class="leaf">
+      <rect class="leaf-bg" x="257" y="42" width="54" height="72" rx="8"/>
+      <rect class="leaf-paper" x="263" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(263 48)"><path class="leaf-head" d="M7 10h18"/><path class="leaf-lines" d="M7 20h28M7 27h28M7 34h28M7 41h20"/></g>
+    </g>
+    <g class="leaf-before">
+    <g class="leaf-was">
+      <rect class="leaf-bg" x="71" y="42" width="54" height="72" rx="8"/><rect class="leaf-ring" x="72.25" y="43.25" width="51.5" height="69.5" rx="6.75"/>
+      <rect class="leaf-paper" x="77" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(77 48)"><rect class="leaf-pic" x="6" y="7" width="30" height="20" rx="2"/><path class="leaf-lines" d="M7 35h28M7 42h28M7 49h18"/></g>
+    </g>
+    <g class="leaf-was">
+      <rect class="leaf-bg" x="133" y="42" width="54" height="72" rx="8"/>
+      <rect class="leaf-paper" x="139" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(139 48)"><path class="leaf-head" d="M7 10h18"/><path class="leaf-lines" d="M7 20h28M7 27h28M7 34h28M7 41h20"/></g>
+    </g>
+    </g>
+    <g class="leaf leaf-shift">
+      <rect class="leaf-bg" x="71" y="42" width="54" height="72" rx="8"/>
+      <rect class="leaf-paper" x="77" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(77 48)"><path class="leaf-head" d="M7 10h18"/><path class="leaf-lines" d="M7 20h28M7 27h28M7 34h28M7 41h20"/></g>
+    </g>
+    <rect class="drop-mark" x="189.5" y="42" width="3" height="72" rx="1.5"/>
+    <g class="leaf leaf-moved">
+      <rect class="leaf-bg" x="133" y="42" width="54" height="72" rx="8"/><rect class="leaf-ring" x="134.25" y="43.25" width="51.5" height="69.5" rx="6.75"/>
+      <rect class="leaf-paper" x="139" y="48" width="42" height="59" rx="3"/>
+      <g transform="translate(139 48)"><rect class="leaf-pic" x="6" y="7" width="30" height="20" rx="2"/><path class="leaf-lines" d="M7 35h28M7 42h28M7 49h18"/></g>
+    </g>
+  </svg>
+)}
+
+<style>
+  .art {
+    display: block;
+    width: 100%;
+    aspect-ratio: 320 / 152;
+    border-radius: var(--radius-large);
+    background: var(--surface);
+    transition: background-color 0.15s;
+  }
+
+  :global(.tool-main:hover) .art {
+    background: var(--surface-raised);
+  }
+
+  /* Se recortan los lados: lo importante queda entre x=65 y x=255. */
+  @media (max-width: 719px) {
+    .art {
+      aspect-ratio: 120 / 96;
+    }
+  }
+
+  /* ---------- Comunes: recorte rojo y cabezal blanco, iguales en audio y video ---------- */
+  .trim-tab, .cut-tab { fill: var(--red, #e02b3a); }
+  .ruler { fill: #3a3a40; }
+  .trim-grip, .cut-grip, .needle, .cursor { fill: #fff; }
+
+  /* ---------- Audio: onda, recorte, el cabezal ilumina lo que suena ---------- */
+  .peak {
+    fill: #f5f5f4;
+    opacity: 0.36;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .peaks .peak:nth-child(-n + 7) { opacity: 1; }
+  .peaks-out { opacity: 0.42; }
+
+  .play .trim-l { animation: art-slide-from-left 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both; }
+  .play .trim-r { animation: art-slide-from-right 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both; }
+  .play .peaks-out { animation: art-undim 0.6s ease 0.5s both; }
+  .play .needle { animation: art-needle-play 2.35s linear 0.9s both; }
+  .play .peaks .peak:nth-child(-n + 7) { animation: art-peak-lit 0.4s ease-out both; }
+  .play .peaks .peak:nth-child(1) { animation-delay: 1.32s; }
+  .play .peaks .peak:nth-child(2) { animation-delay: 1.61s; }
+  .play .peaks .peak:nth-child(3) { animation-delay: 1.89s; }
+  .play .peaks .peak:nth-child(4) { animation-delay: 2.18s; }
+  .play .peaks .peak:nth-child(5) { animation-delay: 2.46s; }
+  .play .peaks .peak:nth-child(6) { animation-delay: 2.75s; }
+  .play .peaks .peak:nth-child(7) { animation-delay: 3.03s; }
+
+  @keyframes art-slide-from-left { from { translate: -80px 0; } }
+  @keyframes art-slide-from-right { from { translate: 80px 0; } }
+  @keyframes art-undim { from { opacity: 1; } }
+
+  @keyframes art-needle-play {
+    0% { opacity: 0; translate: -70px 0; }
+    12.8% { opacity: 1; translate: -70px 0; }
+    14.9% { translate: -70px 0; }
+  }
+
+  @keyframes art-peak-lit {
+    from { opacity: 0.36; scale: 1 1; }
+    35% { opacity: 1; scale: 1 1.14; }
+  }
+
+  /* ---------- Video: se recorta la tira y la pelota rebota en la pantalla ---------- */
+  .screen, .film { fill: #000; }
+  .ball { fill: #e8e8e6; transform-box: fill-box; transform-origin: 50% 100%; }
+  .shadow { fill: #4a4a50; opacity: 0.65; transform-box: fill-box; transform-origin: center; }
+  .ball-step { fill: #e8e8e6; opacity: 0; }
+  .film-dots { fill: #8e8e93; }
+  .film-gaps { fill: none; stroke: #2b2b2e; stroke-width: 2; }
+  .film-shade { fill: var(--surface, #18181a); opacity: 0.75; }
+  .film-shade-l { transform-origin: 20px 0; }
+  .film-shade-r { transform-origin: 300px 0; }
+
+  .play .cut-l { animation: art-slide-from-left 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both; }
+  .play .cut-r { animation: art-slide-from-right 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both; }
+  .play .film-shade { animation: art-shade-grow 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both; }
+  .play .cursor { animation: art-cursor-play 2.35s linear 0.9s both; }
+  .play .ball { animation: art-ball-play 2s linear 1.25s both; }
+  .play .shadow { animation: art-shadow-play 2s linear 1.25s both; }
+
+  @keyframes art-shade-grow { from { scale: 0 1; } }
+
+  @keyframes art-cursor-play {
+    0% { opacity: 0; translate: -88px 0; }
+    12.8% { opacity: 1; translate: -88px 0; }
+    14.9% { translate: -88px 0; }
+  }
+
+  /* Muestreado de un rebote: avance constante, altura |sen|, se aplasta al tocar el piso. */
+  @keyframes art-ball-play {
+    0% { translate: -34.57px 5.38px; scale: 1; }
+    3.98% { translate: -33.2px 9.2px; scale: 1; }
+    7.95% { translate: -31.82px 13.17px; scale: 1; }
+    11.93% { translate: -30.45px 17.24px; scale: 1; }
+    15.15% { translate: -29.33px 20.57px; scale: 1.16 0.84; }
+    15.91% { translate: -29.07px 19.78px; scale: 1; }
+    19.89% { translate: -27.7px 15.68px; scale: 1; }
+    23.86% { translate: -26.32px 11.64px; scale: 1; }
+    27.84% { translate: -24.95px 7.72px; scale: 1; }
+    31.82% { translate: -23.57px 3.98px; scale: 1; }
+    35.8% { translate: -22.2px 0.48px; scale: 1; }
+    39.77% { translate: -20.82px -2.75px; scale: 1; }
+    43.75% { translate: -19.45px -5.66px; scale: 1; }
+    47.73% { translate: -18.07px -8.2px; scale: 1; }
+    51.7% { translate: -16.7px -10.34px; scale: 1; }
+    55.68% { translate: -15.32px -12.06px; scale: 1; }
+    59.66% { translate: -13.95px -13.32px; scale: 1; }
+    63.64% { translate: -12.57px -14.11px; scale: 1; }
+    67.61% { translate: -11.2px -14.43px; scale: 1; }
+    71.59% { translate: -9.82px -14.25px; scale: 1; }
+    75.57% { translate: -8.45px -13.6px; scale: 1; }
+    79.55% { translate: -7.07px -12.47px; scale: 1; }
+    83.52% { translate: -5.7px -10.88px; scale: 1; }
+    87.5% { translate: -4.32px -8.85px; scale: 1; }
+    91.48% { translate: -2.95px -6.42px; scale: 1; }
+    95.45% { translate: -1.57px -3.62px; scale: 1; }
+    99.43% { translate: -0.2px -0.48px; scale: 1; }
+    100% { translate: 0px 0px; scale: 1; }
+  }
+
+  @keyframes art-shadow-play {
+    0% { translate: -34.57px 0; scale: 1.11; opacity: 0.74; }
+    3.98% { translate: -33.2px 0; scale: 1.19; opacity: 0.81; }
+    7.95% { translate: -31.82px 0; scale: 1.27; opacity: 0.87; }
+    11.93% { translate: -30.45px 0; scale: 1.35; opacity: 0.94; }
+    15.15% { translate: -29.33px 0; scale: 1.42; opacity: 1; }
+    15.91% { translate: -29.07px 0; scale: 1.4; opacity: 0.99; }
+    19.89% { translate: -27.7px 0; scale: 1.32; opacity: 0.92; }
+    23.86% { translate: -26.32px 0; scale: 1.24; opacity: 0.85; }
+    27.84% { translate: -24.95px 0; scale: 1.16; opacity: 0.78; }
+    31.82% { translate: -23.57px 0; scale: 1.08; opacity: 0.72; }
+    35.8% { translate: -22.2px 0; scale: 1.01; opacity: 0.66; }
+    39.77% { translate: -20.82px 0; scale: 0.94; opacity: 0.6; }
+    43.75% { translate: -19.45px 0; scale: 0.89; opacity: 0.55; }
+    47.73% { translate: -18.07px 0; scale: 0.83; opacity: 0.51; }
+    51.7% { translate: -16.7px 0; scale: 0.79; opacity: 0.47; }
+    55.68% { translate: -15.32px 0; scale: 0.76; opacity: 0.44; }
+    59.66% { translate: -13.95px 0; scale: 0.73; opacity: 0.42; }
+    63.64% { translate: -12.57px 0; scale: 0.71; opacity: 0.41; }
+    67.61% { translate: -11.2px 0; scale: 0.71; opacity: 0.4; }
+    71.59% { translate: -9.82px 0; scale: 0.71; opacity: 0.4; }
+    75.57% { translate: -8.45px 0; scale: 0.72; opacity: 0.41; }
+    79.55% { translate: -7.07px 0; scale: 0.75; opacity: 0.43; }
+    83.52% { translate: -5.7px 0; scale: 0.78; opacity: 0.46; }
+    87.5% { translate: -4.32px 0; scale: 0.82; opacity: 0.5; }
+    91.48% { translate: -2.95px 0; scale: 0.87; opacity: 0.54; }
+    95.45% { translate: -1.57px 0; scale: 0.93; opacity: 0.59; }
+    99.43% { translate: -0.2px 0; scale: 0.99; opacity: 0.64; }
+    100% { translate: 0px 0; scale: 1; opacity: 0.65; }
+  }
+
+  /* ---------- PDF: se toma una página y se suelta en otro lugar ---------- */
+  .leaf-bg { fill: #2a2a2e; }
+  .leaf-paper { fill: #f5f5f4; }
+  .leaf-lines, .leaf-head { fill: none; stroke-linecap: round; }
+  .leaf-lines { stroke: #c4c4c8; stroke-width: 3; }
+  .leaf-head { stroke: #111112; stroke-width: 4.5; }
+  .leaf-pic { fill: #c4c4c8; }
+  .leaf-ring { fill: rgb(224 43 58 / 0.2); stroke: var(--red, #e02b3a); stroke-width: 2.5; }
+  .leaf-before, .drop-mark { opacity: 0; }
+  .drop-mark { fill: var(--red, #e02b3a); transform-box: fill-box; transform-origin: center; }
+  .leaf-moved { transform-box: fill-box; transform-origin: center; }
+
+  .play .leaf-moved { animation: art-leaf-drag 2.5s 0.15s both; }
+  .play .leaf-moved .leaf-ring { animation: art-show 0.4s ease 0.15s both; }
+  .play .drop-mark { animation: art-drop-blink 1s ease 1.2s both; }
+  .play .leaf-shift { animation: art-leaf-make-room 0.65s cubic-bezier(0.65, 0, 0.35, 1) 1.95s both; }
+
+  @keyframes art-leaf-drag {
+    0% { translate: -62px 0; scale: 1; rotate: 0deg; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    16% { translate: -62px -10px; scale: 1.06; rotate: -2deg; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+    58% { translate: 64px -10px; scale: 1.06; rotate: 2deg; }
+    70% { translate: 64px -10px; scale: 1.06; rotate: 2deg; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    100% { translate: 0 0; scale: 1; rotate: 0deg; }
+  }
+
+  @keyframes art-show { from { opacity: 0; } }
+  @keyframes art-leaf-make-room { from { translate: 62px 0; } }
+
+  @keyframes art-drop-blink {
+    0% { opacity: 0; scale: 1 0.5; }
+    25% { opacity: 1; scale: 1 1; }
+    75% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* ---------- Sin movimiento: la misma historia solo con fundidos ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    /* Audio: aparece el recorte, se apaga lo de fuera y las barras se encienden una tras otra. */
+    .play :is(.trim-l, .trim-r) { animation: art-show 0.6s ease 0.15s both; }
+    .play .peaks .peak:nth-child(-n + 7) { animation-name: art-peak-soft; animation-duration: 0.5s; }
+    .play .needle { animation: art-show 0.5s ease 3.3s both; }
+
+    /* Video: aparece el recorte y la pelota avanza cuadro a cuadro. */
+    .play :is(.cut-l, .cut-r, .film-shade) { animation: art-show 0.6s ease 0.15s both; }
+    .play .ball-step:nth-of-type(1) { animation: art-step-first 1.25s linear both; }
+    .play .ball-step:nth-of-type(2) { animation: art-step 0.85s linear 1s both; }
+    .play .ball-step:nth-of-type(3) { animation: art-step 0.85s linear 1.6s both; }
+    .play .ball { animation: art-show 0.25s linear 2.2s both; }
+    .play .shadow { animation: art-show 0.25s linear 2.2s both; }
+    .play .cursor { animation: art-show 0.5s ease 2.5s both; }
+
+    /* PDF: la página marcada se ve primero en su lugar y luego en el nuevo. */
+    .play .leaf-before { animation: art-was 2.1s ease both; }
+    .play .leaf-ring { animation: art-show 0.4s ease 0.2s both; }
+    .play :is(.leaf-moved, .leaf-shift) { animation: art-show 0.6s ease 1.5s both; }
+    .play .drop-mark { animation: art-drop-soft 1.3s ease 0.7s both; }
+  }
+
+  @keyframes art-peak-soft { from { opacity: 0.36; } }
+  @keyframes art-step-first { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes art-step { 0% { opacity: 0; } 30%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes art-was { 0%, 71% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes art-drop-soft { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 100% { opacity: 0; } }
+</style>
