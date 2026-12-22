@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PDFDocument, PDFName, PDFString, PDFStream, degrees } from "@cantoo/pdf-lib";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { PDFDocument, PDFName, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
+import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { canRecompress, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { BASELINE, fitsStandardFont, inkBox } from "../src/scripts/marks.js";
+import { t } from "../src/scripts/messages.js";
 import { pageOrder } from "../src/scripts/ranges.js";
 
 /** PDF de prueba: cada página tiene un ancho distinto (100, 200, 300…) para reconocerla después. */
@@ -41,7 +43,7 @@ test("el número de página queda derecho y dentro de la parte visible", () => {
   // Girada 90°: se ve apaisada (800 × 600). Abajo a la derecha de lo que se ve es arriba a la derecha de la página.
   assert.deepEqual(numberPlacement(box, 90, "bottom-right", 20, 10), { x: 50 + 580, y: 100 + 760, rotate: 90 });
   assert.deepEqual(numberPlacement(box, 180, "bottom-center", 20, 10), { x: 50 + 310, y: 100 + 780, rotate: 180 });
-  assert.deepEqual(numberPlacement(box, -90, "top-right", 20, 10), { x: 50 + 570, y: 100 + 40, rotate: 270 });
+  assert.deepEqual(numberPlacement(box, 270, "top-right", 20, 10), { x: 50 + 570, y: 100 + 40, rotate: 270 });
 });
 
 test("numerar agrega un número por página y conserva el formulario", async () => {
@@ -230,4 +232,117 @@ test("una foto de celular guardada de lado sale en una página vertical", async 
   const doc = await PDFDocument.load(await (await imagesToPdf([photo])).arrayBuffer());
   const { width, height } = doc.getPage(0).getSize();
   assert.ok(height > width, `${width} × ${height}`);
+});
+
+// PNG de 2 × 1.
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwnwEEGAABJwL+sPoLOwAAAABJRU5ErkJggg=="), (char) => char.charCodeAt(0)).buffer;
+const times = ([a, b, c, d, e, f], [g, h, i, j, k, l]) => [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
+
+/** Dónde ve pdf.js el texto y la imagen: en fracciones de la página, desde arriba a la izquierda. */
+async function seenMarks(blob) {
+  const pdf = await getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: 0 }).promise;
+  const page = await pdf.getPage(1);
+  const { transform, width, height } = page.getViewport({ scale: 1 });
+  const share = ([x, y]) => [x / width, y / height];
+  const { items } = await page.getTextContent();
+  const [a, b, , , e, f] = times(transform, items[0].transform);
+  const { fnArray, argsArray } = await page.getOperatorList();
+  let matrix = transform;
+  const stack = [];
+  let image;
+  fnArray.forEach((fn, index) => {
+    if (fn === OPS.save) stack.push(matrix);
+    if (fn === OPS.restore) matrix = stack.pop();
+    if (fn === OPS.transform) matrix = times(matrix, argsArray[index]);
+    if (fn === OPS.paintImageXObject) image = matrix;
+  });
+  const corner = (x, y) => share([image[0] * x + image[2] * y + image[4], image[1] * x + image[3] * y + image[5]]);
+  return { text: items[0].str, start: share([e, f]), upright: a > 0 && Math.abs(b) < 1e-6, size: a / Math.min(width, height), topLeft: corner(0, 1), bottomRight: corner(1, 0), width, height };
+}
+
+test("firmas y textos quedan donde se ven, aunque la página esté girada o recortada", async () => {
+  const near = (actual, expected, label) => actual.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-3, `${label}: ${actual} en vez de ${expected}`));
+  const crops = { sin: null, dentro: [50, 100, 400, 500], "más grande que la página": [-40, -30, 900, 900] };
+  for (const turn of [0, 90, 180, 270, -90]) {
+    for (const [name, crop] of Object.entries(crops)) {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage([600, 800]);
+      page.setRotation(degrees(turn));
+      if (crop) page.setCropBox(...crop);
+      const marks = [
+        { page: 1, kind: "sign", png: PNG, x: 0.3, y: 0.6, width: 0.2 },
+        { page: 1, kind: "text", text: "Año €", x: 0.1, y: 0.2, size: 0.03, color: "blue" },
+      ];
+      const result = await stampPdf(new File([await doc.save()], "carta.pdf"), { marks });
+      const seen = await seenMarks(result.blob);
+      const label = `giro ${turn}, recorte ${name}`;
+      assert.equal(result.name, "carta-firmado.pdf");
+      assert.equal(seen.text, "Año €");
+      assert.ok(seen.upright, label);
+      near([seen.size], [0.03], label);
+      near(seen.start, [0.1, 0.2 + (0.03 * BASELINE * Math.min(seen.width, seen.height)) / seen.height], label);
+      near(seen.topLeft, [0.3, 0.6], label);
+      near(seen.bottomRight, [0.5, 0.6 + (0.1 * seen.width) / seen.height], label);
+    }
+  }
+});
+
+test("cada letra que se da por buena existe en la fuente del PDF", async () => {
+  const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+  let accepted = 0;
+  for (let code = 0x20; code <= 0xffff; code++) {
+    const char = String.fromCharCode(code);
+    if (!fitsStandardFont(char)) continue;
+    accepted++;
+    assert.doesNotThrow(() => font.encodeText(char), `U+${code.toString(16)}`);
+  }
+  assert.ok(accepted > 200);
+  assert.ok(fitsStandardFont("María Ñúñez, 20 €"));
+  assert.ok(!fitsStandardFont("Привет") && !fitsStandardFont("a\nb") && !fitsStandardFont("🙂"));
+});
+
+test("firmar avisa si el PDF ya tenía una firma digital", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 300]);
+  const marks = [{ page: 1, kind: "text", text: "Hola", x: 0, y: 0, size: 0.05, color: "black" }];
+  const plain = await stampPdf(new File([await doc.save()], "a.pdf"), { marks });
+  assert.equal(plain.note, undefined);
+  assert.equal(plain.name, "a-con-texto.pdf");
+  doc.context.register(doc.context.obj({ FT: "Sig", V: doc.context.register(doc.context.obj({ Type: "Sig" })) }));
+  assert.equal((await stampPdf(new File([await doc.save()], "a.pdf"), { marks })).note, t.signatureLost);
+});
+
+test("de lo dibujado se toma solo la parte con tinta", () => {
+  const pixels = new Uint8ClampedArray(5 * 4 * 4);
+  pixels[(1 * 5 + 2) * 4 + 3] = 255;
+  pixels[(2 * 5 + 3) * 4 + 3] = 10;
+  assert.deepEqual(inkBox(pixels, 5, 4), { x: 2, y: 1, width: 2, height: 2 });
+  assert.equal(inkBox(new Uint8ClampedArray(16), 2, 2), null);
+});
+
+test("un campo que queda debajo de una firma pasa a la página; los demás se pueden seguir llenando", async () => {
+  for (const turn of [0, 90, 180, 270]) {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 600]);
+    page.setRotation(degrees(turn));
+    const form = doc.getForm();
+    const name = form.createTextField("datos.nombre");
+    name.addToPage(page, { x: 0, y: 0, width: 400, height: 300 });
+    name.setText("Ana");
+    const check = form.createCheckBox("acepto");
+    check.addToPage(page, { x: 0, y: 300, width: 400, height: 100 });
+    check.check();
+    form.createTextField("datos.libre").addToPage(page, { x: 0, y: 500, width: 400, height: 100 });
+    // En el centro de la hoja, con cualquier giro: toca el nombre y la casilla, y no el campo libre.
+    const marks = [{ page: 1, kind: "sign", png: PNG, x: 0.45, y: 0.48, width: 0.1 }];
+    const { blob } = await stampPdf(new File([await doc.save()], "a.pdf"), { marks });
+    const saved = await PDFDocument.load(await blob.arrayBuffer());
+    assert.deepEqual(saved.getForm().getFields().map((field) => field.getName()), ["datos.libre"], `giro ${turn}`);
+    assert.equal(saved.getPage(0).node.Annots().size(), 1);
+    const pdf = await getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+    const { fnArray, argsArray } = await (await pdf.getPage(1)).getOperatorList();
+    const value = fnArray.findIndex((fn, index) => fn === OPS.showText && argsArray[index][0].map((glyph) => glyph.unicode ?? "").join("") === "Ana");
+    assert.ok(value >= 0, "lo que decía el campo se sigue viendo");
+    assert.ok(fnArray.indexOf(OPS.paintImageXObject) > value, "la firma queda encima");
+  }
 });

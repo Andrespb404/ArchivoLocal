@@ -26,10 +26,10 @@ const url = new URL(page.path, Astro.site).href;
   <ConverterTool lang={lang} tool={tool} title={page.h1} />
   <Coffee lang={lang} />
 
-  <section class="features" aria-label={text.featuresLabel}>
+  <section class="features cells reveal" aria-label={text.featuresLabel}>
     {
       page.features.map((feature) => (
-        <div class="card reveal">
+        <div>
           <h2 class="feature-title">{feature.title}</h2>
           <p class="feature-text">{feature.text}</p>
         </div>
@@ -40,12 +40,16 @@ const url = new URL(page.path, Astro.site).href;
   <ConversionLinks lang={lang} tool={tool} />
   <VerifyOffline lang={lang} />
 
-  <section class="card prose reveal seo">
-    <h2>{page.seoTitle}</h2>
-    <p>{page.seoText}</p>
-    <ul>
-      {page.seoList.map((item) => <li>{item}</li>)}
-    </ul>
+  <section class="strip reveal">
+    <div class="strip-name">
+      <h2 class="section-title">{page.seoTitle}</h2>
+    </div>
+    <div class="strip-body prose seo">
+      <p>{page.seoText}</p>
+      <ul>
+        {page.seoList.map((item) => <li>{item}</li>)}
+      </ul>
+    </div>
   </section>
 
   <Faq lang={lang} items={page.faq} />
@@ -53,10 +57,9 @@ const url = new URL(page.path, Astro.site).href;
 
 <style>
   .features {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 16px;
+    margin-top: 40px;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .feature-title {
@@ -67,16 +70,19 @@ const url = new URL(page.path, Astro.site).href;
   .feature-text {
     margin-top: 6px;
     color: var(--muted);
-    font-size: 0.9375rem;
   }
 
   .seo {
-    margin-top: 16px;
+    padding: 10px 24px 20px;
   }
 
-  @media (max-width: 559px) {
+  @media (max-width: 719px) {
     .features {
-      grid-template-columns: minmax(0, 1fr);
+      margin-top: 28px;
+    }
+
+    .seo {
+      padding-inline: 16px;
     }
   }
 </style>

@@ -3,7 +3,7 @@ import { ui } from '../i18n/ui.js';
 
 const { lang = 'es', preset } = Astro.props;
 const text = ui[lang].pdfOptions;
-const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
+const modes = ['sign', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
 ---
 
 <!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. En la página de una tarea van dentro de "Usar otra herramienta". -->
@@ -28,20 +28,24 @@ const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compre
   .pdf-modes {
     container-type: inline-size;
     min-inline-size: 0;
-    margin: 16px 0 0;
+    margin: 0;
     padding: 0;
     border: 0;
   }
 
+  /* Flotante, el título va dentro del panel y no sobre su borde. */
   .modes-title {
-    padding: 0 0 10px;
+    float: left;
+    width: 100%;
+    margin-bottom: 12px;
     color: var(--text);
     font-size: 1rem;
     font-weight: 600;
   }
 
-  /* Nueve tarjetas en 3 × 3. Si un nombre ocupa dos líneas, todas las filas crecen igual. */
+  /* La primera ocupa una fila, y las otras nueve, 3 × 3. Si un nombre ocupa dos líneas, todas las filas crecen igual. */
   .mode-grid {
+    clear: both;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-rows: 1fr;
@@ -51,6 +55,10 @@ const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compre
   label {
     display: block;
     cursor: pointer;
+  }
+
+  label:first-child {
+    grid-column: 1 / -1;
   }
 
   .choice-box {
@@ -82,7 +90,7 @@ const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compre
 
   input:checked + .choice-box .choice-name,
   input:checked + .choice-box .choice-detail {
-    color: #fff;
+    color: var(--text);
   }
 
   /* La marca dice cuál está elegida sin depender del color. */
@@ -98,7 +106,7 @@ const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compre
   }
 
   input:focus-visible + .choice-box {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 

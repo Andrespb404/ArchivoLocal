@@ -1,20 +1,22 @@
 ---
-import { conversionPath, conversionsFor } from '../data/conversions.js';
+import { conversionPath, conversionsFor, shortName } from '../data/conversions.js';
 import { ui } from '../i18n/ui.js';
 
 const { lang, tool, current } = Astro.props;
 const text = ui[lang];
 ---
 
-<nav class="links card reveal" aria-labelledby="otherConversions">
-  <h2 class="section-title" id="otherConversions">{current ? text.otherConversions : text.popularConversions}</h2>
-  <ul class="tool-list">
+<nav class="strip reveal" aria-labelledby="otherConversions">
+  <div class="strip-name">
+    <h2 class="section-title" id="otherConversions">{current ? text.otherConversions : text.popularConversions}</h2>
+  </div>
+  <ul class="strip-body">
     {
       conversionsFor(tool)
         .filter((conversion) => conversion.id !== current)
         .map((conversion) => (
           <li>
-            <a href={conversionPath(conversion, lang)}>{conversion[lang].name}</a>
+            <a href={conversionPath(conversion, lang)}>{shortName(conversion, lang)}</a>
           </li>
         ))
     }
@@ -23,11 +25,42 @@ const text = ui[lang];
 </nav>
 
 <style>
-  .links {
-    margin-top: 16px;
+  ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px 0;
+    list-style: none;
   }
 
-  ul {
-    margin-top: 16px;
+  a {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    min-height: 44px;
+    padding: 4px 24px;
+    outline-offset: -2px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-decoration: none;
+    transition: background-color 0.12s;
+  }
+
+  a:hover {
+    background: var(--surface-raised);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+
+  @media (max-width: 1179px) {
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 719px) {
+    a {
+      padding-inline: 16px;
+    }
   }
 </style>

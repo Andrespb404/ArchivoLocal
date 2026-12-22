@@ -128,3 +128,9 @@ test("el resumen de errores da la causa sin repetirla", () => {
   assert.equal(errorSummary([{ status: STATUS.DONE }]), "");
   assert.equal(errorSummary([failed("Dañado."), failed("Dañado."), failed("Muy grande.")]), "3 con error: Dañado. Muy grande.");
 });
+
+test("la cola deja pendientes los que todavía no están listos", async () => {
+  const items = [1, 2].map((id) => ({ ...createItem(id, { name: `${id}.pdf` }), status: STATUS.PENDING }));
+  assert.equal(await runQueue(items, async () => ({}), { ready: ({ id }) => id === 2 }), 1);
+  assert.deepEqual(items.map(({ status }) => status), [STATUS.PENDING, STATUS.DONE]);
+});

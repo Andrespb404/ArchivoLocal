@@ -28,7 +28,7 @@ async function cacheSite() {
   };
   for (const page of pages) {
     const html = await read(page);
-    for (const [asset] of html.matchAll(/\/(?:_astro|js)\/[^"'\s)]+/g)) urls.add(asset);
+    for (const [asset] of html.matchAll(/\/(?:_astro|js)\/[^"'\s)]+|\/media\/[\w-]+\.jpg/g)) urls.add(asset);
   }
   // Los scripts se dividen en partes que el HTML no nombra: hay que seguir lo que referencian.
   // Se exige el hash del nombre, tras punto o guion (los workers usan guion): pdf.js también menciona

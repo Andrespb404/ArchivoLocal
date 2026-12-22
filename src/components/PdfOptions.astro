@@ -89,6 +89,59 @@ const text = ui[lang].pdfOptions;
     </div>
   </div>
 
+  <div class="sign" id="signOptions" hidden>
+    <div>
+      <p class="field-label" id="markKindLabel">{text.markKind}</p>
+      <div class="kinds" role="group" aria-labelledby="markKindLabel">
+        <button type="button" data-mark-kind="sign" aria-pressed="true">{text.markSign}</button>
+        <button type="button" data-mark-kind="text" aria-pressed="false">{text.markText}</button>
+        <button type="button" data-mark-kind="date" aria-pressed="false">{text.markDate}</button>
+      </div>
+    </div>
+
+    <div id="signFields">
+      <p class="field-label" id="signPadLabel">{text.signDraw}</p>
+      <div class="pad">
+        <canvas id="signPad" role="img" aria-labelledby="signPadLabel"></canvas>
+        <span id="signPadHint">{text.signHint}</span>
+      </div>
+      <button type="button" class="btn full" id="btnSignUse" disabled>{text.signUse}</button>
+      <div class="pair">
+        <button type="button" class="btn" id="btnSignClear" disabled>{text.signClear}</button>
+        <button type="button" class="btn" id="btnSignImage">{text.signImage}</button>
+      </div>
+      <input type="file" id="signFile" accept="image/png,image/jpeg,.png,.jpg,.jpeg" aria-label={text.signImage} hidden />
+    </div>
+
+    <div id="textFields" hidden>
+      <div class="field">
+        <label class="field-label" for="markText">{text.markText}</label>
+        <input type="text" id="markText" maxlength="200" autocomplete="off" placeholder={text.markPlaceholder} />
+      </div>
+      <fieldset class="inks">
+        <legend class="field-label">{text.markColor}</legend>
+        {
+          ['black', 'blue', 'red'].map((color, index) => (
+            <label class={color}>
+              <input class="sr-only" type="radio" name="markColor" value={color} checked={index === 0} />
+              <span></span>
+              <span class="sr-only">{text.markColors[color]}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+    </div>
+
+    <div class="field" id="markSizeField" hidden>
+      <label class="field-label" for="markSize">{text.markSize}</label>
+      <input type="range" id="markSize" min="12" max="96" value="28" />
+    </div>
+    <button type="button" class="btn full" id="btnMarkRemove" hidden>{text.markRemove}</button>
+    <p class="hint">{text.markNote}</p>
+    <p class="sr-only" id="markHelp">{text.markHelp}</p>
+    <p class="sr-only" id="markStatus" role="status"></p>
+  </div>
+
   <div id="protectOptions" hidden>
     <div class="field">
       <label class="field-label" for="pdfPassword">{text.password}</label>
@@ -129,6 +182,148 @@ const text = ui[lang].pdfOptions;
   .hint {
     color: var(--muted);
     font-size: 0.875rem;
+  }
+
+  /* ---------- Firmar y escribir ---------- */
+  :global([data-mode='sign']) .task-lead {
+    display: none; /* Las opciones ya lo dicen, y así el botón para poner la firma no queda cortado. */
+  }
+
+  .sign:not([hidden]) {
+    display: grid;
+    gap: 16px;
+  }
+
+  .sign .field-label {
+    display: block;
+    margin-bottom: 6px;
+    padding: 0;
+  }
+
+  .sign .field {
+    gap: 0;
+  }
+
+  .kinds {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kinds button {
+    min-height: 48px;
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius);
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+
+  .kinds button:hover {
+    border-color: var(--text);
+  }
+
+  .kinds button[aria-pressed='true'] {
+    border-color: var(--red);
+    background: var(--red-tint);
+  }
+
+  .pad {
+    position: relative;
+  }
+
+  .pad canvas {
+    display: block;
+    width: 100%;
+    height: clamp(100px, 18dvh, 132px);
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius);
+    background: #fff;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .pad span {
+    position: absolute;
+    inset: auto 0 14px;
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .full {
+    width: 100%;
+  }
+
+  .pad + .full {
+    margin-top: 8px;
+  }
+
+  .inks {
+    display: flex;
+    gap: 4px;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .inks label {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .inks span:not(.sr-only) {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--field-line);
+    border-radius: 50%;
+  }
+
+  /* Iguales que COLORS en marks.js. */
+  .black span:not(.sr-only) {
+    background: #111112;
+  }
+
+  .blue span:not(.sr-only) {
+    background: #1d3fa8;
+  }
+
+  .red span:not(.sr-only) {
+    background: #c0202e;
+  }
+
+  .inks input:checked + span {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }
+
+  .inks input:focus-visible + span {
+    outline: 3px solid var(--focus);
+    outline-offset: 6px;
+  }
+
+  input[type='range'] {
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    accent-color: var(--red);
+  }
+
+  @media (pointer: coarse) {
+    input[type='range'] {
+      height: 44px;
+    }
   }
 
   input[aria-invalid='true'],

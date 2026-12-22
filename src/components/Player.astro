@@ -130,8 +130,8 @@ const text = ui[lang].player;
     flex: none;
     border: 0;
     border-radius: 50%;
-    background: #fff;
-    color: var(--ink);
+    background: var(--text);
+    color: var(--bg);
     transition: transform 0.15s var(--ease);
   }
 
@@ -257,7 +257,7 @@ const text = ui[lang].player;
   }
 
   .shade {
-    background: rgb(24 24 26 / 0.78);
+    background: var(--cover);
   }
 
   .shade-start {
@@ -286,8 +286,8 @@ const text = ui[lang].player;
     width: 2px;
     margin-left: -1px;
     border-radius: 1px;
-    background: #fff;
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+    background: var(--text);
+    box-shadow: 0 0 0 1px var(--surface);
   }
 
   /* Sin esto, una onda que todavía se lee parece un audio en silencio. La espera evita un parpadeo en archivos cortos. */
@@ -318,7 +318,7 @@ const text = ui[lang].player;
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--text);
   }
 
   /* El mouse busca en toda la línea; este control es para el teclado y los lectores de pantalla. */
@@ -333,7 +333,7 @@ const text = ui[lang].player;
   }
 
   .timeline:has(.seek:focus-visible) .playhead {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--focus);
     outline-offset: 3px;
   }
 
@@ -400,12 +400,12 @@ const text = ui[lang].player;
   }
 
   .handle:focus::-webkit-slider-thumb {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
   .handle:focus::-moz-range-thumb {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 

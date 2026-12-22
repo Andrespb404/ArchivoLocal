@@ -61,8 +61,6 @@ const text = ui[lang].pdfOptions;
 <style>
   .pdf-editor {
     display: grid;
-    gap: 16px;
-    margin-top: 16px;
   }
 
   .pages,
@@ -118,11 +116,13 @@ const text = ui[lang].pdfOptions;
     display: flex;
     flex-direction: column;
     gap: 12px;
+    background: var(--desk);
   }
 
   .preview-stage {
     position: relative;
     flex: 1;
+    container-type: size;
   }
 
   .preview-bar {
@@ -149,6 +149,11 @@ const text = ui[lang].pdfOptions;
       height: 38dvh;
       min-height: 260px;
     }
+
+    /* Para poner una firma en su sitio hay que ver la página. */
+    :global([data-mode='sign']) .preview {
+      height: 62dvh;
+    }
   }
 
   @media (min-width: 720px) {
@@ -156,9 +161,13 @@ const text = ui[lang].pdfOptions;
       grid-template-columns: 148px minmax(0, 1fr);
     }
 
+    .pdf-editor:not(:has(> [hidden])) > .preview {
+      border-left: 0;
+    }
+
     .preview,
     .pages:not(:global(.is-editing)) {
-      height: clamp(380px, 100dvh - 176px, 900px);
+      height: clamp(380px, 100dvh - 142px, 900px);
     }
 
     .pages:not(:global(.is-editing)) {
@@ -309,12 +318,115 @@ const text = ui[lang].pdfOptions;
     background: #fff;
   }
 
+  /* ---------- Firmas y textos: la capa mide lo mismo que la página dibujada ---------- */
+  .marks {
+    position: absolute;
+    inset: 0;
+    width: min(100cqw, 100cqh * var(--ratio));
+    aspect-ratio: var(--ratio);
+    margin: auto;
+    overflow: hidden;
+    container-type: size;
+  }
+
+  .mark {
+    position: absolute;
+    top: calc(var(--y) * 100%);
+    left: calc(var(--x) * 100%);
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Que se pueda tocar aunque la letra sea chica. */
+  .mark::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  .mark:active {
+    cursor: grabbing;
+  }
+
+  .mark:hover {
+    outline: 1.5px dashed var(--red);
+    outline-offset: 3px;
+  }
+
+  .mark.is-on,
+  .mark:focus-visible {
+    outline: 1.5px solid var(--red);
+    outline-offset: 3px;
+  }
+
+  .mark-sign {
+    width: calc(var(--w) * 100%);
+  }
+
+  /* El lienzo de una firma no es la página. */
+  .preview-stage .mark canvas {
+    position: static;
+    display: block;
+    width: 100%;
+    max-block-size: none;
+    border-radius: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  /* Tamaño y línea de base iguales que en marks.js: lo que se ve es lo que se guarda. */
+  .mark-text {
+    color: #111112;
+    font: 400 calc(var(--size) * 100cqmin) / 1.2 Arial, Helvetica, sans-serif;
+    font-kerning: none;
+    font-variant-ligatures: none;
+    white-space: pre;
+  }
+
+  .mark-text[data-color='blue'] {
+    color: #1d3fa8;
+  }
+
+  .mark-text[data-color='red'] {
+    color: #c0202e;
+  }
+
+  .mark-text.is-empty {
+    opacity: 0.45;
+  }
+
+  .mark-grip {
+    position: absolute;
+    right: -13px;
+    bottom: -13px;
+    display: none;
+    width: 20px;
+    height: 20px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--red);
+    cursor: nwse-resize;
+  }
+
+  .mark-grip::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+
+  .is-on > .mark-grip {
+    display: block;
+  }
+
   .thumb-open {
     position: absolute;
     z-index: 1;
     inset: 0;
     border: 0;
     border-radius: var(--radius);
+    outline-offset: -2px; /* La miniatura recorta lo que sobresale. */
     background: transparent;
   }
 

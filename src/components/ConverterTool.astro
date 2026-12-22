@@ -69,16 +69,30 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
   }
 
   .title {
+    margin-bottom: 24px;
     transition: font-size 0.35s var(--ease), color 0.25s;
   }
 
   /* Con archivos, el título deja de ser el protagonista. */
   :global(body[data-state='queue']) .title,
   :global(body[data-state='done']) .title {
+    margin-bottom: 14px;
     font-size: 1.125rem;
     font-weight: 500;
     letter-spacing: -0.01em;
     color: var(--muted);
+  }
+
+  /* Con archivos, todo es una sola pieza: las partes comparten sus líneas. */
+  .converter > :global(:is(#filesSection, #pdfEditor, #player)),
+  .side > :global(:not(.side-coffee)) {
+    margin-top: -1px;
+  }
+
+  .side > :global(:not(.side-coffee)) {
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   @media (max-width: 559px) {
@@ -103,12 +117,20 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
       position: sticky;
       top: 0;
       z-index: 10;
-      padding-block: 12px;
-      background: var(--bg);
     }
 
     :global(html:has([data-tool='pdf'])) {
       scroll-padding-block-start: 140px;
+    }
+
+    /* Al firmar, la acción se queda abajo: mientras falta algo, lleva a donde se firma. */
+    .converter[data-mode='sign'] :global(#actions) {
+      top: auto;
+      bottom: 0;
+    }
+
+    :global(html:has([data-mode='sign'])) {
+      scroll-padding-block: 0 140px;
     }
   }
 
@@ -118,7 +140,6 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
       display: grid;
       grid-template-columns: minmax(0, 1fr) 340px;
       grid-template-rows: repeat(4, auto) 1fr;
-      column-gap: 16px;
       align-items: start;
     }
 
@@ -133,37 +154,61 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
 
     .converter > :global(#filesSection) {
       grid-row: 4;
-      margin-top: 16px;
+    }
+
+    /* Un solo archivo es la barra de arriba, a todo lo ancho. */
+    :global(body[data-state='queue']) .converter > :global(#filesSection:has(.queue-row:only-child)) {
+      grid-column: 1 / -1;
+    }
+
+    :global(body[data-state='queue']) .converter > :global(#filesSection:has(.queue-row:only-child) ~ .side) {
+      --panel: calc(100dvh - 142px); /* Lo que queda debajo del título y la barra */
+      grid-row-start: 5;
     }
 
     .converter > :global(:is(#pdfEditor, #player)) {
       grid-row: 5;
     }
 
-    /* Panel de propiedades: se desplazan las opciones, y la acción principal queda siempre a la vista. */
+    /* Aunque las opciones sean más altas, las dos columnas terminan juntas. */
+    .converter > :global(#player) {
+      align-self: stretch;
+    }
+
+    /* Panel de propiedades: se desplaza entero, menos la acción principal, que queda siempre a la vista. */
     :global(body:is([data-state='queue'], [data-state='done'])) .side {
       position: sticky;
       top: 0;
       display: flex;
       flex-direction: column;
-      grid-area: 4 / 2 / span 2;
-      max-height: calc(100dvh - 84px); /* Lo que queda debajo del título */
+      grid-area: 4 / 2 / 6;
+      min-height: min(100%, var(--panel, calc(100dvh - 80px)));
+      max-height: var(--panel, calc(100dvh - 80px)); /* Lo que queda debajo del título */
+      margin: -1px 0 0 -1px;
+      overflow-y: auto;
+      scroll-padding-block-end: 210px; /* La barra de acciones con su nota */
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .side > :global(:not(.side-coffee)) {
+      flex: none;
+      margin: 0;
+      border: 0;
+    }
+
+    .side > :global(#optionsSection:not([hidden]) ~ #actions) {
+      position: sticky;
+      bottom: 0;
+      margin-top: auto;
+      border-top: 1px solid var(--line);
     }
 
     :global(body[data-state='done']) .side-coffee {
       display: inline-flex;
-      margin-top: 8px;
-    }
-
-    .side :global(#optionsSection) {
-      min-height: 160px;
-      overflow-y: auto;
-      scrollbar-width: thin;
-      scrollbar-color: var(--line-strong) transparent;
-    }
-
-    .side > :global(:not(#optionsSection)) {
-      flex: none;
+      margin: 0 16px 16px;
     }
 
     .side :global(#actions > .btn:not(.btn-wide)) {

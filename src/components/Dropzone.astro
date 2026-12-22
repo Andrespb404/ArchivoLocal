@@ -12,8 +12,8 @@ const accepts = {
 };
 ---
 
-<div class="drop enter enter-1">
-  <section class="dropzone" id="dropzone" aria-label={text.dropzone.label}>
+<div class:list={['drop', { home: !tool }]}>
+  <section class="dropzone enter enter-1" id="dropzone" aria-label={text.dropzone.label}>
     <p class="dropzone-title" id="dropzoneTitle">{copy.dropTitle}</p>
     <button type="button" class="btn btn-primary dropzone-btn" id="btnBrowse">{text.dropzone.browse}</button>
     <p class="dropzone-meta">{copy.dropMeta}</p>
@@ -28,10 +28,26 @@ const accepts = {
 <input type="file" id="fileInput" accept={accepts[tool] ?? Object.values(accepts).join()} multiple hidden aria-label={text.dropzone.input} />
 
 <style>
-  /* En una pantalla táctil no se arrastra: basta con el botón. */
-  @media (pointer: coarse) {
-    .dropzone-title {
-      display: none;
+  .drop {
+    border: 1px solid var(--line);
+  }
+
+  .drop:has(> [hidden]:first-child) {
+    display: none;
+  }
+
+  /* En la portada, la pieza y la franja son celdas del bloque de entrada. */
+  .home {
+    display: contents;
+  }
+
+  .home .trust {
+    grid-column: 1 / -1;
+  }
+
+  @media (min-width: 720px) {
+    .home .trust {
+      grid-row: 2;
     }
   }
 
@@ -39,30 +55,28 @@ const accepts = {
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    margin-top: 32px;
-    padding: 64px 24px;
-    border-radius: var(--radius-large);
+    align-items: flex-start;
+    justify-content: center;
+    gap: 20px;
+    padding: 32px;
     outline: 3px solid transparent;
     outline-offset: -3px;
     background: #fff;
     color: var(--ink);
-    text-align: center;
     cursor: pointer;
-    transition: transform 0.25s var(--ease), outline-color 0.15s, background-color 0.15s;
+    transition: outline-color 0.15s, background-color 0.15s;
   }
 
-  .dropzone:hover {
-    transform: translateY(var(--lift));
+  .drop:not(.home) .dropzone {
+    min-height: min(360px, 50dvh);
   }
 
   :global(body.drag-over) .dropzone {
     outline-color: var(--red);
     background: #fff5f5;
-    transform: scale(var(--pop));
   }
 
-  /* Mientras el archivo pasa de la portada a la herramienta: la tarjeta conserva su tamaño. */
+  /* Mientras el archivo pasa de la portada a la herramienta: la pieza conserva su tamaño. */
   .opening {
     position: absolute;
     inset: 0;
@@ -91,15 +105,15 @@ const accepts = {
   }
 
   .dropzone-title {
-    font-size: 1.5rem;
+    font-size: 1.625rem;
     font-weight: 600;
     line-height: 1.2;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   .dropzone-btn {
     min-height: 56px;
-    margin-top: 24px;
     padding: 0 32px;
     font-size: 1.0625rem;
   }
@@ -109,86 +123,52 @@ const accepts = {
   }
 
   .dropzone-meta {
-    margin-top: 20px;
+    max-width: 44ch;
     color: var(--ink-muted);
     font-size: 0.875rem;
   }
 
   .trust {
-    margin-top: 16px;
+    padding: 12px 32px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
     color: var(--muted);
-    font-size: 0.9375rem;
-    text-align: center;
+    font-size: 0.875rem;
   }
 
   .total:not([hidden]) {
-    display: block;
+    margin-right: 0.5em;
     color: var(--text);
-    font-weight: 500;
+    font-weight: 600;
   }
 
-  @media (max-width: 559px) {
+  @media (max-width: 719px) {
     .dropzone {
-      margin-top: 24px;
-      padding: 44px 20px;
-    }
-  }
-
-  /* Muesca: un parche del color del fondo tapa la esquina. La tarjeta sigue entera, así que el foco y el clic no se recortan. */
-  @media (min-width: 720px) {
-    .drop {
-      position: relative;
+      gap: 16px;
+      padding: 24px 20px;
     }
 
-    .dropzone {
-      align-items: flex-start;
-      justify-content: center;
-      min-height: min(420px, 55dvh);
-      padding: 48px 48px 88px;
-      text-align: left;
+    .drop:not(.home) .dropzone {
+      min-height: 0;
+    }
+
+    .dropzone-title {
+      font-size: 1.375rem;
+    }
+
+    .dropzone-btn {
+      width: 100%;
     }
 
     .trust {
-      --curve: 20px;
-      position: absolute;
-      right: -1px;
-      bottom: -1px;
-      max-width: 344px;
-      margin: 0;
-      padding: 16px 0 1px 24px;
-      border-top-left-radius: var(--curve);
-      background: var(--bg);
-      text-align: left;
-      transition: transform 0.25s var(--ease), opacity 0.15s;
+      padding-inline: 20px;
     }
+  }
 
-    .trust::before,
-    .trust::after {
-      content: '';
-      position: absolute;
-      /* 1 px de más se monta sobre el parche: sin él, asoma una línea blanca en medidas fraccionarias. */
-      width: calc(var(--curve) + 1px);
-      height: calc(var(--curve) + 1px);
-      background: radial-gradient(circle at 0 0, transparent calc(var(--curve) - 0.5px), var(--bg) var(--curve));
-    }
-
-    .trust::before {
-      right: 0;
-      bottom: calc(100% - 1px);
-    }
-
-    .trust::after {
-      right: calc(100% - 1px);
-      bottom: 0;
-    }
-
-    .dropzone:hover + .trust {
-      transform: translateY(var(--lift));
-    }
-
-    /* Al arrastrar, la muesca se cierra y el contorno rojo queda completo. */
-    :global(body.drag-over) .trust {
-      opacity: 0;
+  /* En una pantalla táctil no se arrastra: basta con el botón. */
+  @media (pointer: coarse) {
+    .drop:not(.home) .dropzone-title {
+      display: none;
     }
   }
 </style>

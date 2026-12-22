@@ -1134,6 +1134,93 @@ export const conversions = [
     },
   },
   {
+    id: 'sign-pdf',
+    updated: '2026-12-21',
+    tool: 'pdf',
+    format: 'sign',
+    slugs: { es: 'firmar-pdf', en: 'sign-pdf' },
+    es: {
+      name: 'Firmar PDF',
+      title: 'Firmar PDF gratis, sin registro | ArchivoLocal',
+      description: 'Dibuja tu firma o sube una imagen, ponla en la página y descarga el PDF firmado. Gratis, en tu navegador y sin subir el documento.',
+      h1: 'Firmar PDF gratis, sin registro',
+      intro: 'Dibuja tu firma con el mouse o el dedo, o sube una imagen, y arrástrala a su sitio. También puedes escribir tu nombre y la fecha.',
+      when: [
+        'Te piden devolver un documento firmado y no tienes impresora ni escáner.',
+        'Tienes que firmar en varias páginas del mismo PDF.',
+        'El documento es delicado y prefieres no subirlo a ningún sitio.',
+      ],
+      expect: 'La firma queda como una imagen sobre la página y el resto del documento no cambia. Con varios PDF a la vez, cada uno guarda sus propias firmas.',
+      faq: [
+        { question: '¿Es una firma digital con certificado?', answer: 'No. Es la imagen de tu firma, como si firmaras en papel y lo escanearas. Si un trámite exige una firma con certificado, necesitas la de un proveedor autorizado.' },
+        { question: '¿Alguien más ve mi firma?', answer: 'No. La firma y el documento se quedan en tu dispositivo, y la firma se borra al cerrar la página.' },
+        { question: '¿Puedo firmar un PDF que ya tiene una firma digital?', answer: 'Puedes, pero esa firma digital dejará de ser válida, porque el archivo cambia. Te avisamos al guardar.' },
+      ],
+    },
+    en: {
+      name: 'Sign PDF',
+      title: 'Sign a PDF for free, with no sign-up | ArchivoLocal',
+      description: 'Draw your signature or upload an image, place it on the page and download the signed PDF. Free, in your browser, with no document uploads.',
+      h1: 'Sign a PDF for free, with no sign-up',
+      intro: 'Draw your signature with your mouse or finger, or upload an image, and drag it into place. You can also type your name and the date.',
+      when: [
+        'You need to return a signed document and have no printer or scanner.',
+        'You have to sign several pages of the same PDF.',
+        'The document is sensitive and you would rather not upload it anywhere.',
+      ],
+      expect: 'The signature is saved as an image on the page and the rest of the document stays the same. With several PDFs at once, each one keeps its own signatures.',
+      faq: [
+        { question: 'Is it a certificate-based digital signature?', answer: 'No. It is an image of your signature, as if you had signed on paper and scanned it. If a procedure requires a certificate-based signature, you need one from an authorized provider.' },
+        { question: 'Does anyone else see my signature?', answer: 'No. The signature and the document stay on your device, and the signature is gone when you close the page.' },
+        { question: 'Can I sign a PDF that already has a digital signature?', answer: 'You can, but that digital signature will no longer be valid, because the file changes. We tell you when you save it.' },
+      ],
+    },
+  },
+  {
+    id: 'text-pdf',
+    updated: '2026-12-21',
+    tool: 'pdf',
+    format: 'sign',
+    task: 'text',
+    slugs: { es: 'agregar-texto-pdf', en: 'add-text-to-pdf' },
+    es: {
+      name: 'Agregar texto a un PDF',
+      title: 'Agregar texto a un PDF gratis | ArchivoLocal',
+      description: 'Escribe sobre un PDF en tu navegador: nombres, fechas o una equis en una casilla. Gratis, sin registro y sin subir el documento.',
+      h1: 'Agregar texto a un PDF gratis',
+      intro: 'Escribe lo que falta, elige el tamaño y el color, y arrástralo a su sitio. La fecha de hoy se agrega con un botón.',
+      when: [
+        'Tienes un formulario escaneado o sin campos para rellenar.',
+        'Falta un nombre, un número o una fecha en un documento.',
+        'Quieres dejar una nota corta en una página.',
+      ],
+      expect: 'El texto se agrega encima de la página y se puede seleccionar y copiar. Lo que el PDF ya tenía escrito no se modifica.',
+      faq: [
+        { question: '¿Puedo cambiar el texto que ya tiene el PDF?', answer: 'No. Esta herramienta agrega texto nuevo; no edita ni borra el que ya está.' },
+        { question: '¿Funciona con otros alfabetos y emojis?', answer: 'Sí. Las letras que no trae la fuente estándar de los PDF se guardan como imagen: se ven igual, pero no se pueden seleccionar.' },
+        { question: '¿Y si el PDF tiene campos para rellenar?', answer: 'Rellénalos en tu lector de PDF. Un texto puesto encima de un campo puede quedar tapado por él.' },
+      ],
+    },
+    en: {
+      name: 'Add text to a PDF',
+      title: 'Add text to a PDF for free | ArchivoLocal',
+      description: 'Type on a PDF in your browser: names, dates or an X in a box. Free, with no sign-up and no document uploads.',
+      h1: 'Add text to a PDF for free',
+      intro: 'Type what is missing, choose the size and color, and drag it into place. One button adds today\'s date.',
+      when: [
+        'You have a form that is scanned or has no fillable fields.',
+        'A document is missing a name, a number or a date.',
+        'You want to leave a short note on a page.',
+      ],
+      expect: 'The text is added on top of the page, and it can be selected and copied. Anything already written in the PDF stays the same.',
+      faq: [
+        { question: 'Can I change the text already in the PDF?', answer: 'No. This tool adds new text; it doesn\'t edit or delete what is already there.' },
+        { question: 'Does it work with other alphabets and emoji?', answer: 'Yes. Characters missing from the standard PDF font are saved as an image: they look the same but can\'t be selected.' },
+        { question: 'What if the PDF has fillable fields?', answer: 'Fill them in with your PDF reader. Text placed on top of a field may end up hidden behind it.' },
+      ],
+    },
+  },
+  {
     id: 'number-pdf',
     updated: '2026-12-01',
     tool: 'pdf',
@@ -1266,3 +1353,6 @@ export const conversionsFor = (tool) => conversions.filter((conversion) => conve
 
 export const conversionPath = (conversion, lang) =>
   lang === 'en' ? `/en/${conversion.slugs.en}.html` : `/${conversion.slugs.es}.html`;
+
+/** Nombre para el menú y la portada, donde la categoría ya dice que es un PDF: "Ordenar páginas" y no "Ordenar páginas de un PDF". */
+export const shortName = (conversion, lang) => conversion[lang].name.replace(/ (?:de|a|to|from) (?:un|a) PDF$/, '');

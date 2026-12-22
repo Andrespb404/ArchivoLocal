@@ -1,11 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
+import Coffee from './Coffee.astro';
 import Dropzone from './Dropzone.astro';
-import HomeArt from './HomeArt.astro';
 import Faq from './Faq.astro';
+import HomeArt from './HomeArt.astro';
+import Icon from './Icon.astro';
 import Toast from './Toast.astro';
 import VerifyOffline from './VerifyOffline.astro';
-import { conversionPath, conversionsFor } from '../data/conversions.js';
+import { catalog, newTools } from '../data/catalog.js';
+import { conversionPath, conversions, shortName } from '../data/conversions.js';
 import { appJsonLd, ui } from '../i18n/ui.js';
 
 const { lang } = Astro.props;
@@ -16,19 +19,7 @@ const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebSite', name: 'ArchivoLocal', url, inLanguage: lang, description: page.description },
   appJsonLd(lang, url, page.description),
 ];
-
-// La portada enlaza todas las herramientas: es la página que más visita Google, y desde ahí llega a las demás.
-// Aquí van las más buscadas, que salen primero; el resto las sigue.
-const tools = Object.entries({
-  audio: ['mp4-mp3', 'trim-audio', 'join-audio', 'whatsapp-audio-mp3'],
-  video: ['compress-video', 'trim-video', 'mov-mp4', 'mute-video'],
-  pdf: ['merge-pdf', 'compress-pdf', 'pdf-jpg', 'organize-pdf'],
-}).map(([id, top]) => ({
-  id,
-  name: text.nav.find((link) => link.id === id).label,
-  tasks: conversionsFor(id).sort((a, b) => (top.indexOf(a.id) + 1 || 99) - (top.indexOf(b.id) + 1 || 99)),
-}));
-
+const byId = Object.fromEntries(conversions.map((conversion) => [conversion.id, conversion]));
 ---
 
 <Base
@@ -44,22 +35,42 @@ const tools = Object.entries({
   <div class="home">
     {lang === 'es' && <a class="in-english" id="inEnglish" href={ui.en.home} hreflang="en" lang="en" hidden>View this site in English</a>}
     <h1 class="title enter">{page.h1}</h1>
-    <Dropzone lang={lang} />
+    <div class="hero">
+      <Dropzone lang={lang} />
+      <figure class="film enter enter-1">
+        <video id="demo" muted loop playsinline preload="metadata" width="1120" height="700" poster={`/media/demo-${lang}.jpg`} src={`/media/demo-${lang}.mp4`} aria-label={page.demoLabel}></video>
+        <figcaption>
+          <span>{page.demoCaption}</span>
+          <button type="button" class="btn" id="demoToggle" data-play={page.demoPlay} data-pause={page.demoPause}>{page.demoPlay}</button>
+        </figcaption>
+      </figure>
+    </div>
 
-    <nav class="tools" aria-label={page.allTools}>
+    <!-- La portada enlaza todas las herramientas: es la página que más visita Google, y desde ahí llega a las demás. -->
+    <nav aria-label={page.allTools}>
       {
-        tools.map(({ id, name, tasks }) => (
-          <section class="tool reveal">
-            <a class="tool-main" href={text.tools[id].path}>
-              <HomeArt id={id} />
-              <div>
-                <h2>{name}</h2>
+        Object.entries(catalog).map(([id, { columns }]) => (
+          <section class="cat reveal">
+            <div class="cat-head">
+              <div class="cat-name">
+                <h2>{text.nav[id].label}</h2>
                 <p>{page.does[id]}</p>
               </div>
-            </a>
-            <ul class="tool-list">
-              {tasks.map((task) => <li><a href={conversionPath(task, lang)}>{task[lang].name}</a></li>)}
-            </ul>
+              <a class="cat-open" href={text.nav[id].href}>{text.nav[id].editor}<Icon name="right" /></a>
+              <div class="cat-art"><HomeArt id={id} /></div>
+            </div>
+            <div class="cat-cols">
+              {columns.map((column) => (
+                <div class:list={['col', { wide: column.wide }]}>
+                  <h3>{page.columns[column.id]}</h3>
+                  <ul>
+                    {column.tools.map((tool) => (
+                      <li><a href={conversionPath(byId[tool], lang)}>{shortName(byId[tool], lang)}{newTools.includes(tool) && <span class="tag">{text.menu.isNew}</span>}</a></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </section>
         ))
       }
@@ -67,6 +78,7 @@ const tools = Object.entries({
 
     <VerifyOffline lang={lang} />
     <Faq lang={lang} items={page.faq} />
+    <Coffee lang={lang} home />
   </div>
 </Base>
 
@@ -75,99 +87,279 @@ const tools = Object.entries({
 
 <style>
   .home {
-    padding-top: 32px;
+    position: relative;
+  }
+
+  /* La cuadrícula de cuatro columnas, a la vista: las secciones se apoyan en estas líneas. */
+  .home::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-right: 1px solid var(--line);
+    background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 25%);
+    pointer-events: none;
+  }
+
+  .home > :global(*) {
+    position: relative;
   }
 
   .in-english:not([hidden]) {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     min-height: 44px;
-    margin-bottom: 16px;
-    padding: 0 16px;
-    border-radius: var(--radius);
-    background: var(--surface-raised);
+    padding: 0 24px;
+    border: 1px solid var(--line);
+    border-top: 0;
+    background: var(--surface);
     font-size: 0.9375rem;
     font-weight: 500;
     text-underline-offset: 3px;
   }
 
   .in-english:hover {
-    background: #303035;
+    background: var(--surface-raised);
   }
 
-  @media (min-width: 720px) {
-    .home :global(#dropzone) {
-      min-height: 300px;
-      padding-block: 40px 64px;
-    }
+  .title {
+    padding: 30px 24px 26px;
+    font-size: clamp(2.125rem, 4.5vw, 3.5rem);
   }
 
-  .tools {
+  .hero {
     display: grid;
-    gap: 48px;
-    margin-block: 48px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid var(--line);
   }
 
-  .tool {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
-    gap: 24px;
-    align-items: start;
+  .film {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
   }
 
-  .tool-main {
+  .film video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    background: #0c0c0d;
+  }
+
+  .film figcaption {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 8px 6px 16px;
+    border-top: 1px solid var(--line);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .film .btn {
+    min-width: 92px;
+    border-color: transparent;
+    color: var(--muted);
+  }
+
+  .film .btn:hover {
+    color: var(--text);
+  }
+
+  /* ---------- Una sección por categoría ---------- */
+  .cat {
+    margin-top: 40px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .cat-head {
     display: grid;
-    gap: 16px;
-    border-radius: var(--radius-large);
-    color: inherit;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cat-name {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 20px 24px 18px;
+  }
+
+  h2 {
+    font-size: clamp(2.25rem, 4vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .cat-name p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .cat-open {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-left: 1px solid var(--line);
+    font-size: 0.9375rem;
+    font-weight: 600;
     text-decoration: none;
+    transition: background-color 0.15s;
   }
 
-  .tool-main:hover h2 {
+  .cat-open:hover {
+    background: var(--surface-raised);
+  }
+
+  .cat-open > :global(.icon) {
+    transition: transform 0.2s var(--ease);
+  }
+
+  .cat-open:hover > :global(.icon) {
+    transform: translateX(calc(var(--lift) * -2));
+  }
+
+  .cat-art {
+    border-left: 1px solid var(--line);
+  }
+
+  .cat-cols {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .col {
+    padding: 16px 0 14px;
+  }
+
+  .col:not(:first-child) {
+    border-left: 1px solid var(--line);
+  }
+
+  .wide {
+    grid-column: span 2;
+  }
+
+  .col ul {
+    padding: 0;
+    list-style: none;
+  }
+
+  .wide ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .col h3 {
+    padding: 0 24px 6px;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .col a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 24px;
+    outline-offset: -2px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-decoration: none;
+    transition: background-color 0.12s;
+  }
+
+  .col a:hover {
+    background: var(--surface-raised);
     text-decoration: underline;
     text-decoration-thickness: 1px;
   }
 
-  h2 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
-  }
-
-  .tool p {
-    margin-top: 4px;
-    color: var(--muted);
-    font-size: 0.9375rem;
-    line-height: 1.45;
-  }
-
-  @media (min-width: 1024px) {
-    .tool {
-      column-gap: 40px;
+  /* Con el menú abierto no caben cuatro: de a dos. */
+  @media (max-width: 1179px) {
+    .cat-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
 
-  @media (max-width: 559px) {
-    .home {
-      padding-top: 16px;
+    .col:nth-child(odd),
+    .col.wide {
+      border-left: 0;
+    }
+
+    .col:nth-child(n + 3),
+    .col.wide:nth-child(n + 2) {
+      border-top: 1px solid var(--line);
     }
   }
 
   @media (max-width: 719px) {
-    .tools {
-      gap: 40px;
-      margin-block: 40px;
+    .title {
+      padding: 22px 16px 18px;
     }
 
-    .tool {
+    .home::before {
+      background-size: 200% 100%;
+    }
+
+    .in-english:not([hidden]) {
+      padding: 0 16px;
+    }
+
+    .hero {
       grid-template-columns: minmax(0, 1fr);
-      gap: 16px;
     }
 
-    .tool-main {
-      grid-template-columns: 120px minmax(0, 1fr);
+    .film {
+      order: 1;
+      border-top: 1px solid var(--line);
+    }
+
+    .cat {
+      margin-top: 28px;
+    }
+
+    .cat-head {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cat-name {
+      padding: 16px;
+    }
+
+    .cat-name p {
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+
+    .cat-open {
+      grid-column: 1 / -1;
+      grid-row: 2;
       align-items: center;
+      min-height: 48px;
+      padding: 0 16px;
+      border-top: 1px solid var(--line);
+      border-left: 0;
+    }
+
+    .col {
+      padding: 14px 0 10px;
+    }
+
+    .col h3,
+    .col a {
+      padding-inline: 16px;
+    }
+
+    .col .tag {
+      margin-left: 5px;
+      padding-inline: 4px;
     }
   }
 </style>

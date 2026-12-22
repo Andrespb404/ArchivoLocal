@@ -79,30 +79,25 @@ const { id } = Astro.props;
     display: block;
     width: 100%;
     aspect-ratio: 320 / 152;
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    transition: background-color 0.15s;
-  }
-
-  :global(.tool-main:hover) .art {
-    background: var(--surface-raised);
   }
 
   /* Se recortan los lados: lo importante queda entre x=65 y x=255. */
   @media (max-width: 719px) {
     .art {
+      height: 100%;
       aspect-ratio: 120 / 96;
     }
   }
 
-  /* ---------- Comunes: recorte rojo y cabezal blanco, iguales en audio y video ---------- */
-  .trim-tab, .cut-tab { fill: var(--red, #e02b3a); }
-  .ruler { fill: #3a3a40; }
-  .trim-grip, .cut-grip, .needle, .cursor { fill: #fff; }
+  /* ---------- Comunes: recorte rojo y cabezal, iguales en audio y video ---------- */
+  .trim-tab, .cut-tab { fill: var(--red); }
+  .ruler { fill: var(--line-strong); }
+  .trim-grip, .cut-grip, .cursor { fill: #fff; }
+  .needle, .cursor circle { fill: var(--text); }
 
   /* ---------- Audio: onda, recorte, el cabezal ilumina lo que suena ---------- */
   .peak {
-    fill: #f5f5f4;
+    fill: var(--text);
     opacity: 0.36;
     transform-box: fill-box;
     transform-origin: center;
@@ -146,7 +141,7 @@ const { id } = Astro.props;
   .ball-step { fill: #e8e8e6; opacity: 0; }
   .film-dots { fill: #8e8e93; }
   .film-gaps { fill: none; stroke: #2b2b2e; stroke-width: 2; }
-  .film-shade { fill: var(--surface, #18181a); opacity: 0.75; }
+  .film-shade { fill: var(--surface); opacity: 0.75; }
   .film-shade-l { transform-origin: 20px 0; }
   .film-shade-r { transform-origin: 300px 0; }
 
@@ -229,15 +224,15 @@ const { id } = Astro.props;
   }
 
   /* ---------- PDF: se toma una página y se suelta en otro lugar ---------- */
-  .leaf-bg { fill: #2a2a2e; }
-  .leaf-paper { fill: #f5f5f4; }
+  .leaf-bg { fill: var(--surface-raised); }
+  .leaf-paper { fill: #fff; stroke: var(--line); }
   .leaf-lines, .leaf-head { fill: none; stroke-linecap: round; }
   .leaf-lines { stroke: #c4c4c8; stroke-width: 3; }
   .leaf-head { stroke: #111112; stroke-width: 4.5; }
   .leaf-pic { fill: #c4c4c8; }
-  .leaf-ring { fill: rgb(224 43 58 / 0.2); stroke: var(--red, #e02b3a); stroke-width: 2.5; }
+  .leaf-ring { fill: var(--red-tint); stroke: var(--red); stroke-width: 2.5; }
   .leaf-before, .drop-mark { opacity: 0; }
-  .drop-mark { fill: var(--red, #e02b3a); transform-box: fill-box; transform-origin: center; }
+  .drop-mark { fill: var(--red); transform-box: fill-box; transform-origin: center; }
   .leaf-moved { transform-box: fill-box; transform-origin: center; }
 
   .play .leaf-moved { animation: art-leaf-drag 2.5s 0.15s both; }
