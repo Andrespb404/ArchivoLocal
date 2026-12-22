@@ -497,7 +497,12 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
         pcmInput = openInput(blob);
         source = await pcmInput.getPrimaryAudioTrack();
       }
-      const mp3 = await encodeTrackToMp3(source, { channels, bitrate: formatInfo.bitrate, gain, fade, duration, start: Math.max(start, source === track ? 0 : 50), onProgress, signal, trim: source === track ? span : { start: 0, end: Infinity } }); // El WAV intermedio ya sale recortado
+      const mp3 = await encodeTrackToMp3(source, {
+        channels, bitrate: formatInfo.bitrate, gain, fade, duration, onProgress, signal,
+        start: Math.max(start, source === track ? 0 : 50),
+        // Sin recorte se lee hasta el final: la duración puede no contar el último paquete. El WAV intermedio ya sale recortado.
+        trim: source === track ? (trim ?? { start: span.start, end: Infinity }) : { start: 0, end: Infinity },
+      });
       // `raw` son etiquetas en el formato de origen (por ejemplo, de FLAC): no valen para ID3.
       const { raw: _raw, ...tags } = settings.tags ?? (await input.getMetadataTags());
       return { ...result, blob: await tagMp3(mp3, tags) };

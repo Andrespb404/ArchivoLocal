@@ -69,6 +69,7 @@ function checkRadio(radios, value) {
 }
 
 let qualityChosen = false;
+let lowered = false;
 for (const radio of qualityRadios) radio.addEventListener("change", () => (qualityChosen = true));
 
 export const videoSettings = {
@@ -92,7 +93,14 @@ export const videoSettings = {
   lowerQuality() {
     if (qualityChosen || checked(qualityRadios) !== "medium") return false;
     checkRadio(qualityRadios, "low");
+    lowered = true;
     return true;
+  },
+
+  /** Baja se eligió por un video concreto: con otros archivos se vuelve a Media. */
+  restoreQuality() {
+    if (lowered && !qualityChosen) checkRadio(qualityRadios, "medium");
+    lowered = false;
   },
 
   save() {

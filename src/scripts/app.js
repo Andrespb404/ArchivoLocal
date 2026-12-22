@@ -197,7 +197,8 @@ function taskLead(current) {
   if (TASK === "bpm") {
     const track = item && tracks.get(item.file);
     if (track?.bpm) return t.bpm(track.bpm);
-    return track?.ready || (item && !item.streamed) ? t.bpmNone : t.bpmReading;
+    if (track?.ready || (item && !item.streamed)) return t.bpmNone;
+    return items.some(({ status }) => status === STATUS.ANALYZING) || item?.status === STATUS.PENDING ? t.bpmReading : "";
   }
   if (TASK === "join") return joining(current) ? t.taskLead.join : t.taskIdle.join;
   if (!item || !doesTask(TASK, [item], current)) return t.taskIdle[TASK];
@@ -360,6 +361,8 @@ async function analyze(item) {
 function addFiles(files) {
   const wasEmpty = items.length === 0;
   dropCombined();
+  settings.restoreQuality?.();
+  for (const item of items) item.lowered = false;
   [...files].forEach((file, order) => {
     const rejection = validateFile(file, TOOL);
     const item = createItem(nextId++, file, rejection);

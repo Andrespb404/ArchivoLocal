@@ -184,7 +184,7 @@ function updateState() {
   const kinds = [...items.map((item) => item.file), ...parked].filter((file) => file.size <= MAX_PDF_SIZE).map(kindOf);
   const fits = modeRadios.filter((radio) => kinds.includes(MODES[radio.value].kind));
   for (const radio of modeRadios) radio.closest("label").hidden = !fits.includes(radio);
-  modesBox.hidden = running || state === "done" || fits.length < 2;
+  modesBox.hidden = running || state === "done" || !fits.some((radio) => !radio.checked);
   $("fileInput").accept = items.length ? mode().accept : ANY_ACCEPT;
   $("btnAddMore").hidden = running && mode().ordered;
 
@@ -907,7 +907,7 @@ btnAgain.addEventListener("click", () => {
   updateAllRows();
   updateState();
   if (preset) modesBox.open = true;
-  modeRadios.find((radio) => radio.checked).focus();
+  (modesBox.hidden ? btnConvert : modeRadios.find((radio) => radio.checked)).focus();
 });
 btnClear.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmRestart)) return;
