@@ -133,6 +133,8 @@ export const organizePdf = (file, settings, report) => inWorker("organizePdf", [
 export const compressPdf = (file, settings, report) => inWorker("compressPdf", [file, settings], report);
 /** Agrega el número de cada página. Devuelve { name, blob }. */
 export const numberPages = (file, settings, report) => inWorker("numberPages", [file, settings], report);
+/** Pone firmas y textos sobre las páginas. Devuelve { name, blob, note? }. */
+export const stampPdf = (file, settings, report) => inWorker("stampPdf", [file, settings], report);
 /** Pide una contraseña para abrir el PDF. Devuelve { name, blob }. */
 export const protectPdf = (file, settings, report) => inWorker("protectPdf", [file, settings], report);
 /** Quita la contraseña o las restricciones. Devuelve { name, blob, note? }. */

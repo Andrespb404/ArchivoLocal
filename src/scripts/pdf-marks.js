@@ -1,0 +1,363 @@
+// Editor de firmas y textos: el lienzo para firmar, y los elementos que se mueven sobre la página.
+// Cada archivo tiene los suyos en `saved` (medidas en marks.js); lo que hay en la página se vuelve a crear desde ahí.
+import { COLORS, LINE_HEIGHT, fitsStandardFont, inkBox, inside, letterSize } from "./marks.js";
+import { t } from "./messages.js";
+import { $, setText, showToast } from "./shared-ui.js";
+
+const MAX_IMAGE_SIDE = 1200;
+const SIGN_WIDTH = 0.34;
+const STEP = 0.01;
+const PAD_DENSITY = Math.max(devicePixelRatio, 4); // Píxeles por px de pantalla: con 1, la firma se imprime con escalones.
+const MAX_TEXT_IMAGE = 4000;
+
+const pad = $("signPad");
+const ink = pad.getContext("2d", { willReadFrequently: true });
+const textInput = $("markText");
+const sizeInput = $("markSize");
+const colorRadios = [...document.querySelectorAll('input[name="markColor"]')];
+const kindButtons = [...document.querySelectorAll("[data-mark-kind]")];
+const layer = document.createElement("div");
+layer.className = "marks";
+
+let open = null; // { item, page }: lo que está a la vista
+let selected = null;
+let kind = "sign";
+let drawn = false;
+let onChange = () => {};
+
+// Por archivo y no por fila: al pasar por "Imagen a PDF" la fila se crea de nuevo.
+const saved = new WeakMap();
+export const marksOf = ({ file }) => saved.get(file) ?? [];
+/** ¿Tiene algo que poner en el PDF? Un texto vacío no cuenta. */
+export const hasMarks = (item) => marksOf(item).some(({ kind, text }) => kind === "sign" || text.trim());
+const nodeOf = (mark) => [...layer.children].find((node) => node.mark === mark);
+
+// ==================== ELEMENTOS SOBRE LA PÁGINA ====================
+function place(mark) {
+  const node = nodeOf(mark);
+  node.style.setProperty("--x", mark.x);
+  node.style.setProperty("--y", mark.y);
+  if (mark.kind === "sign") node.style.setProperty("--w", mark.width);
+  else {
+    node.style.setProperty("--size", mark.size);
+    node.dataset.color = mark.color;
+    node.firstChild.textContent = mark.text || t.marks.placeholder;
+    node.classList.toggle("is-empty", !mark.text);
+  }
+  node.setAttribute("aria-label", mark.kind === "sign" ? t.marks.sign : t.marks.text(mark.text));
+}
+
+/** Corrige lo que se salió de la página al mover, agrandar o escribir. */
+function keepInside(mark) {
+  const page = layer.getBoundingClientRect();
+  const box = nodeOf(mark).getBoundingClientRect();
+  if (!page.width) return;
+  mark.x = inside(mark.x, box.width / page.width);
+  mark.y = inside(mark.y, box.height / page.height);
+  place(mark);
+}
+
+function createNode(mark) {
+  const node = document.createElement("div");
+  node.className = `mark mark-${mark.kind}`;
+  node.mark = mark;
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+  node.setAttribute("aria-describedby", "markHelp");
+  const content = document.createElement(mark.kind === "sign" ? "canvas" : "span");
+  if (mark.kind === "sign") {
+    content.width = mark.image.width;
+    content.height = mark.image.height;
+    content.getContext("2d").drawImage(mark.image, 0, 0);
+  }
+  node.append(content);
+  if (mark.kind === "sign") {
+    const grip = document.createElement("span");
+    grip.className = "mark-grip";
+    node.append(grip);
+  }
+  layer.append(node);
+  place(mark);
+}
+
+function select(mark) {
+  // Un texto que quedó vacío no se ve ni se guarda: se quita al dejarlo.
+  if (selected && selected !== mark && selected.kind === "text" && !selected.text) drop(selected);
+  selected = mark;
+  for (const node of layer.children) node.classList.toggle("is-on", node.mark === mark);
+  if (mark) showKind(mark.kind);
+  $("markSizeField").hidden = !mark && kind === "sign";
+  $("btnMarkRemove").hidden = !mark;
+  if (mark?.kind === "sign") sizeInput.value = Math.round(mark.width * 100);
+  if (mark?.kind === "text") {
+    sizeInput.value = Math.round((mark.size / letterSize(1)) * 2);
+    colorRadios.find((radio) => radio.value === mark.color).checked = true;
+  }
+  if (kind === "text") textInput.value = mark?.text ?? "";
+}
+
+function add(mark) {
+  saved.set(open.item.file, [...marksOf(open.item), mark]);
+  createNode(mark);
+  keepInside(mark);
+  select(mark);
+  onChange();
+}
+
+function drop(mark) {
+  nodeOf(mark)?.remove();
+  saved.set(open.item.file, marksOf(open.item).filter((other) => other !== mark));
+  if (selected === mark) {
+    selected = null;
+    select(null);
+  }
+  onChange();
+}
+
+function remove(mark) {
+  drop(mark);
+  setText($("markStatus"), t.marks.removed);
+  kindButtons.find((button) => button.dataset.markKind === kind).focus();
+}
+
+const newText = (text) => ({
+  kind: "text",
+  page: open.page,
+  text,
+  x: 0.36,
+  y: 0.35 + (marksOf(open.item).length % 10) * 0.04, // Varios seguidos no deben quedar encimados.
+  size: letterSize(sizeInput.valueAsNumber / 2),
+  color: colorRadios.find((radio) => radio.checked).value,
+});
+
+layer.addEventListener("pointerdown", (event) => {
+  const node = event.target.closest(".mark");
+  if (!node) return select(null);
+  if (event.button) return;
+  event.preventDefault(); // Arrastrar no debe seleccionar texto ni desplazar la página.
+  const { mark } = node;
+  select(mark);
+  node.focus({ preventScroll: true });
+  const page = layer.getBoundingClientRect();
+  const from = { px: event.clientX, py: event.clientY, x: mark.x, y: mark.y, width: mark.width };
+  const resizing = event.target.classList.contains("mark-grip");
+  node.setPointerCapture(event.pointerId);
+  node.onpointermove = (move) => {
+    const dx = (move.clientX - from.px) / page.width;
+    if (resizing) resize(mark, from.width + dx);
+    else {
+      mark.x = from.x + dx;
+      mark.y = from.y + (move.clientY - from.py) / page.height;
+      keepInside(mark);
+    }
+  };
+  node.onlostpointercapture = () => {
+    node.onpointermove = null;
+    onChange();
+  };
+});
+
+layer.addEventListener("keydown", (event) => {
+  const { mark } = event.target;
+  if (!mark) return;
+  const move = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }[event.key];
+  if (move) {
+    mark.x += move[0];
+    mark.y += move[1];
+    keepInside(mark);
+    onChange();
+  } else if (event.key === "Delete" || event.key === "Backspace") remove(mark);
+  else if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+});
+layer.addEventListener("focusin", (event) => event.target.mark && event.target.mark !== selected && select(event.target.mark));
+
+function resize(mark, value) {
+  if (mark.kind === "sign") mark.width = Math.min(0.9, Math.max(0.05, value));
+  else mark.size = value;
+  if (mark.kind === "sign") sizeInput.value = Math.round(mark.width * 100);
+  place(mark);
+  keepInside(mark);
+}
+
+// ==================== PANEL ====================
+function showKind(next) {
+  kind = next;
+  for (const button of kindButtons) button.setAttribute("aria-pressed", String(button.dataset.markKind === kind));
+  $("signFields").hidden = kind !== "sign";
+  $("textFields").hidden = kind !== "text";
+  $("markSizeField").hidden = kind === "sign";
+  // La firma se mide en % del ancho de la página; la letra, en medios puntos.
+  [sizeInput.min, sizeInput.max] = kind === "sign" ? [5, 90] : [12, 96];
+  if (kind === "text") sizeInput.value = 28;
+}
+
+for (const button of kindButtons) {
+  button.addEventListener("click", () => {
+    const wanted = button.dataset.markKind;
+    select(null);
+    showKind(wanted === "date" ? "text" : wanted);
+    if (wanted === "date") add(newText(new Date().toLocaleDateString(t.locale)));
+    if (kind === "text") textInput.focus();
+  });
+}
+
+textInput.addEventListener("input", () => {
+  const text = textInput.value.replaceAll("\t", " "); // El PDF no tiene tabulaciones: en pantalla debe verse igual.
+  if (!selected) return text && add(newText(text));
+  selected.text = text;
+  place(selected);
+  keepInside(selected);
+  onChange();
+});
+sizeInput.addEventListener("input", () => {
+  if (!selected) return;
+  resize(selected, selected.kind === "sign" ? sizeInput.valueAsNumber / 100 : letterSize(sizeInput.valueAsNumber / 2));
+  onChange();
+});
+for (const radio of colorRadios) {
+  radio.addEventListener("change", () => {
+    if (selected?.kind !== "text") return;
+    selected.color = radio.value;
+    place(selected);
+    onChange();
+  });
+}
+$("btnMarkRemove").addEventListener("click", () => selected && remove(selected));
+
+// ==================== FIRMA ====================
+function clearPad() {
+  // Cambiar el tamaño también borra. Se ajusta aquí porque, oculto, el lienzo no tiene medidas.
+  pad.width = Math.round((pad.clientWidth || 300) * PAD_DENSITY);
+  pad.height = Math.round((pad.clientHeight || 130) * PAD_DENSITY);
+  ink.lineWidth = 2.4 * PAD_DENSITY;
+  ink.lineCap = "round";
+  ink.strokeStyle = "#14255e";
+  drawn = false;
+  $("signPadHint").hidden = false;
+  $("btnSignUse").disabled = $("btnSignClear").disabled = true;
+}
+
+let last = null;
+/** Solo el tramo nuevo: repasar todo el trazo en cada movimiento endurece sus bordes. */
+const strokeTo = ({ offsetX, offsetY }) => {
+  const point = [(offsetX * pad.width) / pad.clientWidth, (offsetY * pad.height) / pad.clientHeight];
+  ink.beginPath();
+  ink.moveTo(...(last ?? point));
+  ink.lineTo(...point); // Sin moverse deja un punto, como el de una i.
+  ink.stroke();
+  last = point;
+};
+pad.addEventListener("pointerdown", (event) => {
+  if (event.button) return;
+  if (!drawn) clearPad();
+  drawn = true;
+  $("signPadHint").hidden = true;
+  $("btnSignUse").disabled = $("btnSignClear").disabled = false;
+  pad.setPointerCapture(event.pointerId);
+  last = null;
+  strokeTo(event);
+});
+pad.addEventListener("pointermove", (event) => {
+  if (pad.hasPointerCapture(event.pointerId)) for (const point of event.getCoalescedEvents?.() ?? [event]) strokeTo(point);
+});
+$("btnSignClear").addEventListener("click", () => {
+  clearPad();
+  $("btnSignImage").focus(); // El botón usado se desactiva.
+});
+
+function addSignature(source, { x = 0, y = 0, width = source.width, height = source.height } = {}) {
+  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height));
+  const image = document.createElement("canvas");
+  image.width = Math.max(1, Math.round(width * scale));
+  image.height = Math.max(1, Math.round(height * scale));
+  image.getContext("2d").drawImage(source, x, y, width, height, 0, 0, image.width, image.height);
+  const page = layer.getBoundingClientRect();
+  // Una imagen alta no debe tapar media página.
+  const share = Math.min(SIGN_WIDTH, (0.3 * page.height * image.width) / (image.height * page.width));
+  const { page: number } = open;
+  add({ kind: "sign", page: number, image, x: 0.33, y: 0.62, width: share });
+  setText($("markStatus"), t.marks.added(number));
+  nodeOf(selected).focus({ preventScroll: true });
+  layer.scrollIntoView({ block: "nearest" });
+}
+
+$("btnSignUse").addEventListener("click", () => {
+  const box = inkBox(ink.getImageData(0, 0, pad.width, pad.height).data, pad.width, pad.height);
+  if (box) addSignature(pad, box);
+});
+$("btnSignImage").addEventListener("click", () => $("signFile").click());
+$("signFile").addEventListener("change", async () => {
+  const [file] = $("signFile").files;
+  $("signFile").value = "";
+  if (!file) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    if (open) addSignature(bitmap);
+    bitmap.close();
+  } catch (err) {
+    console.warn(err);
+    showToast(t.imageUnreadable, "error");
+  }
+});
+
+// ==================== LO QUE USA pdf-app.js ====================
+export function startMarks({ first, changed }) {
+  onChange = changed;
+  showKind(first);
+  $("signOptions").inert = true;
+}
+
+/** Pone sobre la página los elementos de este archivo, o los retira si no se está firmando. */
+export function showMarks(next) {
+  if (open?.item === next?.item && open?.page === next?.page && (!next || layer.parentNode === next.stage)) return;
+  if (selected) select(null);
+  open = next;
+  $("signOptions").inert = !next; // Mientras se dibuja otra página no hay dónde poner nada.
+  layer.remove();
+  if (!next) return;
+  const { width, height } = next.stage.querySelector("canvas");
+  layer.style.setProperty("--ratio", width / height);
+  layer.setAttribute("aria-label", next.label);
+  layer.setAttribute("role", "group");
+  layer.replaceChildren();
+  next.stage.append(layer);
+  for (const mark of marksOf(next.item)) if (mark.page === next.page) createNode(mark);
+}
+
+const pngOf = (canvas) =>
+  new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob.arrayBuffer()) : reject(new RangeError("canvas"))), "image/png");
+  });
+
+/** Letras que no trae la fuente del PDF, como las de otro alfabeto o un emoji: van como imagen, con la fuente del equipo. */
+async function textAsImage({ text, size, color }, { width, height }) {
+  let pixels = 64;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const fontOf = () => `${pixels}px Arial, Helvetica, sans-serif`;
+  context.font = fontOf();
+  const full = context.measureText(text).width + 8;
+  // Una línea muy larga baja de resolución: recortada, perdería el final.
+  pixels *= Math.min(1, MAX_TEXT_IMAGE / full);
+  const font = fontOf();
+  context.font = font;
+  canvas.width = Math.ceil(context.measureText(text).width) + 8;
+  canvas.height = Math.ceil(pixels * LINE_HEIGHT);
+  Object.assign(context, { font, fillStyle: COLORS[color], textBaseline: "middle" });
+  context.fillText(text, 0, canvas.height / 2);
+  return { png: await pngOf(canvas), width: ((canvas.width / pixels) * size * Math.min(width, height)) / width };
+}
+
+/** Los elementos de un archivo, listos para pdf-edit.js. `sizeOf` da el tamaño de una página. */
+export async function marksToStamp(item, sizeOf) {
+  const signatures = new Map();
+  const result = [];
+  for (const { image, ...mark } of marksOf(item)) {
+    if (mark.kind === "sign") {
+      if (!signatures.has(image)) signatures.set(image, await pngOf(image));
+      result.push({ ...mark, png: signatures.get(image) });
+    } else if (mark.text.trim()) result.push(fitsStandardFont(mark.text) ? mark : { ...mark, ...(await textAsImage(mark, await sizeOf(mark.page))) });
+  }
+  return result;
+}

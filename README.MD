@@ -5,7 +5,7 @@ Hoy todas las herramientas funcionan en el navegador.
 ## Herramientas
 - **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes, con recorte, fundidos, y cambio de velocidad y tono. Mide los BPM, une varios audios en uno y saca el audio de un video.
 - **Video:** convierte, comprime, recorta y gira MP4, MOV, M4V, MKV, WebM y TS, y puede quitarles el sonido o ponerles otro audio.
-- **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, numerar páginas, y proteger o desbloquear con contraseña.
+- **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar, agregar texto, numerar páginas, y proteger o desbloquear con contraseña.
 
 ## Stack
 - Astro (sitio estático, sin frameworks de UI)
@@ -14,6 +14,9 @@ Hoy todas las herramientas funcionan en el navegador.
 - signalsmith-stretch (WebAssembly) para velocidad y tono
 - pdf.js y pdf-lib para PDF
 - fflate para los ZIP
+
+## Diseño
+[`design.md`](design.md) fija colores, letra, formas y componentes. Los cambios de las páginas usan esas piezas.
 
 ## Desarrollo
 Requiere Node 26.

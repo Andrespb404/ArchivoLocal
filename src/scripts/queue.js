@@ -30,10 +30,10 @@ export function createItem(id, file, rejection = null) {
  * agregados durante la ejecución también entran. Un fallo no detiene a los demás.
  */
 /** Convierte los pendientes uno a uno y devuelve cuántos terminaron bien. */
-export async function runQueue(items, convert, { signal, onChange = () => {} } = {}) {
+export async function runQueue(items, convert, { signal, ready = () => true, onChange = () => {} } = {}) {
   let done = 0;
   while (!signal?.aborted) {
-    const item = items.find((candidate) => candidate.status === STATUS.PENDING);
+    const item = items.find((candidate) => candidate.status === STATUS.PENDING && ready(candidate));
     if (!item) break;
 
     Object.assign(item, { status: STATUS.CONVERTING, progress: 0, stage: "", error: null });

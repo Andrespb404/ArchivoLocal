@@ -283,7 +283,7 @@ function updateState() {
   $("filesSection").hidden = state === "empty";
   $("optionsSection").hidden = state !== "queue" || running;
   $("actions").hidden = state === "empty";
-  $("btnAddMore").hidden = running && join;
+  $("menuDrop").disabled = $("btnAddMore").hidden = running && join; // Agregar uno ahora anularía el resultado.
 
   btnConvert.hidden = running || state === "done";
   const needsTwo = join && counts.pending === 1;
@@ -1050,6 +1050,7 @@ timeline.addEventListener("pointercancel", () => {
   syncPosition();
 });
 new ResizeObserver(() => selected && paintTimeline()).observe(timeline);
+addEventListener("themechange", () => selected && paintTimeline());
 
 audio.addEventListener("loadedmetadata", () => {
   if (!selected) return;

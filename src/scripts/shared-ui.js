@@ -151,6 +151,8 @@ export function bindFilePicker(onFiles, dropText) {
     receive(fileInput.files);
     fileInput.value = "";
   });
+  // El menú ya deja elegir mientras esta página termina de cargar.
+  if (fileInput.files.length) queueMicrotask(() => fileInput.dispatchEvent(new Event("change")));
 
   let idleText = title.textContent;
   const setDragging = (dragging) => {

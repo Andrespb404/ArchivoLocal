@@ -48,13 +48,24 @@ const seen = new IntersectionObserver((entries) => {
     play(target);
   }
 }, { threshold: 0.6 });
-for (const art of document.querySelectorAll(".tool-main .art")) {
+for (const art of document.querySelectorAll(".cat .art")) {
   seen.observe(art);
   const replay = () => {
-    // Solo las animaciones del dibujo: la transición del fondo al pasar el cursor no cuenta.
     const busy = art.getAnimations({ subtree: true }).some((a) => a.animationName && a.playState === "running");
     if (art.classList.contains("play") && !busy) play(art);
   };
-  art.parentElement.addEventListener("pointerenter", replay);
-  art.parentElement.addEventListener("focus", replay);
+  art.closest(".cat").addEventListener("pointerenter", replay);
 }
+
+// El video arranca solo, sin sonido, salvo que la persona haya pedido menos movimiento. Siempre se puede pausar.
+const demo = document.getElementById("demo");
+const toggle = document.getElementById("demoToggle");
+const showToggle = () => (toggle.textContent = demo.paused ? toggle.dataset.play : toggle.dataset.pause);
+demo.addEventListener("play", showToggle);
+demo.addEventListener("pause", showToggle);
+// Sin conexión queda la imagen: el botón no tendría qué mostrar.
+const hideToggle = () => (toggle.hidden = true);
+if (demo.error) hideToggle();
+demo.addEventListener("error", hideToggle);
+toggle.addEventListener("click", () => (demo.paused ? demo.play().catch(showToggle) : demo.pause()));
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) demo.play().catch(showToggle);

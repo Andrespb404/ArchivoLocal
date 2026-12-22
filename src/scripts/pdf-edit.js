@@ -5,15 +5,19 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNumber,
   PDFRawStream,
   PDFStream,
   StandardFonts,
   concatTransformationMatrix,
   degrees,
+  drawObject,
   popGraphicsState,
   pushGraphicsState,
+  rgb,
 } from "@cantoo/pdf-lib";
 import { jpegOrientation, orientationMatrix, pngPixels } from "./exif.js";
+import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
 import { t } from "./messages.js";
 import { hideOtherPages, stripScripts } from "./pdf-clean.js";
 import { baseName } from "./ranges.js";
@@ -151,20 +155,37 @@ export async function organizePdf(file, { pages }, { onProgress = () => {} } = {
   }
 }
 
+/** La parte de la página que se ve, igual que la calcula pdf.js, y los grados que el visor la gira en sentido horario. */
+function shownPage(page) {
+  const media = page.getMediaBox();
+  const crop = page.getCropBox();
+  const x = Math.max(media.x, crop.x);
+  const y = Math.max(media.y, crop.y);
+  const width = Math.min(media.x + media.width, crop.x + crop.width) - x;
+  const height = Math.min(media.y + media.height, crop.y + crop.height) - y;
+  const box = width > 0 && height > 0 ? { x, y, width, height } : media;
+  return { box, turn: (((Math.round(page.getRotation().angle / 90) * 90) % 360) + 360) % 360 };
+}
+
+/** Tamaño de la página tal como se ve. */
+const shownSize = (box, turn) => (turn % 180 ? { width: box.height, height: box.width } : { width: box.width, height: box.height });
+
+/** De un punto de la página que se ve, medido desde abajo a la izquierda, a sus coordenadas en el PDF. */
+function pagePoint(box, turn, vx, vy) {
+  const [x, y] = { 0: [vx, vy], 90: [box.width - vy, vx], 180: [box.width - vx, box.height - vy], 270: [vy, box.height - vx] }[turn];
+  return { x: box.x + x, y: box.y + y };
+}
+
 /**
  * Dónde dibujar el número para que se vea derecho, aunque la página tenga /Rotate o una CropBox desplazada.
- * `box` es la CropBox; `rotation`, los grados que el visor gira la página en sentido horario.
+ * `box` y `turn` son los de shownPage.
  */
-export function numberPlacement(box, rotation, position, textWidth, size) {
-  const turn = (((Math.round(rotation / 90) * 90) % 360) + 360) % 360;
-  const sideways = turn % 180 !== 0;
-  const width = sideways ? box.height : box.width; // Tamaño tal como se ve.
-  const height = sideways ? box.width : box.height;
+export function numberPlacement(box, turn, position, textWidth, size) {
+  const { width, height } = shownSize(box, turn);
   const margin = size * 2;
   const vx = position === "bottom-center" ? (width - textWidth) / 2 : width - margin - textWidth;
   const vy = position === "top-right" ? height - margin - size : margin;
-  const [x, y] = { 0: [vx, vy], 90: [box.width - vy, vx], 180: [box.width - vx, box.height - vy], 270: [vy, box.height - vx] }[turn];
-  return { x: box.x + x, y: box.y + y, rotate: turn };
+  return { ...pagePoint(box, turn, vx, vy), rotate: turn };
 }
 
 /** Agrega el número de página a cada página, empezando en `start`. Marcadores y formularios se conservan. */
@@ -177,13 +198,106 @@ export async function numberPages(file, { position = "bottom-center", start = 1 
     for (const [index, page] of pages.entries()) {
       if (index % 50 === 0) onProgress(Math.round((index / pages.length) * 90), t.processing);
       const text = String(first + index);
-      const box = page.getCropBox();
+      const { box, turn } = shownPage(page);
       const size = Math.min(24, Math.max(8, Math.min(box.width, box.height) / 50));
-      const { x, y, rotate } = numberPlacement(box, page.getRotation().angle, position, font.widthOfTextAtSize(text, size), size);
+      const { x, y, rotate } = numberPlacement(box, turn, position, font.widthOfTextAtSize(text, size), size);
       page.drawText(text, { x, y, size, font, rotate: degrees(rotate) });
     }
     onProgress(95, t.processing);
     return { name: `${baseName(file.name)}-${t.numberedSuffix}.pdf`, blob: pdfBlob(await doc.save({ useObjectStreams: true })) };
+  } catch (err) {
+    throw friendlyPdfError(err);
+  }
+}
+
+/** ¿Tiene una firma digital con certificado? Deja de ser válida al guardar cualquier cambio. */
+const hasDigitalSignature = (doc) =>
+  doc.context.enumerateIndirectObjects().some(([, object]) => object instanceof PDFDict && object.get(PDFName.of("FT")) === PDFName.of("Sig") && object.has(PDFName.of("V")));
+
+/** Quita un campo del formulario, y también sus grupos si quedan vacíos. */
+function dropField(doc, ref) {
+  for (let child = ref; child; ) {
+    const parent = doc.context.lookup(child, PDFDict).get(PDFName.of("Parent"));
+    const siblings = parent ? doc.context.lookup(parent, PDFDict).lookup(PDFName.of("Kids")) : doc.catalog.getAcroForm()?.dict.lookup(PDFName.of("Fields"));
+    const index = siblings instanceof PDFArray ? siblings.indexOf(child) : undefined;
+    if (index === undefined) return;
+    siblings.remove(index);
+    child = siblings.size() ? null : parent;
+  }
+}
+
+const numbersOf = (array, count) =>
+  array instanceof PDFArray && array.size() === count ? array.asArray().map((_, index) => array.lookup(index, PDFNumber).asNumber()) : null;
+
+/** Rectángulo que contiene varios puntos. */
+const around = (points) => {
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  return { left: Math.min(...xs), bottom: Math.min(...ys), right: Math.max(...xs), top: Math.max(...ys) };
+};
+
+/**
+ * Los visores dibujan los campos y las notas encima de la página: taparían lo que se ponga en `area`.
+ * Los que están ahí pasan a ser parte de la página, tal como se ven, y dejan de poderse llenar.
+ */
+function flattenUnder(page, area) {
+  const { doc } = page;
+  const named = (dict, key) => dict.lookup(PDFName.of(key));
+  for (const ref of [...(page.node.Annots()?.asArray() ?? [])]) {
+    const annotation = doc.context.lookup(ref);
+    const rect = annotation instanceof PDFDict && numbersOf(named(annotation, "Rect"), 4);
+    if (!rect || (named(annotation, "F")?.asNumber() ?? 0) & (2 | 32)) continue; // Oculto: no tapa nada.
+    const to = around([{ x: rect[0], y: rect[1] }, { x: rect[2], y: rect[3] }]);
+    if (to.left >= area.right || to.right <= area.left || to.bottom >= area.top || to.top <= area.bottom) continue;
+    // Una casilla tiene un dibujo por estado; AS dice cuál se ve.
+    let looks = named(annotation, "AP");
+    let key = PDFName.of("N");
+    if (looks instanceof PDFDict && looks.lookup(key) instanceof PDFDict) [looks, key] = [looks.lookup(key), annotation.get(PDFName.of("AS"))];
+    const look = looks instanceof PDFDict && key ? looks.lookup(key) : null;
+    const box = look instanceof PDFStream && numbersOf(named(look.dict, "BBox"), 4);
+    if (!box) continue;
+    const [a, b, c, d, e, f] = numbersOf(named(look.dict, "Matrix"), 6) ?? [1, 0, 0, 1, 0, 0];
+    const corners = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]];
+    const from = around(corners.map(([x, y]) => ({ x: a * x + c * y + e, y: b * x + d * y + f })));
+    if (from.right === from.left || from.top === from.bottom) continue;
+    const sx = (to.right - to.left) / (from.right - from.left);
+    const sy = (to.top - to.bottom) / (from.top - from.bottom);
+    const drawn = page.node.newXObject("Field", looks.get(key));
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sx, 0, 0, sy, to.left - from.left * sx, to.bottom - from.bottom * sy), drawObject(drawn), popGraphicsState());
+    page.node.removeAnnot(ref);
+    if (annotation.get(PDFName.of("Subtype")) === PDFName.of("Widget")) dropField(doc, ref);
+  }
+}
+
+/** Pone firmas (`png`) y textos sobre las páginas; las medidas se explican en marks.js. Marcadores y formularios se conservan, menos los campos que queden debajo. */
+export async function stampPdf(file, { marks }) {
+  const doc = await openWithPdfLib(file);
+  try {
+    const note = hasDigitalSignature(doc) ? t.signatureLost : undefined;
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const images = new Map(); // La misma firma en varias páginas se guarda una vez.
+    for (const { page: number, x, y, width: share, png, text, size, color } of marks) {
+      const page = doc.getPage(number - 1);
+      const { box, turn } = shownPage(page);
+      const { width, height } = shownSize(box, turn);
+      const place = (below) => ({ ...pagePoint(box, turn, x * width, height - y * height - below), rotate: degrees(turn) });
+      const clear = (markWidth, markHeight) =>
+        flattenUnder(page, around([pagePoint(box, turn, x * width, height - y * height), pagePoint(box, turn, x * width + markWidth, height - y * height - markHeight)]));
+      if (png) {
+        if (!images.has(png)) images.set(png, await doc.embedPng(png));
+        const image = images.get(png);
+        const imageWidth = share * width;
+        const imageHeight = (imageWidth * image.height) / image.width;
+        clear(imageWidth, imageHeight);
+        page.drawImage(image, { ...place(imageHeight), width: imageWidth, height: imageHeight });
+      } else {
+        const points = size * Math.min(width, height);
+        const [r, g, b] = COLORS[color].match(/\w\w/g).map((hex) => parseInt(hex, 16) / 255);
+        clear(font.widthOfTextAtSize(text, points), points * LINE_HEIGHT);
+        page.drawText(text, { ...place(points * BASELINE), size: points, font, color: rgb(r, g, b) });
+      }
+    }
+    const suffix = marks.some(({ kind }) => kind === "sign") ? t.signedSuffix : t.editedSuffix;
+    return { name: `${baseName(file.name)}-${suffix}.pdf`, blob: pdfBlob(await doc.save({ useObjectStreams: true })), note };
   } catch (err) {
     throw friendlyPdfError(err);
   }

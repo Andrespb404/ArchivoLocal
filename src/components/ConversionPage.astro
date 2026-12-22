@@ -27,14 +27,20 @@ const path = conversionPath(conversion, lang);
   <ConverterTool lang={lang} tool={conversion.tool} title={page.h1} name={page.name} task={conversion.task} preset={conversion.format} quality={conversion.quality} rotate={conversion.rotate} />
   <Coffee lang={lang} />
 
-  <section class="card prose reveal info">
+  <section class="info reveal">
     <p class="intro">{page.intro}</p>
-    <h2>{text.whenTitle}</h2>
-    <ul>
-      {page.when.map((item) => <li>{item}</li>)}
-    </ul>
-    <h2 class="next">{text.expectTitle}</h2>
-    <p>{page.expect}</p>
+    <div class="cells">
+      <div class="prose">
+        <h2>{text.whenTitle}</h2>
+        <ul>
+          {page.when.map((item) => <li>{item}</li>)}
+        </ul>
+      </div>
+      <div class="prose">
+        <h2>{text.expectTitle}</h2>
+        <p>{page.expect}</p>
+      </div>
+    </div>
   </section>
 
   <ConversionLinks lang={lang} tool={conversion.tool} current={conversion.id} />
@@ -44,16 +50,24 @@ const path = conversionPath(conversion, lang);
 
 <style>
   .info {
-    margin-top: 16px;
+    margin-top: 40px;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .intro {
-    margin: 0 0 20px;
-    color: var(--text);
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--line);
     font-size: 1.0625rem;
   }
 
-  .next {
-    margin-top: 24px;
+  @media (max-width: 719px) {
+    .info {
+      margin-top: 28px;
+    }
+
+    .intro {
+      padding: 16px;
+    }
   }
 </style>

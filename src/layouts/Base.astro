@@ -56,6 +56,7 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/ass
     <meta name="author" content="ArchivoLocal" />
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#0c0c0d" />
+    <script is:inline src="/js/theme.js"></script>
 
     <meta property="og:locale" content={text.ogLocale} />
     <meta property="og:locale:alternate" content={ui[text.otherLanguageCode].ogLocale} />
@@ -83,16 +84,14 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/ass
   </head>
 
   <body>
-    <div class="page">
-      <Header active={active} lang={lang} alternate={alternate} />
+    <Header active={active} lang={lang} alternate={alternate} path={path} />
+    <div class="page" id="content" tabindex="-1">
       <main>
         <slot />
       </main>
       <footer class="site-footer">
-        <div class="footer-links">
-          {text.footerNav.map((link) => <a href={link.href}>{link.label}</a>)}
-          <a data-donate="footer" href="https://ko-fi.com/archivolocal" target="_blank" rel="noopener">{text.coffee}</a>
-        </div>
+        {text.footerNav.map((link) => <a href={link.href}>{link.label}</a>)}
+        <a data-donate="footer" href="https://ko-fi.com/archivolocal" target="_blank" rel="noopener">{text.coffee}</a>
         <p>© 2026 ArchivoLocal · <span id="offlineStatus" role="status">{text.processedHere}</span></p>
       </footer>
     </div>
@@ -106,22 +105,19 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/ass
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 4px 24px;
-    margin-top: 72px;
-    padding: 16px 0 24px;
+    margin-top: 40px;
+    padding: 16px 0;
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 0.875rem;
   }
 
-  .footer-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 16px;
+  .site-footer p {
+    margin-left: auto;
   }
 
-  .footer-links a {
+  .site-footer a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -129,8 +125,14 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/ass
     text-decoration: none;
   }
 
-  .footer-links a:hover {
+  .site-footer a:hover {
     color: var(--text);
     text-decoration: underline;
+  }
+
+  @media (max-width: 559px) {
+    .site-footer p {
+      margin-left: 0;
+    }
   }
 </style>

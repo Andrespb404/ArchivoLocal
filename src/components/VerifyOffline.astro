@@ -2,20 +2,47 @@
 // "Compruébalo tú mismo": la prueba de privacidad que cualquiera puede hacer, sin creer en nuestra palabra.
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', class: className = 'card prose reveal' } = Astro.props;
+const { lang = 'es', class: className } = Astro.props;
 const text = ui[lang].verify;
 ---
 
-<section class:list={[className, 'verify']} aria-labelledby="verifyTitle">
-  <h2 id="verifyTitle">{text.title}</h2>
-  <p>{text.lead}</p>
-  <ol>
-    {text.steps.map((step) => <li>{step}</li>)}
-  </ol>
-</section>
+{
+  className ? (
+    <section class={className} aria-labelledby="verifyTitle">
+      <h2 id="verifyTitle">{text.title}</h2>
+      <p>{text.lead}</p>
+      <ol>{text.steps.map((step) => <li>{step}</li>)}</ol>
+    </section>
+  ) : (
+    <section class="strip reveal" aria-labelledby="verifyTitle">
+      <div class="strip-name">
+        <h2 class="section-title" id="verifyTitle">{text.title}</h2>
+        <p>{text.lead}</p>
+      </div>
+      <ol class="strip-body cells">
+        {text.steps.map((step, index) => <li><b aria-hidden="true">{index + 1}</b>{step}</li>)}
+      </ol>
+    </section>
+  )
+}
 
 <style>
-  .verify {
-    margin-top: 16px;
+  b {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  @media (max-width: 1179px) {
+    .cells li {
+      display: flex;
+      gap: 16px;
+    }
+
+    b {
+      margin: 0;
+    }
   }
 </style>

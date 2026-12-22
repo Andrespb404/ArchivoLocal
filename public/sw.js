@@ -31,7 +31,7 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       try {
         const response = await fetch(request);
-        if (response.ok) {
+        if (response.status === 200) { // El video de la portada llega por partes (206), y la caché no las admite.
           const copy = response.clone();
           // Por ruta, sin la query: "/?utm=x" y "/" son la misma página, y una copia vieja no debe sobrevivir a un despliegue.
           event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy)));
