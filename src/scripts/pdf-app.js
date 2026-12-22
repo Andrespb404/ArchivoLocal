@@ -74,6 +74,7 @@ const rows = new Map();
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null;
+let earlier = new Set(); // Los que ya estaban listos cuando empezó
 let combined = null; // Resultado único de "unir" e "imágenes a PDF": { blob, name, downloaded }
 let parked = []; // Archivos que no sirven para el modo actual: vuelven si el usuario regresa a uno que los admita.
 let chosen = null; // Archivo elegido con "Ver" cuando hay varios.
@@ -166,13 +167,20 @@ function updateRow(item) {
 
 const updateAllRows = () => items.forEach(updateRow);
 
+/** Lo que entra en esta conversión: los que ya estaban listos no cuentan en el avance. */
+const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE));
+
 /** Se llama en cada avance: updateState haría de más. */
-function renderRun(counts = countByStatus(items)) {
+function renderRun() {
   if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
-  const percent = batchProgress(items);
-  const only = counts.done + counts.converting + counts.pending === 1 && items.find((item) => item.status === STATUS.CONVERTING);
+  const current = batch();
+  const counts = countByStatus(current);
+  const percent = batchProgress(current);
+  const only = counts.done + counts.converting + counts.pending === 1 && current.find((item) => item.status === STATUS.CONVERTING);
   showRun(only ? only.stage || t.converting : conversionLabel(counts), percent);
 }
+
+const wrongPassword = (item) => item.status === STATUS.ERROR && item.retryable && Boolean(item.meta?.encrypted);
 
 /** Una sola acción principal por estado, igual que en audio y video. */
 function updateState() {
@@ -226,6 +234,8 @@ function updateState() {
   }
   // El campo de orden puede estar oculto por el PDF a la vista: si es lo que impide convertir, debe verse.
   if (badRanges && !running) $("optionsSection").hidden = $(`${currentModeName}Options`).hidden = false;
+  // Si solo algunos se desbloquearon, el campo para corregir la contraseña de los demás debe seguir a la vista.
+  if (currentModeName === "unlock" && !running && items.some(wrongPassword)) $("optionsSection").hidden = false;
   const mismatch = Boolean(passwordRepeat.value) && password.value !== passwordRepeat.value;
   passwordRepeat.setAttribute("aria-invalid", String(mismatch));
   setText($("passwordHint"), mismatch ? t.passwordMismatch : passwordHintText);
@@ -258,7 +268,7 @@ function updateState() {
   setText($("filesTitle"), title);
 
   const parts = [];
-  if (running) parts.push(conversionLabel(counts));
+  if (running) parts.push(conversionLabel(countByStatus(batch())));
   else {
     if (counts.analyzing) parts.push(t.analyzingCount(counts.analyzing));
     if (counts.pending) parts.push(t.pendingCount(counts.pending));
@@ -268,7 +278,7 @@ function updateState() {
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
-  renderRun(counts);
+  renderRun();
 }
 
 /**
@@ -743,6 +753,7 @@ async function combine(name, signal) {
 async function start() {
   const hadFocus = document.activeElement === btnConvert;
   converting = new AbortController();
+  earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
   const { signal } = converting;
   const name = currentMode();
   countStep("convert");
@@ -942,7 +953,7 @@ orderInput.addEventListener("input", updateState);
 unlockPassword.addEventListener("input", () => {
   if (converting || currentMode() !== "unlock") return;
   for (const item of items) {
-    if (item.status !== STATUS.ERROR || !item.retryable || !item.meta?.encrypted) continue;
+    if (!wrongPassword(item)) continue;
     requeue(item);
     item.retryable = false;
     updateRow(item);

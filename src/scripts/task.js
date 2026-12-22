@@ -4,7 +4,7 @@ import { t } from "./messages.js";
 /** Con calidad "Igual" y un tamaño que no baja, el video se copia: no hay nada que comprimir. */
 export const compresses = ({ meta }, { quality, height }) => quality !== "same" || (height > 0 && height < meta.height);
 
-/** ¿El video saldría igual que el original? */
+/** ¿El video saldría casi igual que el original? Solo podrían cambiar los sonidos que el formato no copia. */
 export const staysSame = (item, settings) =>
   item.file.name.toLowerCase().endsWith(`.${settings.container}`) && !compresses(item, settings) && usedFeatures([item], settings).length === 0;
 

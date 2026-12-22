@@ -36,7 +36,7 @@ export async function runQueue(items, convert, { signal, onChange = () => {} } =
     const item = items.find((candidate) => candidate.status === STATUS.PENDING);
     if (!item) break;
 
-    Object.assign(item, { status: STATUS.CONVERTING, progress: 0, error: null });
+    Object.assign(item, { status: STATUS.CONVERTING, progress: 0, stage: "", error: null });
     onChange(item);
     try {
       const result = await convert(item);

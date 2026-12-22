@@ -73,6 +73,12 @@ test("toma archivos agregados durante la ejecución", async () => {
   assert.equal(items[1].status, STATUS.DONE);
 });
 
+test("no arrastra la etapa de la conversión anterior", async () => {
+  const item = Object.assign(pending(1), { stage: "Página 12 de 12" });
+  await runQueue([item], async ({ stage }) => assert.equal(stage, ""));
+  assert.equal(item.status, STATUS.DONE);
+});
+
 test("ignora archivos que no están pendientes", async () => {
   const analyzing = createItem(1, { name: "a.wav" });
   const rejected = createItem(2, { name: "b.txt" }, "Formato no válido");

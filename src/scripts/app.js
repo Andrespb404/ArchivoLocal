@@ -79,6 +79,7 @@ const rows = new Map();
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null; // AbortController mientras la cola corre
+let earlier = new Set(); // Los que ya estaban listos cuando empezó
 let selected = null;
 let reading = null; // AbortController mientras se lee la línea de tiempo
 let estimating = null; // AbortController mientras se mide cuánto pesará el video comprimido
@@ -252,11 +253,16 @@ async function estimateSize(item, current) {
 }
 
 // ==================== ESTADO DE LA PÁGINA ====================
+/** Lo que entra en esta conversión: los que ya estaban listos no cuentan en el avance. */
+const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE));
+
 /** Se llama en cada avance: updateState haría de más. */
-function renderRun(counts = countByStatus(items)) {
+function renderRun() {
   if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
-  const percent = batchProgress(items);
-  const only = counts.done + counts.converting + counts.pending === 1 && items.find((item) => item.status === STATUS.CONVERTING);
+  const current = batch();
+  const counts = countByStatus(current);
+  const percent = batchProgress(current);
+  const only = counts.done + counts.converting + counts.pending === 1 && current.find((item) => item.status === STATUS.CONVERTING);
   showRun(only ? only.stage || t.converting : joining() ? t.joining : conversionLabel(counts), percent);
 }
 
@@ -316,7 +322,7 @@ function updateState() {
 
   const parts = [];
   if (running) {
-    parts.push(join ? t.joining : conversionLabel(counts));
+    parts.push(join ? t.joining : conversionLabel(countByStatus(batch())));
   } else {
     if (counts.analyzing) parts.push(t.analyzingCount(counts.analyzing));
     if (counts.pending) parts.push(t.pendingCount(counts.pending));
@@ -326,7 +332,7 @@ function updateState() {
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
-  renderRun(counts);
+  renderRun();
   renderTask();
 }
 
@@ -419,6 +425,7 @@ function removeItem(item) {
 async function startConversion() {
   const hadFocus = document.activeElement === btnConvert;
   converting = new AbortController();
+  earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
   const { signal } = converting;
   reading?.abort(); // Leer la línea de tiempo le quitaría velocidad a la conversión
   timeline.classList.remove("is-reading");
