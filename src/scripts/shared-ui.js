@@ -1,5 +1,6 @@
 // Utilidades de interfaz comunes a todas las herramientas.
 import { Zip, ZipPassThrough } from "fflate";
+import { countError, countStep } from "./counter.js";
 import { takeFiles } from "./handoff.js";
 import { t } from "./messages.js";
 
@@ -57,6 +58,7 @@ export function saveFile(blob, name) {
   document.body.appendChild(link);
   link.click();
   link.remove();
+  countStep("download");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   setTimeout(inviteToDonate, DONATE_DELAY_MS);
 }
@@ -125,10 +127,14 @@ export function bindFilePicker(onFiles, dropText) {
   const fileInput = $("fileInput");
   const title = $("dropzoneTitle");
   const openPicker = () => fileInput.click();
+  const receive = (files) => {
+    if (files.length) countStep("add");
+    onFiles(files);
+  };
   $("dropzone").addEventListener("click", openPicker);
   $("btnAddMore")?.addEventListener("click", openPicker);
   fileInput.addEventListener("change", () => {
-    onFiles(fileInput.files);
+    receive(fileInput.files);
     fileInput.value = "";
   });
 
@@ -152,12 +158,15 @@ export function bindFilePicker(onFiles, dropText) {
     if (!carriesFiles(event)) return;
     event.preventDefault();
     setDragging(false);
-    onFiles(event.dataTransfer.files);
+    receive(event.dataTransfer.files);
   });
 
   takeFiles().then((files) => {
-    if (files) onFiles(files);
-    else if (files === undefined) showToast(t.filesLost, "warning");
+    if (files) receive(files);
+    else if (files === undefined) {
+      showToast(t.filesLost, "warning");
+      countError("reject", t.filesLost);
+    }
   });
 }
 

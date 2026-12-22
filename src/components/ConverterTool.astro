@@ -41,7 +41,7 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
     </Actions>
     {
       tool !== 'pdf' && (
-        <a class="btn btn-coffee side-coffee" href="https://ko-fi.com/archivolocal" target="_blank" rel="noopener">
+        <a class="btn btn-coffee side-coffee" data-donate="side" href="https://ko-fi.com/archivolocal" target="_blank" rel="noopener">
           {ui[lang].coffee}
           <span class="sr-only">{ui[lang].newTab}</span>
         </a>

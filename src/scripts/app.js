@@ -26,14 +26,14 @@ import {
   requeue,
   runQueue,
 } from "./queue.js";
-import { countConversions } from "./counter.js";
+import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { t } from "./messages.js";
 import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
-import { actionLabel, compresses, doesTask, shrinks } from "./task.js";
+import { actionLabel, compresses, doesTask, shrinks, usedFeatures } from "./task.js";
 import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showToast } from "./shared-ui.js";
 
 const FRAMES = 24; // Fotogramas de la línea de tiempo: con más, un video largo tarda demasiado en leerse
@@ -352,6 +352,7 @@ async function analyze(item) {
     console.error(err);
     Object.assign(item, { status: STATUS.ERROR, error: err instanceof UserError ? err.message : t.unreadable });
   }
+  if (item.status === STATUS.ERROR) countError("reject", item.error);
   if (!items.includes(item)) return;
   updateRow(item);
   updateState();
@@ -370,7 +371,8 @@ function addFiles(files) {
     createRow(item, order);
     updateRow(item);
     // Uno a la vez: decodificar en paralelo varios archivos grandes puede agotar la memoria.
-    if (!rejection) analysis = analysis.then(() => analyze(item));
+    if (rejection) countError("reject", rejection);
+    else analysis = analysis.then(() => analyze(item));
   });
   updateAllRows();
   updateState();
@@ -405,6 +407,8 @@ async function startConversion() {
   const { signal } = converting;
   reading?.abort(); // Leer la línea de tiempo le quitaría velocidad a la conversión
   const current = settings.get();
+  countStep("convert");
+  for (const feature of usedFeatures(items.filter((item) => item.status === STATUS.PENDING), current)) countStep("use", feature);
   updateState();
   if (hadFocus) btnCancel.focus();
   // Debe pedirse durante el clic; sin await porque solo OGG y AAC necesitan el contexto en marcha.
@@ -412,10 +416,10 @@ async function startConversion() {
 
   if (joining(current)) {
     await joinPending(current, signal);
-    if (combined) countConversions(TOOL, 1);
+    if (combined) finished(1);
     // Si llegó un archivo durante la unión (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
     if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
-  } else countConversions(TOOL, await runQueue(
+  } else finished(await runQueue(
     items,
     async (item) => {
       // Además del aviso pasajero, quedan en la fila: cambian lo que el usuario se lleva.
@@ -435,6 +439,7 @@ async function startConversion() {
         },
       };
       let result;
+      if (item.trim) countStep("use", "trim"); // Se puede recortar un archivo mientras espera su turno
       const options = item.trim ? { ...current, trim: item.trim } : current;
       if (TOOL === "video") result = await (await loadVideoModule()).convertVideo(item.file, options, report);
       else if (canStream(item, current)) result = await (await loadVideoModule()).extractAudio(item.file, options, report);
@@ -454,6 +459,7 @@ async function startConversion() {
     {
       signal,
       onChange: (item) => {
+        if (item.status === STATUS.ERROR) countError("fail", item.error);
         updateRow(item);
         updateState();
         if (item === selected) showResult();
@@ -469,16 +475,29 @@ async function startConversion() {
   else renderPlayer();
   readTimeline();
   if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
-  if (signal.aborted) showToast(t.cancelled);
+  if (signal.aborted) {
+    showToast(t.cancelled);
+    countStep("cancel");
+  }
+}
+
+function finished(count) {
+  countConversions(TOOL, count);
+  if (count) countStep("done");
 }
 
 /** Une los pendientes en un solo audio, en el orden de la lista. Si un archivo falla, solo esa fila queda en error. */
 async function joinPending(current, signal) {
   const { type } = FORMAT_MAP[current.format];
-  if (!(type === "mp3" || type === "wav" || current.encoders[type])) return showToast(t.joinNeedsFormat, "error");
+  if (!(type === "mp3" || type === "wav" || current.encoders[type])) {
+    countError("fail", t.joinNeedsFormat);
+    return showToast(t.joinNeedsFormat, "error");
+  }
   // Sin lectura por partes (navegadores sin WebCodecs) no se puede unir: esas filas quedan en error y se pueden quitar.
   for (const item of items) {
-    if (item.status === STATUS.PENDING && !item.streamed) Object.assign(item, { status: STATUS.ERROR, retryable: false, error: t.joinUnreadable });
+    if (item.status !== STATUS.PENDING || item.streamed) continue;
+    Object.assign(item, { status: STATUS.ERROR, retryable: false, error: t.joinUnreadable });
+    countError("fail", t.joinUnreadable);
   }
   const pending = items.filter((item) => item.status === STATUS.PENDING);
   if (pending.length < 2) return;
@@ -518,6 +537,7 @@ async function joinPending(current, signal) {
     pending.forEach((item) => Object.assign(item, { status: STATUS.PENDING, progress: 0 }));
     if (signal.aborted) return;
     const message = err instanceof UserError ? err.message : t.conversionFailed;
+    countError("fail", message);
     if (index < pending.length) Object.assign(pending[index], { status: STATUS.ERROR, retryable: true, error: message });
     else showToast(message, "error");
   }
@@ -689,6 +709,7 @@ async function readTimeline() {
   track.ready = true;
   paintTimeline();
   if (TOOL === "audio") renderBpm();
+  if (TASK === "bpm" && track.bpm) countStep("bpm");
   renderTask();
 }
 

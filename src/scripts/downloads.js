@@ -1,4 +1,5 @@
 // Descargas de la cola: un resultado, todos en un ZIP o el archivo único de unir. Igual en audio, video y PDF.
+import { countError } from "./counter.js";
 import { t } from "./messages.js";
 import { STATUS, uniqueName } from "./queue.js";
 import { $, ZIP_MAX_BYTES, saveFile, showToast, zipBlobs } from "./shared-ui.js";
@@ -35,7 +36,10 @@ export function createDownloads({ items, combined, updateRow, updateState }) {
       downloadItem(done[0]);
       return setLabel(t.downloaded, LABEL_MS);
     }
-    if (done.reduce((sum, item) => sum + item.result.blob.size, 0) >= ZIP_MAX_BYTES) return showToast(t.zipTooLarge, "error");
+    if (done.reduce((sum, item) => sum + item.result.blob.size, 0) >= ZIP_MAX_BYTES) {
+      countError("fail", t.zipTooLarge);
+      return showToast(t.zipTooLarge, "error");
+    }
 
     $("btnZip").disabled = true;
     $("zipEq").hidden = false;
@@ -52,6 +56,7 @@ export function createDownloads({ items, combined, updateRow, updateState }) {
       console.error(err);
       setLabel(null);
       showToast(t.zipFailed, "error");
+      countError("fail", t.zipFailed);
     } finally {
       $("btnZip").disabled = false;
       $("zipEq").hidden = true;

@@ -15,7 +15,7 @@ import {
   splitPdf,
   unlockPdf,
 } from "./pdf.js";
-import { countConversions } from "./counter.js";
+import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { STATUS, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
@@ -268,7 +268,10 @@ function updateState() {
 function applyLock(item) {
   const usable = currentMode() === "unlock" || (currentMode() === "to-images" && item.meta.pages !== null);
   if (usable) Object.assign(item, { status: STATUS.PENDING, error: null });
-  else Object.assign(item, { status: STATUS.ERROR, error: t.pdfEncrypted, retryable: false });
+  else {
+    Object.assign(item, { status: STATUS.ERROR, error: t.pdfEncrypted, retryable: false });
+    countError("reject", t.pdfEncrypted);
+  }
 }
 
 async function analyze(item) {
@@ -280,6 +283,7 @@ async function analyze(item) {
     if (!(err instanceof UserError)) console.error(err);
     Object.assign(item, { status: STATUS.ERROR, error: err instanceof UserError ? err.message : t.pdfDamaged });
   }
+  if (item.status === STATUS.ERROR) countError("reject", item.error);
   if (!items.includes(item)) return;
   updateRow(item);
   updateState();
@@ -300,6 +304,7 @@ function addFiles(files, { focus = true } = {}) {
   dropCombined();
   files.forEach((file, order) => {
     const rejection = validate(file);
+    if (rejection) countError("reject", rejection);
     const item = createItem(nextId++, file, rejection);
     items.push(item);
     createRow(item, order);
@@ -657,6 +662,7 @@ async function perFile(name, signal) {
         },
       };
       let outputs;
+      if (name === "organize" && organizePages(item, settings).some(({ rotate }) => rotate)) countStep("use", "rotate");
       if (name === "to-images") outputs = await pdfToImages(item.file, settings, report);
       else if (name === "organize") outputs = [await organizePdf(item.file, { pages: organizePages(item, settings) }, report)];
       else if (SINGLE_OUTPUT[name]) outputs = [await SINGLE_OUTPUT[name](item.file, settings, report)];
@@ -673,6 +679,7 @@ async function perFile(name, signal) {
     {
       signal,
       onChange: (item) => {
+        if (item.status === STATUS.ERROR) countError("fail", item.error);
         updateRow(item);
         updateState();
       },
@@ -705,6 +712,7 @@ async function combine(name, signal) {
     pending.forEach((item) => Object.assign(item, { status: STATUS.PENDING, progress: 0 }));
     if (!signal.aborted) {
       const message = err instanceof UserError ? err.message : t.pdfDamaged;
+      countError("fail", message);
       // Solo este archivo queda en error: el usuario puede quitarlo y volver a intentar con los demás. Al guardar, ya no es culpa de ninguno.
       if (pending[currentIndex]) Object.assign(pending[currentIndex], { status: STATUS.ERROR, retryable: false, error: message });
       else showToast(message, "error");
@@ -717,21 +725,31 @@ async function start() {
   converting = new AbortController();
   const { signal } = converting;
   const name = currentMode();
+  countStep("convert");
+  countStep("use", name);
   updateAllRows();
   updateState();
   if (hadFocus) btnCancel.focus();
   if (mode().ordered) {
     await combine(name, signal);
-    if (combined) countConversions("pdf", 1);
+    if (combined) finished(1);
     // Si llegó un archivo durante la ejecución (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
     if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
-  } else countConversions("pdf", await perFile(name, signal));
+  } else finished(await perFile(name, signal));
   const focusLost = document.activeElement === btnCancel;
   converting = null;
   updateAllRows();
   updateState();
   if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
-  if (signal.aborted) showToast(t.cancelled);
+  if (signal.aborted) {
+    showToast(t.cancelled);
+    countStep("cancel");
+  }
+}
+
+function finished(count) {
+  countConversions("pdf", count);
+  if (count) countStep("done");
 }
 
 // ==================== AJUSTES Y EVENTOS ====================

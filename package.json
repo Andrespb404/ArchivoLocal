@@ -9,7 +9,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --test"
+    "test": "node --test",
+    "uso": "node --env-file-if-exists=.env.local scripts/uso.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

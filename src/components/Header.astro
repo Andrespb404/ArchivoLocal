@@ -22,6 +22,7 @@ const links = text.nav;
         <a
           href={link.href}
           data-nav={link.id}
+          data-donate={link.external ? 'header' : undefined}
           class:list={{ active: active === link.id, donate: link.external }}
           aria-current={active === link.id ? 'page' : undefined}
           target={link.external ? '_blank' : undefined}
