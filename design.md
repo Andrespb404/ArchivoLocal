@@ -15,6 +15,22 @@ Una mesa de trabajo sobre papel cuadriculado. Las líneas de la cuadrícula se v
 3. **El rojo señala una cosa.** Lo que está activo o la acción principal.
 4. **Decirlo con palabras.** Un botón lleva texto. Los íconos se quedan en el menú y donde el texto no cabe.
 
+## Logo
+
+Una hoja con la esquina cortada, un disco y un botón de reproducir: PDF, audio y video. Es el definitivo. Los archivos y la guía están en [`marca/`](marca/guia.pdf).
+
+| Versión | Dónde | Cuándo |
+|---|---|---|
+| Normal | `marca/svg/`, imágenes para compartir e íconos de la app | Desde 32 px |
+| Pequeña, sin fondo | `Header.astro`, a 24 px | De 16 a 31 px |
+| Pequeña, con placa | `public/assets/favicon.svg` y `.ico` | La pestaña del navegador |
+
+- **Color:** hoja y disco en `#111112` sobre claro o `#f5f5f4` sobre oscuro, y el botón de reproducir en `#e02b3a`.
+- **En el menú va de un solo color** (`--text`), porque en la interfaz el rojo señala lo activo.
+- **Alrededor queda libre** al menos la mitad del disco. En la pestaña del navegador basta con la placa.
+- **Si cambia un ícono**, sube el `?v=` en `Base.astro` y en los dos manifiestos: el servidor los guarda un año.
+- No se inclina, no se estira, no cambia el orden de las piezas y no lleva sombras ni degradados.
+
 ## Color
 
 Siempre con su variable, nunca con el valor escrito. Así funcionan los dos temas.

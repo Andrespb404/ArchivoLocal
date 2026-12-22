@@ -239,7 +239,7 @@ input:disabled {
   }
 }
 
-/* ---------- Loader: las tres barras del logo ---------- */
+/* ---------- Loader: barras animadas ---------- */
 .eq {
   display: inline-flex;
   align-items: center;

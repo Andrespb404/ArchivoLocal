@@ -42,7 +42,8 @@ const canonical = new URL(path, Astro.site).href;
 const alternateUrl = new URL(alternate, Astro.site).href;
 const esUrl = lang === 'es' ? canonical : alternateUrl;
 const enUrl = lang === 'en' ? canonical : alternateUrl;
-const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/assets/archivolocal_og.png', Astro.site).href;
+// El servidor guarda /assets un año: al cambiar un ícono o la imagen para compartir, sube ?v= aquí y en los dos manifiestos.
+const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png?v=2' : '/assets/archivolocal_og.png?v=2', Astro.site).href;
 ---
 
 <!doctype html>
@@ -75,9 +76,9 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png' : '/ass
     <link rel="alternate" href={esUrl} hreflang="es" />
     <link rel="alternate" href={enUrl} hreflang="en" />
     <link rel="alternate" href={enUrl} hreflang="x-default" />
-    <link rel="icon" href="/assets/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+    <link rel="icon" href="/assets/favicon.ico?v=2" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2" />
     <link rel="manifest" href={lang === 'en' ? '/manifest.en.webmanifest' : '/manifest.webmanifest'} />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
     <Analytics />
