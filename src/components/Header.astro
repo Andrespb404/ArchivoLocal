@@ -24,13 +24,15 @@ const groups = Object.entries(catalog).map(([id, { menu: ids }]) => ({
     .map((conversion) => ({ id: conversion.id, href: conversionPath(conversion, lang), label: shortName(conversion, lang) })),
 }));
 const isApp = active === 'home' || active in catalog;
+// El corte del logo para tamaños pequeños (design.md, «Logo»).
+const logo = 'M0 0H12L16 4V7H0ZM7 12.5A3.5 3.5 0 1 1 0 12.5A3.5 3.5 0 1 1 7 12.5ZM9 9L16 12.5L9 16Z';
 ---
 
 <header class="site-header">
   <a class="skip" id="skipLink" href="#content">{menu.skip}</a>
   <div class="top" id="topBar">
     <a href={text.home} class="brand" aria-label={text.brandLabel}>
-      <svg viewBox="0 0 256 256" aria-hidden="true"><path fill-rule="evenodd" d="M118.10 28.90A14 14 0 0 1 137.90 28.90L223.90 114.90A14 14 0 0 1 228.00 124.80L228.00 211.00A20 20 0 0 1 208.00 231.00L48.00 231.00A20 20 0 0 1 28.00 211.00L28.00 124.80A14 14 0 0 1 32.10 114.90ZM80 135h0a14 14 0 0 1 14 14v20a14 14 0 0 1 -14 14h0a14 14 0 0 1 -14 -14v-20a14 14 0 0 1 14 -14ZM128 107h0a14 14 0 0 1 14 14v76a14 14 0 0 1 -14 14h0a14 14 0 0 1 -14 -14v-76a14 14 0 0 1 14 -14ZM176 135h0a14 14 0 0 1 14 14v20a14 14 0 0 1 -14 14h0a14 14 0 0 1 -14 -14v-20a14 14 0 0 1 14 -14Z"></path></svg>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d={logo}></path></svg>
       ArchivoLocal
     </a>
     <button type="button" class="btn" id="openMenu" aria-controls="menu" aria-expanded="false">{menu.open}</button>
@@ -39,7 +41,7 @@ const isApp = active === 'home' || active in catalog;
   <div class="menu" id="menu">
     <div class="menu-top">
       <a href={text.home} class="brand" aria-label={text.brandLabel}>
-        <svg viewBox="0 0 256 256" aria-hidden="true"><path fill-rule="evenodd" d="M118.10 28.90A14 14 0 0 1 137.90 28.90L223.90 114.90A14 14 0 0 1 228.00 124.80L228.00 211.00A20 20 0 0 1 208.00 231.00L48.00 231.00A20 20 0 0 1 28.00 211.00L28.00 124.80A14 14 0 0 1 32.10 114.90ZM80 135h0a14 14 0 0 1 14 14v20a14 14 0 0 1 -14 14h0a14 14 0 0 1 -14 -14v-20a14 14 0 0 1 14 -14ZM128 107h0a14 14 0 0 1 14 14v76a14 14 0 0 1 -14 14h0a14 14 0 0 1 -14 -14v-76a14 14 0 0 1 14 -14ZM176 135h0a14 14 0 0 1 14 14v20a14 14 0 0 1 -14 14h0a14 14 0 0 1 -14 -14v-20a14 14 0 0 1 14 -14Z"></path></svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d={logo}></path></svg>
         <span class="name">ArchivoLocal</span>
       </a>
       <button type="button" class="fold" id="menuFold" aria-controls="menu" aria-expanded="true" aria-label={menu.fold}><Icon name="left" /></button>
@@ -125,14 +127,14 @@ const isApp = active === 'home' || active in catalog;
     min-height: 44px;
     color: var(--text);
     font-size: 1.125rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
     text-decoration: none;
   }
 
   .brand svg {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     flex: none;
     fill: currentColor;
   }
