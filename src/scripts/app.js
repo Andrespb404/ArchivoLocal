@@ -17,6 +17,7 @@ import {
 } from "./audio.js";
 import {
   STATUS,
+  batchProgress,
   conversionLabel,
   countByStatus,
   createItem,
@@ -25,6 +26,7 @@ import {
   outputName,
   requeue,
   runQueue,
+  stageLabel,
 } from "./queue.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
@@ -33,8 +35,8 @@ import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./tr
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
-import { actionLabel, compresses, doesTask, shrinks, usedFeatures } from "./task.js";
-import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showToast } from "./shared-ui.js";
+import { actionLabel, compresses, doesTask, shrinks, staysSame, usedFeatures } from "./task.js";
+import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showRun, showToast } from "./shared-ui.js";
 
 const FRAMES = 24; // Fotogramas de la línea de tiempo: con más, un video largo tarda demasiado en leerse
 const FRAME_PIXELS = 112; // Alto de cada fotograma: el doble de lo que mide en pantalla
@@ -94,7 +96,7 @@ const hasUnsaved = () => hasUnsavedResults(items.filter((item) => item.result)) 
 function rowMeta(item, current) {
   if (item.status === STATUS.ERROR) return item.error;
   if (item.status === STATUS.ANALYZING) return t.analyzing;
-  if (item.status === STATUS.CONVERTING) return `${item.stage || t.converting}… ${item.progress}%`;
+  if (item.status === STATUS.CONVERTING) return stageLabel(item);
 
   const seconds = trimmedDuration(item.trim, item.meta.duration);
   const duration = formatDuration(seconds / (item.result?.speed ?? 1));
@@ -250,6 +252,14 @@ async function estimateSize(item, current) {
 }
 
 // ==================== ESTADO DE LA PÁGINA ====================
+/** Se llama en cada avance: updateState haría de más. */
+function renderRun(counts = countByStatus(items)) {
+  if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
+  const percent = batchProgress(items);
+  const only = counts.done + counts.converting + counts.pending === 1 && items.find((item) => item.status === STATUS.CONVERTING);
+  showRun(only ? only.stage || t.converting : joining() ? t.joining : conversionLabel(counts), percent);
+}
+
 /** Decide qué se muestra: una sola acción principal por estado. */
 function updateState() {
   const counts = countByStatus(items);
@@ -284,6 +294,10 @@ function updateState() {
     convertLabel = actionLabel(TASK, TOOL, items.filter((item) => item.status === STATUS.PENDING), current, format, (item) => estimateOf(item, current)?.bytes);
   }
   setText(btnConvert, convertLabel);
+  // En la página de una tarea, eso ya lo dice #taskLead.
+  const pending = items.filter((item) => item.status === STATUS.PENDING);
+  $("actionNote").hidden = TASK || TOOL !== "video" || running || !pending.length || !pending.every((item) => staysSame(item, settings.get()));
+  setText($("actionNote"), $("actionNote").hidden ? "" : t.staysSame);
 
   btnCancel.hidden = !running;
   btnZip.hidden = counts.done === 0 || running;
@@ -312,6 +326,7 @@ function updateState() {
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
+  renderRun(counts);
   renderTask();
 }
 
@@ -406,11 +421,14 @@ async function startConversion() {
   converting = new AbortController();
   const { signal } = converting;
   reading?.abort(); // Leer la línea de tiempo le quitaría velocidad a la conversión
+  timeline.classList.remove("is-reading");
   const current = settings.get();
   countStep("convert");
   for (const feature of usedFeatures(items.filter((item) => item.status === STATUS.PENDING), current)) countStep("use", feature);
   updateState();
-  if (hadFocus) btnCancel.focus();
+  if (hadFocus) btnCancel.focus({ preventScroll: true });
+  // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
+  $("actions").scrollIntoView({ block: "nearest" });
   // Debe pedirse durante el clic; sin await porque solo OGG y AAC necesitan el contexto en marcha.
   if (TOOL === "audio") getAudioContext().resume().catch(console.warn);
 
@@ -436,6 +454,7 @@ async function startConversion() {
           item.progress = progress;
           item.stage = stage;
           updateRow(item);
+          renderRun();
         },
       };
       let result;
@@ -513,8 +532,9 @@ async function joinPending(current, signal) {
       const active = finishing || position === index;
       Object.assign(item, {
         status: STATUS.CONVERTING,
-        progress: active ? progress : position < index ? 100 : 0,
-        stage: active ? stage : position < index ? t.ready : t.waiting,
+        // Leer es la primera mitad y codificar todo junto, la segunda.
+        progress: Math.round((finishing ? 100 + progress : active ? progress : position < index ? 100 : 0) / 2),
+        stage: active ? stage : t.waiting,
       });
       updateRow(item);
     });
@@ -675,6 +695,7 @@ const playingBlob = () => (source() === "converted" ? outputOf(selected).blob : 
 /** Lee fotogramas y forma de onda de lo que está en el editor. Sin ellos, todo lo demás funciona igual. */
 async function readTimeline() {
   reading?.abort();
+  timeline.classList.remove("is-reading");
   if (!selected) return;
   const blob = playingBlob();
   // El camino clásico no recorta: el resultado tiene la misma forma de onda que el original.
@@ -690,6 +711,7 @@ async function readTimeline() {
   const { signal } = reading;
   const repaint = () => signal.aborted || paintTimeline();
   try {
+    timeline.classList.toggle("is-reading", !track.ready);
     const media = await loadVideoModule();
     if (extra && !extra.ready) {
       // Si falla, queda sin onda, pero el video sí debe leerse.
@@ -701,11 +723,13 @@ async function readTimeline() {
     if (track.ready) return;
     if (track.frames) await media.readFrames(blob, track.frames, FRAME_PIXELS, repaint, signal);
     if (!signal.aborted) await media.readPeaks(blob, track.peaks, repaint, signal);
+    if (!signal.aborted) timeline.classList.remove("is-reading"); // Los BPM tardan más, pero la onda ya está
     if (TOOL === "audio" && !signal.aborted) track.bpm = await media.readBpm(blob, signal);
   } catch (err) {
     console.warn(err);
   }
   if (signal.aborted) return;
+  timeline.classList.remove("is-reading");
   track.ready = true;
   paintTimeline();
   if (TOOL === "audio") renderBpm();

@@ -17,6 +17,10 @@ const accepts = {
     <p class="dropzone-title" id="dropzoneTitle">{copy.dropTitle}</p>
     <button type="button" class="btn btn-primary dropzone-btn" id="btnBrowse">{text.dropzone.browse}</button>
     <p class="dropzone-meta">{copy.dropMeta}</p>
+    <p class="opening" role="status">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      {text.dropzone.opening}
+    </p>
   </section>
   <p class="trust" id="trustLine">{!tool && <span class="total" id="totalLine" hidden />}{text.dropzone.trust}</p>
 </div>
@@ -32,6 +36,7 @@ const accepts = {
   }
 
   .dropzone {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -55,6 +60,34 @@ const accepts = {
     outline-color: var(--red);
     background: #fff5f5;
     transform: scale(var(--pop));
+  }
+
+  /* Mientras el archivo pasa de la portada a la herramienta: la tarjeta conserva su tamaño. */
+  .opening {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .opening .eq {
+    color: var(--red);
+  }
+
+  :global(.is-opening) .dropzone {
+    pointer-events: none;
+  }
+
+  :global(.is-opening) .dropzone > :not(.opening) {
+    visibility: hidden;
+  }
+
+  :global(.is-opening) .opening {
+    display: flex;
   }
 
   .dropzone-title {

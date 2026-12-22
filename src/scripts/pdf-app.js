@@ -17,9 +17,9 @@ import {
 } from "./pdf.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
-import { STATUS, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, uniqueName } from "./queue.js";
+import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
-import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
+import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
 
 const MAX_PDF_SIZE = 200 * 1024 * 1024;
 const STORE = "audiolocal-pdf";
@@ -104,7 +104,8 @@ function validate(file) {
 function rowMeta(item) {
   if (item.status === STATUS.ERROR) return item.error;
   if (item.status === STATUS.ANALYZING) return t.analyzing;
-  if (item.status === STATUS.CONVERTING) return `${item.stage || t.converting}… ${item.progress}%`;
+  // Al unir, el porcentaje de un archivo no dice nada: el avance es el del conjunto.
+  if (item.status === STATUS.CONVERTING) return stageLabel(mode().ordered ? { stage: item.stage } : item);
   const size = formatBytes(item.file.size);
   if (item.status === STATUS.DONE && item.result) {
     const { count, blob, before, note } = item.result;
@@ -164,6 +165,14 @@ function updateRow(item) {
 }
 
 const updateAllRows = () => items.forEach(updateRow);
+
+/** Se llama en cada avance: updateState haría de más. */
+function renderRun(counts = countByStatus(items)) {
+  if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
+  const percent = batchProgress(items);
+  const only = counts.done + counts.converting + counts.pending === 1 && items.find((item) => item.status === STATUS.CONVERTING);
+  showRun(only ? only.stage || t.converting : conversionLabel(counts), percent);
+}
 
 /** Una sola acción principal por estado, igual que en audio y video. */
 function updateState() {
@@ -259,6 +268,7 @@ function updateState() {
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
+  renderRun(counts);
 }
 
 /**
@@ -439,8 +449,16 @@ async function openView(item) {
     paintPage(state);
     drawThumbs(state);
   } catch {
-    // Sin vista previa quedan los números de página: las herramientas funcionan igual.
+    // Quedan los números de página: las herramientas funcionan igual.
+    if (!state.closed) showNoPreview();
   }
+}
+
+function showNoPreview() {
+  const note = document.createElement("p");
+  note.className = "preview-failed";
+  note.textContent = t.noPreview;
+  previewStage.replaceChildren(note);
 }
 
 /** Desplaza solo la tira: scrollIntoView también movería la página. */
@@ -502,7 +520,7 @@ async function paintPage(state) {
     } catch (err) {
       if (!state.closed) {
         console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
-        previewStage.replaceChildren();
+        showNoPreview();
       }
     }
     state.shown = page;
@@ -659,6 +677,7 @@ async function perFile(name, signal) {
           item.progress = progress;
           item.stage = stage;
           updateRow(item);
+          renderRun();
         },
       };
       let outputs;
@@ -695,8 +714,9 @@ async function combine(name, signal) {
     onItem: (index) => {
       pending.forEach((item, position) => {
         item.status = position <= index ? STATUS.CONVERTING : STATUS.PENDING;
-        item.progress = Math.round((position < index ? 1 : 0) * 100);
-        item.stage = position < index ? t.ready : t.processing;
+        item.progress = position < index ? 90 : 0; // El resto es guardar el archivo final
+        if (index === pending.length) item.stage = t.saving;
+        else item.stage = position < index ? t.waiting : t.processing;
         updateRow(item);
       });
       currentIndex = index;
@@ -729,7 +749,9 @@ async function start() {
   countStep("use", name);
   updateAllRows();
   updateState();
-  if (hadFocus) btnCancel.focus();
+  if (hadFocus) btnCancel.focus({ preventScroll: true });
+  // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
+  $("actions").scrollIntoView({ block: "nearest" });
   if (mode().ordered) {
     await combine(name, signal);
     if (combined) finished(1);
@@ -740,7 +762,10 @@ async function start() {
   converting = null;
   updateAllRows();
   updateState();
-  if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
+  if (focusLost) {
+    if (document.body.dataset.state === "done") btnZip.focus();
+    else (btnConvert.disabled && name === "unlock" ? unlockPassword : btnConvert).focus();
+  }
   if (signal.aborted) {
     showToast(t.cancelled);
     countStep("cancel");
@@ -843,6 +868,7 @@ queueList.addEventListener("click", (event) => {
       item.retryable = false;
       updateRow(item);
       updateState();
+      if (currentMode() === "unlock") unlockPassword.focus();
       break;
     case "remove": {
       const losesResult = combined ? !combined.downloaded : hasUnsavedResults([item]);
@@ -912,6 +938,17 @@ dpiSelect.addEventListener("change", saveSettings);
 rangesInput.addEventListener("input", updateState);
 orderInput.addEventListener("input", updateState);
 [numberStart, password, passwordRepeat].forEach((input) => input.addEventListener("input", updateState));
+// Al corregir la contraseña, los que fallaron por ella se pueden volver a intentar.
+unlockPassword.addEventListener("input", () => {
+  if (converting || currentMode() !== "unlock") return;
+  for (const item of items) {
+    if (item.status !== STATUS.ERROR || !item.retryable || !item.meta?.encrypted) continue;
+    requeue(item);
+    item.retryable = false;
+    updateRow(item);
+  }
+  updateState();
+});
 btnConvert.addEventListener("click", start);
 // Cancelar aparece bajo el cursor al convertir: el segundo clic de un doble clic no debe cancelar.
 btnCancel.addEventListener("click", (event) => {

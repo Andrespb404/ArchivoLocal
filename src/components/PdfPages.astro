@@ -23,6 +23,7 @@ const text = ui[lang].pdfOptions;
 
   <section class="preview card" id="previewPanel" aria-label={text.preview}>
     <div class="preview-stage" id="previewStage"></div>
+    <span class="eq preview-eq" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="preview-bar" id="previewBar">
       <button type="button" class="thumb-btn" id="btnPagePrev" aria-label={text.prevPage}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
@@ -99,7 +100,21 @@ const text = ui[lang].pdfOptions;
     display: none;
   }
 
+  .preview-eq {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    color: var(--red-text);
+    animation: fade-in 0.2s 0.3s backwards;
+  }
+
+  .preview-stage:not(:empty) + .preview-eq {
+    display: none;
+  }
+
   .preview {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -272,6 +287,16 @@ const text = ui[lang].pdfOptions;
     .thumb-frame canvas {
       transition: none;
     }
+  }
+
+  .preview-failed {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
   }
 
   .preview-stage canvas {
