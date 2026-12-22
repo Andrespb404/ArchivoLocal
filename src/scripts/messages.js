@@ -374,3 +374,6 @@ const messages = {
 export const messagesFor = (lang) => messages[lang] ?? messages.es;
 // En un worker no hay documento: el idioma llega en el nombre del worker.
 export const t = messagesFor(globalThis.document?.documentElement.lang ?? globalThis.name);
+
+/** Nombre de un mensaje a partir de su texto, u "other" si no es uno fijo. */
+export const messageKey = (text) => Object.keys(t).find((key) => t[key] === text) ?? "other";

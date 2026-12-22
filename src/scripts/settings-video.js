@@ -1,5 +1,6 @@
 // Ajustes de la herramienta de video.
 import { validateFile } from "./audio.js";
+import { countError } from "./counter.js";
 import { t } from "./messages.js";
 import { $, UserError, resetControls, setText, showToast } from "./shared-ui.js";
 
@@ -26,6 +27,11 @@ function setSoundtrack(file) {
   muteCheckbox.dispatchEvent(new Event("change"));
 }
 
+function rejectSoundtrack(message) {
+  showToast(message, "error");
+  countError("reject", message);
+}
+
 // Antes que el editor: cuando este lea los ajustes, ya no debe haber audio nuevo.
 // Con "?." porque la página de audio también carga este módulo, sin estos controles.
 muteCheckbox?.addEventListener("change", () => {
@@ -42,7 +48,7 @@ soundtrackInput?.addEventListener("change", async () => {
   soundtrackInput.value = "";
   if (!file) return;
   const rejection = validateFile(file, "audio");
-  if (rejection) return showToast(rejection, "error");
+  if (rejection) return rejectSoundtrack(rejection);
   // Vale desde ya: si se convierte mientras se comprueba, no debe salir con el sonido anterior.
   setSoundtrack(file);
   $("btnSoundtrackClear").focus();
@@ -57,7 +63,7 @@ soundtrackInput?.addEventListener("change", async () => {
     if (soundtrack?.file !== file) return;
     setSoundtrack(null);
     $("btnSoundtrack").focus();
-    showToast(err instanceof UserError ? err.message : t.unreadable, "error");
+    rejectSoundtrack(err instanceof UserError ? err.message : t.unreadable);
   }
 });
 

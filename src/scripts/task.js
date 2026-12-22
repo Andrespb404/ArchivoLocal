@@ -19,6 +19,22 @@ const DOES = {
 /** ¿Los ajustes hacen de verdad, en todos estos archivos, lo que promete la página? */
 export const doesTask = (task, items, settings, sizeOf) => Boolean(DOES[task]?.(items, settings, sizeOf));
 
+/** Funciones que esta conversión usa de verdad, con los nombres de src/data/steps.js. */
+export function usedFeatures(items, { join, speed = 1, semitones = 0, normalize, fadeIn, fadeOut, mute, rotate, soundtrack }) {
+  const used = {
+    trim: items.some((item) => item.trim),
+    join,
+    speed: speed !== 1,
+    pitch: semitones !== 0,
+    normalize: normalize && !mute,
+    fade: (fadeIn > 0 || fadeOut > 0) && !mute,
+    mute,
+    rotate,
+    soundtrack,
+  };
+  return Object.keys(used).filter((name) => used[name]);
+}
+
 /** Texto del botón: la tarea de la página, si se va a hacer; si no, solo el formato en que se guarda. */
 export function actionLabel(task, tool, items, settings, format, sizeOf) {
   return doesTask(task, items, settings, sizeOf) ? t.taskAction[task](items.length, tool, settings) : t.convertTo(items.length, format);
