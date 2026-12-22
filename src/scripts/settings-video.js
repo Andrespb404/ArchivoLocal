@@ -1,9 +1,10 @@
 // Ajustes de la herramienta de video.
 import { validateFile } from "./audio.js";
 import { t } from "./messages.js";
-import { $, UserError, setText, showToast } from "./shared-ui.js";
+import { $, UserError, resetControls, setText, showToast } from "./shared-ui.js";
 
 const STORE = "audiolocal-video";
+const { preset, task } = $("optionsSection").dataset; // Vacíos en la página general
 const containerRadios = [...document.querySelectorAll('input[name="videoContainer"]')];
 const qualityRadios = [...document.querySelectorAll('input[name="videoQuality"]')];
 const heightSelect = $("videoHeight");
@@ -67,6 +68,10 @@ function checkRadio(radios, value) {
   if (radio) radio.checked = true;
 }
 
+let qualityChosen = false;
+let lowered = false;
+for (const radio of qualityRadios) radio.addEventListener("change", () => (qualityChosen = true));
+
 export const videoSettings = {
   controls: [...containerRadios, ...qualityRadios, heightSelect, rotateSelect, muteCheckbox, ...soundEdits],
 
@@ -84,7 +89,22 @@ export const videoSettings = {
     };
   },
 
+  /** Pasa de Media a Baja, salvo que el usuario ya haya elegido una calidad. */
+  lowerQuality() {
+    if (qualityChosen || checked(qualityRadios) !== "medium") return false;
+    checkRadio(qualityRadios, "low");
+    lowered = true;
+    return true;
+  },
+
+  /** Baja se eligió por un video concreto: con otros archivos se vuelve a Media. */
+  restoreQuality() {
+    if (lowered && !qualityChosen) checkRadio(qualityRadios, "medium");
+    lowered = false;
+  },
+
   save() {
+    if (preset) return; // Lo elegido en la página de una conversión no es una preferencia para las demás.
     const { container, quality, height } = this.get();
     try {
       localStorage.setItem(STORE, JSON.stringify({ container, quality, height }));
@@ -94,8 +114,10 @@ export const videoSettings = {
   },
 
   load() {
+    resetControls(this.controls);
     try {
-      const settings = JSON.parse(localStorage.getItem(STORE));
+      // En la página de una tarea, parte queda bajo "Más opciones": una resolución guardada achicaría el video sin aviso.
+      const settings = !task && JSON.parse(localStorage.getItem(STORE));
       if (settings) {
         checkRadio(containerRadios, settings.container);
         checkRadio(qualityRadios, settings.quality);
@@ -104,15 +126,7 @@ export const videoSettings = {
     } catch (err) {
       console.warn("No se pudieron cargar las preferencias guardadas:", err);
     }
-    // Las páginas por conversión fijan el destino sin tocar las preferencias guardadas.
-    const preset = document.querySelector("[data-preset]")?.dataset;
-    checkRadio(containerRadios, preset?.preset);
-    checkRadio(qualityRadios, preset?.presetQuality);
-    // Fijarlos también evita que el navegador restaure al recargar un giro o un silencio de antes.
-    rotateSelect.value = preset?.presetRotate ?? "0";
-    muteCheckbox.checked = preset?.presetMute !== undefined;
-    normalizeCheckbox.checked = false;
-    fadeInSelect.value = fadeOutSelect.value = "0";
+    checkRadio(containerRadios, preset); // El destino de la página gana a la preferencia
   },
 
   async prepare() {

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PDFDocument, PDFName, PDFString, PDFStream, degrees } from "@cantoo/pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, describeImage, numberPages, numberPlacement, organizePdf, pageOrder, protectPdf, splitPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { canRecompress, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { pageOrder } from "../src/scripts/ranges.js";
 
 /** PDF de prueba: cada página tiene un ancho distinto (100, 200, 300…) para reconocerla después. */
 async function samplePdf(pages) {
@@ -128,6 +129,9 @@ test("solo se recomprimen JPEG de 8 bits en RGB o gris, sin máscaras ni Decode"
   const cmykIcc = context.register(context.stream(new Uint8Array(4), { N: 4 }));
   assert.equal(canRecompress(describeImage(image({ Filter: "DCTDecode", ColorSpace: [PDFName.of("ICCBased"), cmykIcc] }))), false);
 
+  const mask = context.register(context.stream(new Uint8Array(4), { ImageMask: true }));
+  assert.equal(canRecompress(describeImage(image({ Filter: "DCTDecode", ColorSpace: "DeviceRGB", Mask: mask }))), false);
+
   assert.equal(describeImage(context.obj({ Type: "XObject", Subtype: "Form" })), null);
 });
 
@@ -196,4 +200,34 @@ test("si un dibujo usa las imágenes de la página, se conservan todas", async (
   page.node.set(PDFName.of("Contents"), context.register(context.stream("/Marco Do")));
   const [{ blob }] = await splitPdf(new File([await doc.save()], "dibujo.pdf"), [[1]]);
   assert.match(await everythingIn(blob), /interior/);
+});
+
+test("girar sin cambiar el orden conserva los campos del formulario", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([600, 800]);
+  doc.addPage([600, 800]);
+  doc.getForm().createTextField("nombre").addToPage(doc.getPage(0), { x: 10, y: 10 });
+  const file = new File([await doc.save()], "doc.pdf");
+  const { blob } = await organizePdf(file, { pages: [{ page: 1, rotate: 0 }, { page: 2, rotate: 90 }] });
+  const turned = await PDFDocument.load(await blob.arrayBuffer());
+  assert.deepEqual(turned.getPages().map((page) => page.getRotation().angle), [0, 90]);
+  assert.equal(turned.getForm().getFields().length, 1);
+});
+
+test("unir e imágenes a PDF respetan el orden y avisan cuando ya solo falta guardar", async () => {
+  const seen = [];
+  const merged = await mergePdfs([await samplePdf(2), await samplePdf(1)], { onItem: (index) => seen.push(index) });
+  const widths = (await PDFDocument.load(await merged.arrayBuffer())).getPages().map((page) => page.getWidth());
+  assert.deepEqual(widths, [100, 200, 100]);
+  assert.deepEqual(seen, [0, 1, 2]);
+});
+
+test("una foto de celular guardada de lado sale en una página vertical", async () => {
+  // JPG de 40 × 20 con la etiqueta EXIF Orientation = 6: se ve de 20 × 40. pdf-lib solo lee su tamaño.
+  const exif = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+  const frame = [0xff, 0xc0, 0, 17, 8, 0, 20, 0, 40, 3, 1, 17, 0, 2, 17, 0, 3, 17, 0];
+  const photo = new File([Uint8Array.from([0xff, 0xd8, ...exif, ...frame, 0xff, 0xd9])], "foto.jpg", { type: "image/jpeg" });
+  const doc = await PDFDocument.load(await (await imagesToPdf([photo])).arrayBuffer());
+  const { width, height } = doc.getPage(0).getSize();
+  assert.ok(height > width, `${width} × ${height}`);
 });

@@ -1,4 +1,5 @@
 // Una entrada por página de conversión. Cada una necesita contenido propio: evita agregar variantes casi iguales.
+// `task` es lo que la página promete hacer: nombra el panel y el botón, y pone su opción primero.
 // `updated` es la fecha que ve Google en el sitemap: cámbiala solo cuando cambie el contenido de esa página.
 export const conversions = [
   {
@@ -293,6 +294,7 @@ export const conversions = [
     updated: '2026-12-19',
     tool: 'audio',
     format: 'mp3',
+    task: 'trim',
     slugs: { es: 'recortar-audio', en: 'trim-audio' },
     es: {
       name: 'Recortar audio',
@@ -328,6 +330,94 @@ export const conversions = [
         { question: 'Do I lose quality when trimming?', answer: 'With WAV, no. With MP3, OGG or AAC, the section is re-encoded at the quality you choose.' },
         { question: 'Can I trim several files at once?', answer: 'Yes. Each file keeps its own trim: press "Trim" on each one, mark it, then convert them all together.' },
         { question: 'Can I smooth out the start and end?', answer: 'Yes. Under "More options", choose a fade in or fade out: the sound rises or falls gradually instead of starting or stopping abruptly.' },
+      ],
+    },
+  },
+  {
+    id: 'change-pitch',
+    updated: '2026-12-21',
+    tool: 'audio',
+    format: 'mp3',
+    task: 'pitch',
+    slugs: { es: 'cambiar-tono-de-audio', en: 'change-audio-pitch' },
+    es: {
+      name: 'Cambiar tono y velocidad',
+      title: 'Cambiar el tono de una canción gratis | ArchivoLocal',
+      description: 'Sube o baja el tono de un audio hasta 12 semitonos sin cambiar su velocidad, o cambia la velocidad sin mover el tono. Gratis y sin subir el archivo.',
+      h1: 'Cambiar el tono o la velocidad de un audio, gratis',
+      intro: 'Agrega la canción y elige cuántos semitonos subir o bajar en "Tono". Con "Velocidad" la haces más lenta o más rápida sin que cambie el tono. Puedes usar las dos a la vez.',
+      when: [
+        'Una canción te queda muy alta o muy baja para cantarla.',
+        'Quieres practicar un instrumento más lento, pero en la tonalidad original.',
+        'Necesitas pasar una pista a la tonalidad de tu guitarra, tu piano o tu grupo.',
+      ],
+      expect: 'Los cambios pequeños, de 1 a 4 semitonos o entre el 80 % y el 120 % de velocidad, son los que suenan más naturales. Con cambios grandes, las voces y las baterías empiezan a sonar artificiales. Funciona en navegadores actuales, como Chrome o Edge.',
+      faq: [
+        { question: '¿Cuánto es un semitono?', answer: 'La distancia entre dos teclas vecinas del piano, contando las negras. Subir 2 semitonos lleva una canción de Do a Re; subir 12 la lleva a la misma nota, una octava más arriba.' },
+        { question: '¿Puedo oírlo antes de convertir?', answer: 'La velocidad, sí: ya suena en la vista previa. El tono nuevo se oye al convertir, y puedes comparar "Original" y "Convertido" antes de descargarlo.' },
+        { question: '¿Puedo cambiar varias canciones a la vez?', answer: 'Sí. El mismo tono y la misma velocidad se aplican a todos los archivos de la lista.' },
+      ],
+    },
+    en: {
+      name: 'Change pitch and speed',
+      title: 'Change the pitch of a song for free | ArchivoLocal',
+      description: 'Raise or lower an audio file by up to 12 semitones without changing its speed, or change the speed without moving the pitch. Free, with no uploads.',
+      h1: 'Change the pitch or speed of audio, for free',
+      intro: 'Add the song and choose how many semitones to go up or down under "Pitch". Use "Speed" to make it slower or faster without changing the pitch. You can use both at once.',
+      when: [
+        'A song is too high or too low for you to sing.',
+        'You want to practice an instrument at a slower speed, in the original key.',
+        'You need to move a track to the key of your guitar, piano or band.',
+      ],
+      expect: 'Small changes, from 1 to 4 semitones or between 80% and 120% speed, sound the most natural. With large changes, vocals and drums start to sound artificial. It works in current browsers, such as Chrome or Edge.',
+      faq: [
+        { question: 'How much is a semitone?', answer: 'The distance between two neighboring piano keys, counting the black ones. Going up 2 semitones takes a song from C to D; going up 12 takes it to the same note, one octave higher.' },
+        { question: 'Can I hear it before converting?', answer: 'The speed, yes: the preview already plays it. You\'ll hear the new pitch after converting, and you can compare "Original" and "Converted" before downloading.' },
+        { question: 'Can I change several songs at once?', answer: 'Yes. The same pitch and speed apply to every file in the list.' },
+      ],
+    },
+  },
+  {
+    id: 'detect-bpm',
+    updated: '2026-12-21',
+    tool: 'audio',
+    format: 'mp3',
+    task: 'bpm',
+    slugs: { es: 'detectar-bpm', en: 'bpm-detector' },
+    es: {
+      name: 'Detectar BPM',
+      title: 'Detectar los BPM de una canción gratis | ArchivoLocal',
+      description: 'Averigua los BPM aproximados de un MP3, WAV o M4A en tu navegador, y cambia su velocidad si lo necesitas. Gratis y sin subir el archivo.',
+      h1: 'Detectar los BPM de una canción, gratis',
+      intro: 'Agrega la canción: los BPM aproximados aparecen en el editor, junto al tiempo. Si eliges otra velocidad, también verás a cuántos BPM quedaría.',
+      when: [
+        'Vas a mezclar dos canciones y necesitas que lleven el mismo pulso.',
+        'Quieres poner el metrónomo a la velocidad de una canción para practicar.',
+        'Buscas música con un ritmo concreto para correr, bailar o editar un video.',
+      ],
+      expect: 'Funciona mejor con música de batería o base rítmica marcada. Es un cálculo aproximado: a veces da el doble o la mitad de los BPM reales. Si no hay un ritmo claro, como en una voz sola, no se muestra ningún número. Los navegadores antiguos tampoco lo muestran.',
+      faq: [
+        { question: '¿Por qué me da el doble o la mitad?', answer: 'Porque el mismo ritmo se puede contar de las dos formas: una canción de 174 BPM también se puede marcar a 87. Si no coincide con lo que sientes, multiplícalo o divídelo por dos.' },
+        { question: '¿Qué parte de la canción analiza?', answer: 'Hasta 90 segundos del centro, porque el inicio y el final muchas veces no tienen batería. Si el ritmo cambia a mitad de canción, el número puede no valer para toda.' },
+        { question: '¿Cómo llevo una canción a otros BPM?', answer: 'Elige una velocidad distinta: verás el resultado, por ejemplo "120 BPM → 126". Conviértela y se guarda a esa velocidad, sin cambiar el tono.' },
+      ],
+    },
+    en: {
+      name: 'BPM detector',
+      title: 'Find the BPM of a song for free | ArchivoLocal',
+      description: 'Find the approximate BPM of an MP3, WAV or M4A in your browser, and change its speed if you need to. Free, with no file uploads.',
+      h1: 'Find the BPM of a song, for free',
+      intro: 'Add the song: its approximate BPM appears in the editor, next to the time. If you choose another speed, you\'ll also see the BPM it would end up at.',
+      when: [
+        'You\'re mixing two songs and need them to share the same beat.',
+        'You want to set your metronome to a song\'s speed to practice.',
+        'You\'re looking for music with a certain rhythm for running, dancing or editing a video.',
+      ],
+      expect: 'It works best with music that has drums or a steady beat. It\'s an approximate calculation: sometimes it gives double or half the real BPM. If there\'s no clear rhythm, as with a voice on its own, no number is shown. Older browsers don\'t show it either.',
+      faq: [
+        { question: 'Why do I get double or half?', answer: 'Because the same rhythm can be counted both ways: a 174 BPM song can also be counted at 87. If it doesn\'t match what you feel, multiply or divide it by two.' },
+        { question: 'Which part of the song does it analyze?', answer: 'Up to 90 seconds from the middle, because the start and the end often have no drums. If the rhythm changes halfway through, the number may not apply to the whole song.' },
+        { question: 'How do I move a song to a different BPM?', answer: 'Choose a different speed: you\'ll see the result, for example "120 BPM → 126". Convert it and it\'s saved at that speed, with the same pitch.' },
       ],
     },
   },
@@ -377,7 +467,7 @@ export const conversions = [
     updated: '2026-12-18',
     tool: 'audio',
     format: 'mp3',
-    join: true,
+    task: 'join',
     slugs: { es: 'unir-audio', en: 'join-audio' },
     es: {
       name: 'Unir audios',
@@ -501,6 +591,7 @@ export const conversions = [
     updated: '2026-11-06',
     tool: 'video',
     format: 'mp4',
+    task: 'compress',
     quality: 'medium',
     slugs: { es: 'comprimir-video', en: 'compress-video' },
     es: {
@@ -543,6 +634,7 @@ export const conversions = [
     updated: '2026-12-19',
     tool: 'video',
     format: 'mp4',
+    task: 'trim',
     quality: 'same',
     slugs: { es: 'recortar-video', en: 'trim-video' },
     es: {
@@ -585,6 +677,7 @@ export const conversions = [
     updated: '2026-11-10',
     tool: 'video',
     format: 'mp4',
+    task: 'compress',
     quality: 'medium',
     slugs: { es: 'comprimir-video-para-whatsapp', en: 'compress-video-for-whatsapp' },
     es: {
@@ -627,6 +720,7 @@ export const conversions = [
     updated: '2026-11-10',
     tool: 'video',
     format: 'mp4',
+    task: 'compress',
     quality: 'low',
     slugs: { es: 'comprimir-video-para-correo', en: 'compress-video-for-email' },
     es: {
@@ -669,8 +763,8 @@ export const conversions = [
     updated: '2026-12-18',
     tool: 'video',
     format: 'mp4',
+    task: 'mute',
     quality: 'same',
-    mute: true,
     slugs: { es: 'quitar-audio-de-video', en: 'remove-audio-from-video' },
     es: {
       name: 'Quitar audio de un video',
@@ -712,6 +806,7 @@ export const conversions = [
     updated: '2026-12-18',
     tool: 'video',
     format: 'mp4',
+    task: 'rotate',
     quality: 'same',
     rotate: 90,
     slugs: { es: 'rotar-video', en: 'rotate-video' },
@@ -752,7 +847,7 @@ export const conversions = [
   },
   {
     id: 'pdf-jpg',
-    updated: '2026-11-06',
+    updated: '2026-12-21',
     tool: 'pdf',
     format: 'to-images',
     slugs: { es: 'pdf-a-jpg', en: 'pdf-to-jpg' },
@@ -770,7 +865,7 @@ export const conversions = [
       expect: '150 ppp suele alcanzar para pantalla, y 300 ppp conviene para imprimir, aunque genera archivos más pesados. JPG ocupa menos; PNG conserva mejor el texto y las líneas finas.',
       faq: [
         { question: '¿Cómo descargo todas las páginas?', answer: 'Si el PDF tiene varias páginas, se descargan juntas en un ZIP, con un archivo numerado por página.' },
-        { question: '¿Funciona con PDF con contraseña?', answer: 'No. Si el PDF tiene contraseña verás un aviso. Si tienes derecho a hacerlo, quítala primero con el programa en el que puedas abrirlo.' },
+        { question: '¿Funciona con PDF con contraseña?', answer: 'No. Si pide contraseña para abrirse verás un aviso: quítala primero con la herramienta Desbloquear. Si solo tiene restricciones, como no poder imprimir, se convierte igual.' },
       ],
     },
     en: {
@@ -787,13 +882,13 @@ export const conversions = [
       expect: '150 DPI is usually enough for screens, and 300 DPI is better for printing, though files get heavier. JPG is smaller; PNG keeps text and thin lines sharper.',
       faq: [
         { question: 'How do I download all the pages?', answer: 'If the PDF has several pages, they download together in a ZIP, with one numbered file per page.' },
-        { question: 'Does it work with password-protected PDFs?', answer: 'No. If the PDF has a password, you will see a notice. If you have the right to do so, remove it first in a program that can open it.' },
+        { question: 'Does it work with password-protected PDFs?', answer: 'No. If it asks for a password to open, you will see a notice: remove it first with the Unlock tool. If it only has restrictions, such as no printing, it converts just the same.' },
       ],
     },
   },
   {
     id: 'jpg-pdf',
-    updated: '2026-11-06',
+    updated: '2026-12-21',
     tool: 'pdf',
     format: 'from-images',
     slugs: { es: 'jpg-a-pdf', en: 'jpg-to-pdf' },
@@ -810,7 +905,7 @@ export const conversions = [
       ],
       expect: 'Cada imagen ocupa una página A4 según su orientación, sin agrandarse ni deformarse. El tamaño del PDF depende de tus imágenes, porque se incluyen sin recomprimir.',
       faq: [
-        { question: '¿Puedo cambiar el orden de las imágenes?', answer: 'Sí. Usa el botón "Subir" en la lista antes de crear el PDF.' },
+        { question: '¿Puedo cambiar el orden de las imágenes?', answer: 'Sí. Usa el botón "Mover arriba" en la lista antes de crear el PDF.' },
         { question: '¿Qué formatos de imagen admite?', answer: 'JPG y PNG.' },
       ],
     },
@@ -834,7 +929,7 @@ export const conversions = [
   },
   {
     id: 'merge-pdf',
-    updated: '2026-11-06',
+    updated: '2026-12-21',
     tool: 'pdf',
     format: 'merge',
     slugs: { es: 'unir-pdf', en: 'merge-pdf' },
@@ -849,9 +944,9 @@ export const conversions = [
         'Quieres juntar facturas o comprobantes de un mismo trámite.',
         'Escaneaste un documento en partes y necesitas reunirlo.',
       ],
-      expect: 'Las páginas se copian tal como están, sin perder calidad. Los PDF con contraseña no se pueden unir: verás cuál es para quitarlo o desbloquearlo primero.',
+      expect: 'Las páginas se copian tal como están, sin perder calidad. Los marcadores, los campos para rellenar y las capas no se conservan. Los PDF con contraseña no se pueden unir: verás cuál es para quitarlo o desbloquearlo primero.',
       faq: [
-        { question: '¿Puedo elegir el orden?', answer: 'Sí. Usa el botón "Subir" en la lista antes de unir.' },
+        { question: '¿Puedo elegir el orden?', answer: 'Sí. Usa el botón "Mover arriba" en la lista antes de unir.' },
         { question: '¿Se pierde calidad al unir?', answer: 'No. Las páginas se copian sin volver a procesar su contenido.' },
       ],
     },
@@ -866,7 +961,7 @@ export const conversions = [
         'You want to group invoices or receipts for the same case.',
         'You scanned a document in parts and need to put it back together.',
       ],
-      expect: 'Pages are copied as they are, with no quality loss. Password-protected PDFs can\'t be merged: you will see which one it is so you can remove or unlock it first.',
+      expect: 'Pages are copied as they are, with no quality loss. Bookmarks, form fields and layers aren\'t kept. Password-protected PDFs can\'t be merged: you will see which one it is so you can remove or unlock it first.',
       faq: [
         { question: 'Can I choose the order?', answer: 'Yes. Use the "Move up" button in the list before merging.' },
         { question: 'Do I lose quality when merging?', answer: 'No. Pages are copied without reprocessing their content.' },
@@ -875,7 +970,7 @@ export const conversions = [
   },
   {
     id: 'split-pdf',
-    updated: '2026-11-06',
+    updated: '2026-12-21',
     tool: 'pdf',
     format: 'split',
     slugs: { es: 'dividir-pdf', en: 'split-pdf' },
@@ -890,7 +985,7 @@ export const conversions = [
         'Un PDF supera el tamaño que acepta un trámite o un correo.',
         'Quieres separar un archivo escaneado en varios documentos.',
       ],
-      expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad.',
+      expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad, pero los marcadores, los campos para rellenar y las capas no se conservan.',
       faq: [
         { question: '¿Cómo escribo los rangos?', answer: 'Sepáralos con comas: "1-3, 5, 8-10" crea tres archivos. Déjalo vacío para obtener un archivo por página.' },
         { question: '¿Se modifica mi PDF original?', answer: 'No. Se crean archivos nuevos y el original no cambia.' },
@@ -907,7 +1002,7 @@ export const conversions = [
         'A PDF is over the size a form or email accepts.',
         'You want to separate a scanned file into several documents.',
       ],
-      expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss.',
+      expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss, but bookmarks, form fields and layers aren\'t kept.',
       faq: [
         { question: 'How do I write the ranges?', answer: 'Separate them with commas: "1-3, 5, 8-10" creates three files. Leave it empty to get one file per page.' },
         { question: 'Is my original PDF changed?', answer: 'No. New files are created and the original stays the same.' },
@@ -960,6 +1055,7 @@ export const conversions = [
     updated: '2026-12-19',
     tool: 'pdf',
     format: 'organize',
+    task: 'rotate',
     slugs: { es: 'rotar-pdf', en: 'rotate-pdf' },
     es: {
       name: 'Girar PDF',
@@ -998,7 +1094,7 @@ export const conversions = [
   },
   {
     id: 'organize-pdf',
-    updated: '2026-12-19',
+    updated: '2026-12-21',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'ordenar-pdf', en: 'organize-pdf' },
@@ -1013,7 +1109,7 @@ export const conversions = [
         'Quieres quitar páginas en blanco o que sobran.',
         'Necesitas poner una portada o un anexo en otro lugar.',
       ],
-      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime.',
+      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime. Si cambias el orden o quitas páginas, los marcadores, los campos para rellenar y las capas no se conservan.',
       faq: [
         { question: '¿Cómo quito una página?', answer: 'Pulsa el botón de quitar en su miniatura. Si te equivocas, "Restablecer" devuelve todas las páginas.' },
         { question: '¿Puedo mover las páginas arrastrándolas?', answer: 'Sí, con el mouse. En el celular o con el teclado, usa los botones de mover de cada miniatura.' },
@@ -1030,7 +1126,7 @@ export const conversions = [
         'You want to remove blank or unneeded pages.',
         'You need to move a cover or an appendix.',
       ],
-      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed.',
+      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed. If you reorder or remove pages, bookmarks, form fields and layers aren\'t kept.',
       faq: [
         { question: 'How do I remove a page?', answer: 'Press the remove button on its thumbnail. If you make a mistake, "Reset" brings every page back.' },
         { question: 'Can I drag the pages to move them?', answer: 'Yes, with a mouse. On a phone or with the keyboard, use the move buttons on each thumbnail.' },

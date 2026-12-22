@@ -17,3 +17,9 @@ export function parseRanges(text, pageCount) {
   }
   return ranges;
 }
+
+/** Páginas en el orden pedido ("3, 1-2"), o todas si el texto está vacío. null si no es válido para ese PDF. */
+export const pageOrder = (text, pageCount) => parseRanges(text, pageCount)?.flat() ?? null;
+
+/** Nombre del archivo sin extensión, para los que se crean a partir de él. */
+export const baseName = (name) => name.replace(/\.[^/.]+$/, "").replace(/[/\\]/g, "_");

@@ -9,7 +9,7 @@ const pdfjsAssets = {
       const from = 'node_modules/pdfjs-dist';
       for (const folder of ['standard_fonts', 'cmaps']) cpSync(`${from}/${folder}`, `public/pdfjs/${folder}`, { recursive: true });
       mkdirSync('public/pdfjs/wasm', { recursive: true });
-      // Sin WASM para no abrir la CSP: solo hacen falta los decodificadores en JavaScript.
+      // Sin WASM: bastan los decodificadores en JavaScript.
       for (const file of readdirSync(`${from}/wasm`).filter((name) => name.endsWith('_nowasm_fallback.js'))) {
         cpSync(`${from}/wasm/${file}`, `public/pdfjs/wasm/${file}`);
       }

@@ -57,7 +57,7 @@ export function saveFile(blob, name) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
   setTimeout(inviteToDonate, DONATE_DELAY_MS);
 }
 
@@ -159,6 +159,44 @@ export function bindFilePicker(onFiles, dropText) {
     if (files) onFiles(files);
     else if (files === undefined) showToast(t.filesLost, "warning");
   });
+}
+
+/** Le pasa un trabajo a un worker y espera su resultado. Cancelar lo termina, aunque esté a mitad. */
+export function runWorker(worker, job, { onItem = () => {}, onProgress = () => {}, signal } = {}, failure = t.conversionFailed) {
+  return new Promise((resolve, reject) => {
+    const finish = () => {
+      signal?.removeEventListener("abort", stop);
+      worker.terminate();
+    };
+    const stop = () => {
+      finish();
+      reject(signal.reason);
+    };
+    signal?.addEventListener("abort", stop, { once: true });
+    worker.onmessage = ({ data }) => {
+      if (data.type === "item") onItem(data.index);
+      else if (data.type === "progress") onProgress(data.value, data.stage);
+      else {
+        finish();
+        if (data.type === "done") resolve(data.result);
+        else reject(new UserError(data.message ?? failure));
+      }
+    };
+    worker.onerror = (event) => {
+      console.error(event.message);
+      finish();
+      reject(new UserError(event.message ? t.outOfMemory : t.reloadNeeded)); // Sin mensaje, el archivo del worker no cargó
+    };
+    worker.postMessage(job);
+  });
+}
+
+/** Vuelve los controles a como vienen en la página: el navegador puede restaurar los de antes al recargar. */
+export function resetControls(controls) {
+  for (const control of controls) {
+    if (control.tagName === "SELECT") control.value = ([...control.options].find((option) => option.defaultSelected) ?? control.options[0]).value;
+    else control.checked = control.defaultChecked;
+  }
 }
 
 /** Error cuyo texto ya está pensado para mostrarse al usuario. */

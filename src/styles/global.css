@@ -34,7 +34,6 @@
   --lift: -2px;
   --press: 0.98;
   --pop: 1.012;
-  --slide: 100%;
   --seg-speed: 0.3s;
   --eq-animation: eq;
 }
@@ -46,7 +45,6 @@
     --lift: 0px;
     --press: 1;
     --pop: 1;
-    --slide: 0%;
     --seg-speed: 0s;
     --eq-animation: eq-soft;
   }
@@ -152,13 +150,6 @@ input:disabled {
 @keyframes fade-in {
   from {
     opacity: 0;
-  }
-}
-
-@keyframes slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(var(--slide));
   }
 }
 
@@ -736,6 +727,35 @@ body.drag-over:not([data-state="empty"]):lang(en)::after {
   font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* Lo que va a pasar con el archivo en la página de una tarea. */
+.task-lead {
+  margin-top: 6px;
+  color: var(--text);
+}
+
+/* Los BPM son el resultado de su página. */
+[data-task="bpm"] .task-lead {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.save-as {
+  display: block;
+  margin-top: 16px;
+}
+
+.save-as + .seg {
+  margin-top: 6px;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .note {

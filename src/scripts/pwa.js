@@ -19,8 +19,15 @@ async function cacheSite() {
     // Solo archivos del sitio: las peticiones de Vercel Analytics no se pueden guardar y harían fallar todo el resultado.
     if (url.origin === location.origin && /^\/(_astro|js|assets|pdfjs)\//.test(url.pathname)) urls.add(url.pathname);
   }
+  const stored = new Set();
+  /** Guarda la respuesta que se lee, para no pedirla dos veces. */
+  const read = async (url) => {
+    const response = await fetch(url);
+    if (response.ok) await cache.put(url, response.clone()).then(() => stored.add(url), console.warn);
+    return response.text();
+  };
   for (const page of pages) {
-    const html = await (await fetch(page)).text();
+    const html = await read(page);
     for (const [asset] of html.matchAll(/\/(?:_astro|js)\/[^"'\s)]+/g)) urls.add(asset);
   }
   // Los scripts se dividen en partes que el HTML no nombra: hay que seguir lo que referencian.
@@ -28,7 +35,7 @@ async function cacheSite() {
   // "./pdf.worker.mjs", que no existe.
   const pending = [...urls].filter((url) => url.endsWith(".js") && url.startsWith("/_astro/"));
   for (const script of pending) {
-    const code = await (await fetch(script)).text();
+    const code = await read(script);
     for (const [, file] of code.matchAll(/["'`](?:\.\/|\/?_astro\/)([^"'`/]+[.-][\w-]{8}\.m?js)["'`]/g)) {
       const chunk = `/_astro/${file}`;
       if (!urls.has(chunk)) {
@@ -38,7 +45,7 @@ async function cacheSite() {
     }
   }
 
-  await Promise.allSettled([...urls].map((url) => cache.add(url)));
+  await Promise.allSettled([...urls].filter((url) => !stored.has(url)).map((url) => cache.add(url)));
 
   // Los assets llevan un hash: los que ya no existen en el servidor son de versiones anteriores.
   // No se borran por no estar en la lista, porque los de video y PDF se guardan al abrir esas herramientas.

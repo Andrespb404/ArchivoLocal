@@ -22,6 +22,7 @@ const text = ui[lang].player;
       <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"></path></svg>
     </button>
     <p class="time"><span class="time-now" id="playerCurrent">0:00.0</span> / <span id="playerTotal">0:00</span></p>
+    {tool === 'audio' && <p class="bpm" id="playerBpm" hidden></p>}
     <div class="info">
       <p class="name" id="playerName"></p>
       <p class="meta" id="playerMeta"></p>
@@ -166,6 +167,13 @@ const text = ui[lang].player;
   .audio .time-now {
     font-size: 2rem;
     letter-spacing: -0.02em;
+  }
+
+  .bpm {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .info {

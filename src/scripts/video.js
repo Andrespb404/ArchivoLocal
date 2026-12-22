@@ -24,9 +24,10 @@ import {
   getFirstEncodableVideoCodec,
 } from "mediabunny";
 import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate, wavData, wavHeader } from "./audio.js";
+import { estimateBpm, onsetMeter } from "./bpm.js";
 import { PART_SIZE, writeAt } from "./blob-parts.js";
 import { t } from "./messages.js";
-import { UserError } from "./shared-ui.js";
+import { UserError, runWorker } from "./shared-ui.js";
 import { addPeaks } from "./timeline.js";
 
 const QUALITIES = { high: QUALITY_HIGH, medium: QUALITY_MEDIUM, low: QUALITY_LOW };
@@ -67,7 +68,21 @@ export async function availableContainers() {
   return result;
 }
 
-/** Datos del archivo sin decodificarlo: duración, tamaño de imagen y pistas. */
+/** Frecuencia real del audio. En HE-AAC, el archivo declara la mitad de la que entrega el decodificador. */
+async function decodedSampleRate(track) {
+  if ((await track.getCodec()) !== "aac") return track.sampleRate;
+  try {
+    for await (const sample of new AudioSampleSink(track).samples()) {
+      sample.close();
+      return sample.sampleRate;
+    }
+  } catch (err) {
+    console.warn(err);
+  }
+  return track.sampleRate;
+}
+
+/** Datos del archivo sin convertirlo: duración, tamaño de imagen y pistas. */
 export async function probeMedia(file, tool) {
   const input = openInput(file);
   try {
@@ -87,7 +102,7 @@ export async function probeMedia(file, tool) {
       duration: await input.computeDuration(),
       width: videoTrack?.displayWidth,
       height: videoTrack?.displayHeight,
-      sampleRate: audioTrack?.sampleRate,
+      sampleRate: tool === "audio" ? await decodedSampleRate(audioTrack) : audioTrack?.sampleRate,
       channels: audioTrack?.numberOfChannels,
     };
   } finally {
@@ -100,6 +115,39 @@ export async function sourceSampleRate(file) {
   const input = openInput(file);
   try {
     return (await input.getPrimaryAudioTrack())?.sampleRate;
+  } finally {
+    input.dispose();
+  }
+}
+
+const BPM_SECONDS = 90;
+
+/** Pulso aproximado, medido en el centro del audio: el inicio y el final suelen no tener ritmo. */
+export async function readBpm(blob, signal) {
+  const input = openInput(blob);
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !(await track.canDecode())) return null;
+    const from = Math.max(0, ((await input.computeDuration()) - BPM_SECONDS) / 2);
+    let meter;
+    let lastPause = performance.now();
+    for await (const sample of new AudioSampleSink(track).samples(from, from + BPM_SECONDS)) {
+      if (signal.aborted) return void sample.close();
+      meter ??= onsetMeter(sample.sampleRate); // En HE-AAC, la pista declara la mitad de lo que entrega
+      const mono = new Float32Array(sample.numberOfFrames);
+      const plane = new Float32Array(sample.numberOfFrames);
+      for (let planeIndex = 0; planeIndex < sample.numberOfChannels; planeIndex++) {
+        sample.copyTo(plane, { planeIndex, format: "f32-planar" });
+        for (let i = 0; i < mono.length; i++) mono[i] += plane[i] / sample.numberOfChannels;
+      }
+      sample.close();
+      meter.add(mono);
+      if (performance.now() - lastPause > REDRAW_MS) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        lastPause = performance.now();
+      }
+    }
+    return meter ? estimateBpm(meter) : null;
   } finally {
     input.dispose();
   }
@@ -241,8 +289,11 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     if (sound && (settings.normalize || settings.fadeIn > 0 || settings.fadeOut > 0)) {
       const codec = audio.codec ?? (await getFirstEncodableAudioCodec(container.audio));
       if (codec && (await sound.canDecode())) {
-        const duration = soundTrim ? soundTrim.end - soundTrim.start : total;
-        const gain = settings.normalize ? await findPeak(sound, onProgress, duration, signal, soundTrim) : 1;
+        // Los fundidos terminan donde acaba el sonido, que puede durar menos que la imagen.
+        const from = soundTrim?.start ?? Math.max(0, await input.getFirstTimestamp([track, sound]));
+        const span = { start: from, end: Math.max(from, Math.min(soundTrim?.end ?? Infinity, await sound.computeDuration())) };
+        const duration = span.end - span.start;
+        const gain = settings.normalize ? await findPeak(sound, { onProgress, signal, trim: span }) : 1;
         if (settings.normalize) start = 30;
         if (gain !== 1 || settings.fadeIn > 0 || settings.fadeOut > 0) {
           const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
@@ -274,16 +325,38 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
   }
 }
 
-/** Mayor valor absoluto del audio (o del fragmento recortado), para normalizar sin cargar el archivo en memoria. */
-async function findPeak(track, onProgress, duration, signal, trim) {
+const SAMPLE_SECONDS = 2; // Lo mismo que separa dos fotogramas completos: cada trozo trae uno, como el resultado
+/** Peso aproximado del resultado. Depende de lo que se ve, así que se mide: convierte tres trozos y calcula el total. */
+export async function estimateVideoBytes(file, settings, duration, signal) {
+  const { start, end } = settings.trim ?? { start: 0, end: duration };
+  const span = Math.min(SAMPLE_SECONDS, (end - start) / 3);
+  let bytes = 0;
+  for (const place of [0.1, 0.5, 0.9]) {
+    const from = start + place * (end - start - span);
+    const sample = { ...settings, soundtrack: null, normalize: false, fadeIn: 0, fadeOut: 0, trim: { start: from, end: from + span } };
+    bytes += (await convertVideo(file, sample, { signal })).blob.size;
+  }
+  return (bytes / (3 * span)) * (end - start);
+}
+
+/**
+ * Cuánto subir el volumen para normalizar un fragmento, sin cargar el archivo en memoria.
+ * En mono se mide la mezcla de los dos lados, que es lo que se va a guardar.
+ * shortcut: de un 5.1 se mide cada canal y no la mezcla, que puede quedar más alta; mezclar aquí si alguien lo nota.
+ */
+async function findPeak(track, { onProgress, signal, trim, channels }) {
   let peak = 0;
-  for await (const sample of new AudioSampleSink(track).samples(trim?.start, trim?.end)) {
-    for (let plane = 0; plane < sample.numberOfChannels; plane++) {
+  for await (const sample of new AudioSampleSink(track).samples(trim.start, trim.end)) {
+    const planes = Array.from({ length: sample.numberOfChannels }, (_, planeIndex) => {
       const data = new Float32Array(sample.numberOfFrames);
-      sample.copyTo(data, { planeIndex: plane, format: "f32-planar" });
-      for (const value of data) peak = Math.max(peak, Math.abs(value));
-    }
-    onProgress(Math.round(((sample.timestamp - (trim?.start ?? 0)) / duration) * 30), t.normalizing);
+      sample.copyTo(data, { planeIndex, format: "f32-planar" });
+      return data;
+    });
+    if (channels === 1 && planes.length === 2) {
+      const [left, right] = planes;
+      for (let i = 0; i < left.length; i++) peak = Math.max(peak, Math.abs(left[i] + right[i]) / 2);
+    } else for (const data of planes) for (const value of data) peak = Math.max(peak, Math.abs(value));
+    onProgress(Math.max(0, Math.round(((sample.timestamp - trim.start) / (trim.end - trim.start)) * 30)), t.normalizing);
     sample.close();
     signal?.throwIfAborted();
   }
@@ -313,11 +386,10 @@ function applyGain(sample, gain, fade) {
 
 /** MP3 por partes con lamejs: el audio nunca se carga completo en memoria. */
 async function encodeTrackToMp3(track, { channels, bitrate, gain, fade, duration, start, onProgress, signal, trim }) {
-  const encoder = mp3StreamEncoder(channels, track.sampleRate, bitrate);
-  const from = trim?.start ?? 0;
-  const to = trim?.end ?? Infinity;
+  let encoder = null; // Con la frecuencia que entrega el decodificador, que no siempre es la que declara el archivo
+  const { start: from, end: to } = trim;
   let lastPause = performance.now();
-  for await (const sample of new AudioSampleSink(track).samples(trim?.start, trim?.end)) {
+  for await (const sample of new AudioSampleSink(track).samples(from, to)) {
     // Los fragmentos del archivo no coinciden con el recorte: se descarta lo que cae fuera, muestra a muestra.
     const first = Math.max(0, Math.round((from - sample.timestamp) * sample.sampleRate));
     const last = Math.min(sample.numberOfFrames, Math.round((to - sample.timestamp) * sample.sampleRate));
@@ -338,6 +410,7 @@ async function encodeTrackToMp3(track, { channels, bitrate, gain, fade, duration
       left = left.map((value, i) => (value + right[i]) / 2);
       right = left;
     }
+    encoder ??= mp3StreamEncoder(channels, sample.sampleRate, bitrate);
     encoder.push(left, right, gain);
     onProgress(Math.min(99, Math.round(start + ((sample.timestamp - from) / duration) * (99 - start))), t.encoding("MP3"));
     sample.close();
@@ -348,7 +421,7 @@ async function encodeTrackToMp3(track, { channels, bitrate, gain, fade, duration
       lastPause = performance.now();
     }
   }
-  return encoder.finish();
+  return (encoder ?? mp3StreamEncoder(channels, track.sampleRate, bitrate)).finish();
 }
 
 /**
@@ -386,17 +459,27 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
     const formatInfo = FORMAT_MAP[settings.format] ?? FORMAT_MAP.mp3_256;
     const track = await input.getPrimaryAudioTrack();
     if (!track) throw new UserError(t.noAudioTrack);
+    if (changesTempo(settings)) {
+      // `raw` son etiquetas en el formato de origen: no valen en el de salida.
+      const { raw: _raw, ...tags } = await input.getMetadataTags();
+      if (tags.beatsPerMinute) tags.beatsPerMinute = Math.max(1, Math.round(tags.beatsPerMinute * settings.speed));
+      return await joinAudio([{ file, trim: settings.trim, sampleRate: await decodedSampleRate(track) }], { ...settings, tags }, { onProgress, signal });
+    }
     const { trim } = settings;
-    const duration = trim ? trim.end - trim.start : await input.computeDuration();
+    // Un .ts o un .mkv no siempre empieza en cero: los fundidos se cuentan desde donde empieza el audio.
+    const span = trim ?? { start: Math.max(0, await track.getFirstTimestamp()), end: await track.computeDuration() };
+    const duration = span.end - span.start;
     const trimOption = trim ? { trim } : {};
     const report = { onProgress, signal };
     const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
 
-    onProgress(2, t.extracting);
-    const gain = settings.normalize ? await findPeak(track, onProgress, duration, signal, trim) : 1;
-    const start = settings.normalize ? 30 : 0;
-    const rate = targetSampleRate(settings, track.sampleRate, formatInfo);
+    const sourceRate = await decodedSampleRate(track);
+    const rate = targetSampleRate(settings, sourceRate, formatInfo);
     const channels = settings.channels;
+    if (formatInfo.type === "wav" && duration * rate * channels * 2 > WAV_MAX_DATA) throw new UserError(t.joinTooLong);
+    onProgress(2, t.extracting);
+    const gain = settings.normalize ? await findPeak(track, { onProgress, signal, trim: span, channels }) : 1;
+    const start = settings.normalize ? 30 : 0;
     // Opus siempre trabaja a 48 kHz.
     const result = { ext: formatInfo.ext, format: formatLabel(formatInfo), sampleRate: formatInfo.type === "ogg" ? 48000 : rate, channels };
 
@@ -404,9 +487,9 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
       // Con otra frecuencia o con más de dos canales (5.1), primero pasa a WAV: lamejs solo recibe el audio
       // ya en su frecuencia final, y tomar dos canales de un 5.1 dejaría fuera la voz, que va en el central.
       let source = track;
-      if (rate !== track.sampleRate || track.numberOfChannels > 2) {
+      if (rate !== sourceRate || track.numberOfChannels > 2) {
         const { blob } = await runConversion(
-          { input, format: new WavOutputFormat(), video: { discard: true }, audio: { sampleRate: rate, numberOfChannels: channels }, ...trimOption },
+          { input, format: new WavOutputFormat({ large: true }), video: { discard: true }, audio: { sampleRate: rate, numberOfChannels: channels }, ...trimOption },
           "audio/wav",
           { onProgress: (progress, stage) => onProgress(Math.round(progress / 2), stage), signal, start },
           t.resampling,
@@ -414,10 +497,14 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
         pcmInput = openInput(blob);
         source = await pcmInput.getPrimaryAudioTrack();
       }
-      // El WAV intermedio ya sale recortado: solo hay que recortar al leer directo del original.
-      const mp3 = await encodeTrackToMp3(source, { channels, bitrate: formatInfo.bitrate, gain, fade, duration, start: Math.max(start, source === track ? 0 : 50), onProgress, signal, trim: source === track ? trim : null });
+      const mp3 = await encodeTrackToMp3(source, {
+        channels, bitrate: formatInfo.bitrate, gain, fade, duration, onProgress, signal,
+        start: Math.max(start, source === track ? 0 : 50),
+        // Sin recorte se lee hasta el final: la duración puede no contar el último paquete. El WAV intermedio ya sale recortado.
+        trim: source === track ? (trim ?? { start: span.start, end: Infinity }) : { start: 0, end: Infinity },
+      });
       // `raw` son etiquetas en el formato de origen (por ejemplo, de FLAC): no valen para ID3.
-      const { raw: _raw, ...tags } = await input.getMetadataTags();
+      const { raw: _raw, ...tags } = settings.tags ?? (await input.getMetadataTags());
       return { ...result, blob: await tagMp3(mp3, tags) };
     }
 
@@ -441,7 +528,7 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
       mime = "audio/mp4";
       audio.codec = "aac";
     }
-    const { blob } = await runConversion({ input, format, video: { discard: true }, audio, ...trimOption }, mime, { ...report, start }, t.extracting);
+    const { blob } = await runConversion({ input, format, video: { discard: true }, audio, tags: settings.tags, ...trimOption }, mime, { ...report, start }, t.extracting);
     return { ...result, blob };
   } catch (err) {
     if (signal?.aborted) throw err;
@@ -451,6 +538,9 @@ export async function extractAudio(file, settings, { onProgress = () => {}, sign
     pcmInput?.dispose();
   }
 }
+
+/** Velocidad o tono distintos de los originales. */
+export const changesTempo = ({ speed = 1, semitones = 0 }) => speed !== 1 || semitones !== 0;
 
 const WAV_MAX_DATA = 0xffffffff - 36; // Un WAV normal guarda su tamaño en 32 bits: unas 6 horas en estéreo a 48 kHz
 
@@ -463,25 +553,28 @@ export async function joinAudio(parts, settings, { onItem = () => {}, onProgress
   const formatInfo = FORMAT_MAP[settings.format] ?? FORMAT_MAP.mp3_256;
   const rate = targetSampleRate(settings, Math.max(...parts.map((part) => part.sampleRate || 48000)), formatInfo);
   const channels = settings.channels;
+  const alone = parts.length === 1; // Un solo archivo que cambia de velocidad o tono: el progreso no debe reiniciarse
+  const span = (from, to) => (value, stage) => onProgress(Math.round(from + ((to - from) * value) / 100), stage);
   const pieces = [];
   for (const [index, part] of parts.entries()) {
     onItem(index);
     const input = openInput(part.file);
     try {
-      const { blob } = await runConversion(
-        {
-          input,
-          format: new WavOutputFormat(),
-          video: { discard: true },
-          audio: { codec: "pcm-s16", sampleRate: rate, numberOfChannels: channels },
-          tags: {},
-          ...(part.trim ? { trim: part.trim } : {}),
-        },
-        "audio/wav",
-        { onProgress, signal },
-        t.extracting,
-      );
-      const piece = await wavData(blob);
+      const toWav = (source, trim) =>
+        runConversion(
+          { input: source, format: new WavOutputFormat({ large: true }), video: { discard: true }, audio: { codec: "pcm-s16", sampleRate: rate, numberOfChannels: channels }, tags: {}, ...trim },
+          "audio/wav",
+          { onProgress: alone ? span(0, 30) : onProgress, signal },
+          t.extracting,
+        );
+      let { blob } = await toWav(input, part.trim && { trim: part.trim });
+      let piece = await wavData(blob);
+      if (piece.sampleRate !== rate) {
+        // Un HE-AAC que declara justo la frecuencia pedida sale al doble, sin remuestrear: el WAV ya declara la verdadera.
+        const wav = openInput(blob);
+        ({ blob } = await toWav(wav).finally(() => wav.dispose()));
+        piece = await wavData(blob);
+      }
       if (piece.bits !== 16 || piece.channels !== channels || piece.sampleRate !== rate) throw new Error(`WAV inesperado: ${JSON.stringify(piece)}`);
       pieces.push(blob.slice(piece.offset, piece.offset + piece.length));
     } catch (err) {
@@ -492,8 +585,17 @@ export async function joinAudio(parts, settings, { onItem = () => {}, onProgress
     }
   }
   onItem(parts.length);
-  const bytes = pieces.reduce((sum, piece) => sum + piece.size, 0);
-  if (bytes > WAV_MAX_DATA) throw new UserError(t.joinTooLong);
-  const joined = new Blob([wavHeader(bytes, channels, rate), ...pieces], { type: "audio/wav" });
-  return extractAudio(joined, { ...settings, trim: null, keepSampleRate: true }, { onProgress, signal });
+  let pcm = new Blob(pieces);
+  const change = changesTempo(settings);
+  if (pcm.size / (change ? settings.speed : 1) > WAV_MAX_DATA) throw new UserError(t.joinTooLong);
+  if (change) {
+    signal?.throwIfAborted();
+    const worker = new Worker(new URL("./stretch-worker.js", import.meta.url), { type: "module" });
+    const { speed, semitones } = settings;
+    const show = span(alone ? 30 : 0, 65);
+    pcm = await runWorker(worker, { pcm, channels, sampleRate: rate, speed, semitones }, { onProgress: (value) => show(value, t.stretching), signal });
+  }
+  const joined = new Blob([wavHeader(pcm.size, channels, rate), pcm], { type: "audio/wav" });
+  const last = { onProgress: change ? span(65, 100) : onProgress, signal };
+  return extractAudio(joined, { ...settings, speed: 1, semitones: 0, trim: null, keepSampleRate: true }, last);
 }

@@ -1,9 +1,10 @@
 // Ajustes de la herramienta de audio.
 import { FORMAT_MAP, hasAudioEncoder, isOutputFormatSupported } from "./audio.js";
 import { t } from "./messages.js";
-import { $ } from "./shared-ui.js";
+import { $, resetControls } from "./shared-ui.js";
 
 const STORE = "audiolocal-settings";
+const { preset, task } = $("optionsSection").dataset; // Vacíos en la página general
 const typeRadios = [...document.querySelectorAll('input[name="format"]')];
 const qualityRadios = [...document.querySelectorAll('input[name="quality"]')];
 const channelsSelect = $("channels");
@@ -14,6 +15,9 @@ const keepSampleRateCheckbox = $("keepSampleRate");
 const fadeInSelect = $("fadeIn");
 const fadeOutSelect = $("fadeOut");
 const joinCheckbox = $("joinFiles");
+// La velocidad y el tono tampoco se guardan, por lo mismo.
+const speedSelect = $("speed");
+const semitonesSelect = $("semitones");
 let encoders = { ogg: false, aac: false }; // Formatos que este navegador codifica directo, sin tiempo real
 
 function selectedFormat() {
@@ -32,7 +36,7 @@ function checkRadio(radios, value) {
 }
 
 export const audioSettings = {
-  controls: [...typeRadios, ...qualityRadios, channelsSelect, sampleRateSelect, normalizeSelect, keepSampleRateCheckbox, fadeInSelect, fadeOutSelect, joinCheckbox],
+  controls: [...typeRadios, ...qualityRadios, channelsSelect, sampleRateSelect, normalizeSelect, keepSampleRateCheckbox, fadeInSelect, fadeOutSelect, joinCheckbox, speedSelect, semitonesSelect],
 
   get() {
     return {
@@ -43,6 +47,8 @@ export const audioSettings = {
       keepSampleRate: keepSampleRateCheckbox.checked,
       fadeIn: Number(fadeInSelect.value),
       fadeOut: Number(fadeOutSelect.value),
+      speed: Number(speedSelect.value) / 100,
+      semitones: Number(semitonesSelect.value),
       join: joinCheckbox.checked,
       encoders,
     };
@@ -50,6 +56,7 @@ export const audioSettings = {
 
   // Las claves son las del sitio anterior, para conservar las preferencias ya guardadas.
   save() {
+    if (preset) return; // Lo elegido en la página de una conversión no es una preferencia para las demás.
     const settings = {
       mode: selectedFormat(),
       colors: channelsSelect.value,
@@ -65,8 +72,10 @@ export const audioSettings = {
   },
 
   load() {
+    resetControls(this.controls);
     try {
-      const settings = JSON.parse(localStorage.getItem(STORE));
+      // En la página de una tarea, casi todo queda bajo "Más opciones": una preferencia vieja cambiaría el archivo sin aviso.
+      const settings = !task && JSON.parse(localStorage.getItem(STORE));
       if (settings) {
         const [type, quality] = String(settings.mode).split("_");
         checkRadio(typeRadios, type);
@@ -79,12 +88,7 @@ export const audioSettings = {
     } catch (err) {
       console.warn("No se pudieron cargar las preferencias guardadas:", err);
     }
-    // Las páginas por conversión fijan el destino sin tocar las preferencias guardadas.
-    const preset = document.querySelector("[data-preset]")?.dataset;
-    checkRadio(typeRadios, preset?.preset);
-    // El navegador puede restaurarlos al recargar: fundidos y unir empiezan apagados, salvo en la página de unir.
-    fadeInSelect.value = fadeOutSelect.value = "0";
-    joinCheckbox.checked = preset?.presetJoin !== undefined;
+    checkRadio(typeRadios, preset); // El destino de la página gana a la preferencia
   },
 
   async prepare() {
@@ -105,6 +109,7 @@ export const audioSettings = {
     if (isMp3 && sampleRateSelect.value === "96000") sampleRateSelect.value = "48000";
     sampleRateSelect.disabled = keepSampleRateCheckbox.checked || Boolean(formatInfo.realtime);
     $("qualityField").hidden = !isMp3;
+    $("pitchNote").hidden = semitonesSelect.value === "0";
     $("formatNote").hidden = !formatInfo.realtime || encoders[formatInfo.type];
   },
 };
