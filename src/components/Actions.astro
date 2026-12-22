@@ -6,6 +6,13 @@ const text = ui[lang].options;
 ---
 
 <div class="actions enter enter-2" id="actions" hidden>
+  <p class="action-note" id="actionNote" role="status" hidden></p>
+  <!-- Las filas y #queueStatus ya se lo dicen a un lector de pantalla. -->
+  <div class="run" id="run" aria-hidden="true" hidden>
+    <span class="eq"><i></i><i></i><i></i></span>
+    <span class="run-label" id="runLabel"></span>
+    <span class="run-track"><span class="run-fill"></span></span>
+  </div>
   <button type="button" class="btn btn-primary btn-wide" id="btnConvert" disabled>{text.convert}</button>
   <button type="button" class="btn btn-wide" id="btnCancel" hidden>{text.cancel}</button>
   <button type="button" class="btn" id="btnZip" hidden>
@@ -15,3 +22,48 @@ const text = ui[lang].options;
   <slot />
   <button type="button" class="btn" id="btnClear">{text.restart}</button>
 </div>
+
+<style>
+  .action-note {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .run:not([hidden]) {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .run .eq {
+    color: var(--red-text);
+  }
+
+  .run-label {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .run-track {
+    flex-basis: 100%;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+
+  .run-fill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--red);
+    transform: scaleX(var(--p, 0));
+    transform-origin: left;
+    transition: transform 0.35s var(--ease);
+  }
+</style>

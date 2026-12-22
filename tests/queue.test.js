@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   STATUS,
+  batchProgress,
   conversionLabel,
   createItem,
   errorSummary,
@@ -72,6 +73,12 @@ test("toma archivos agregados durante la ejecución", async () => {
   assert.equal(items[1].status, STATUS.DONE);
 });
 
+test("no arrastra la etapa de la conversión anterior", async () => {
+  const item = Object.assign(pending(1), { stage: "Página 12 de 12" });
+  await runQueue([item], async ({ stage }) => assert.equal(stage, ""));
+  assert.equal(item.status, STATUS.DONE);
+});
+
 test("ignora archivos que no están pendientes", async () => {
   const analyzing = createItem(1, { name: "a.wav" });
   const rejected = createItem(2, { name: "b.txt" }, "Formato no válido");
@@ -97,6 +104,14 @@ test("el avance del lote cuenta el archivo en curso", () => {
   // Entre un archivo y el siguiente no hay ninguno en curso: no debe retroceder.
   assert.equal(conversionLabel({ done: 1, converting: 0, pending: 2 }), "Convirtiendo 2 de 3");
   assert.equal(conversionLabel({ done: 3, converting: 0, pending: 0 }), "Convirtiendo 3 de 3");
+  // Al unir, los ya leídos siguen en curso.
+  assert.equal(conversionLabel({ done: 0, converting: 3, pending: 1 }), "Convirtiendo 3 de 4");
+});
+
+test("el porcentaje es el de todo el lote, sin contar los que fallaron", () => {
+  const item = (status, progress) => ({ status, progress });
+  assert.equal(batchProgress([]), 0);
+  assert.equal(batchProgress([item(STATUS.DONE, 100), item(STATUS.CONVERTING, 50), item(STATUS.PENDING, 0), item(STATUS.ERROR, 0)]), 50);
 });
 
 test("los nombres de salida no se repiten ni traen rutas", () => {

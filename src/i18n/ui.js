@@ -52,6 +52,7 @@ export const ui = {
     dropzone: {
       label: 'Agregar archivos',
       browse: 'Elegir archivos',
+      opening: 'Abriendo tu archivo…',
       trust: 'Gratis, sin registro y sin anuncios. Tus archivos se procesan en tu dispositivo.',
       input: 'Seleccionar archivos',
     },
@@ -83,7 +84,7 @@ export const ui = {
       convert: 'Convertir',
       cancel: 'Cancelar',
       downloadAll: 'Descargar todo',
-      again: 'Convertir a otro formato',
+      again: 'Cambiar opciones',
       restart: 'Empezar de nuevo',
     },
     videoOptions: {
@@ -336,6 +337,7 @@ export const ui = {
     dropzone: {
       label: 'Add files',
       browse: 'Choose files',
+      opening: 'Opening your file…',
       trust: 'Free, with no sign-up and no ads. Your files are processed on your device.',
       input: 'Choose files',
     },
@@ -367,7 +369,7 @@ export const ui = {
       convert: 'Convert',
       cancel: 'Cancel',
       downloadAll: 'Download all',
-      again: 'Convert to another format',
+      again: 'Change options',
       restart: 'Start over',
     },
     videoOptions: {
@@ -412,7 +414,6 @@ export const ui = {
       dpi150: '150 DPI (screen)',
       dpi300: '300 DPI (print)',
       ranges: 'Pages',
-      again: 'Usar otra opción',
       again: 'Use another option',
       rangesPlaceholder: '1-3, 5',
       rangesHint: '"2-3" creates one PDF with those pages; "2, 3" creates two PDFs. Leave it empty for one file per page.',

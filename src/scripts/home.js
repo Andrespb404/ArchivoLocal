@@ -5,6 +5,8 @@ import { bindFilePicker, showToast } from "./shared-ui.js";
 
 document.body.dataset.state = "empty"; // Como en las herramientas: al arrastrar se resalta el recuadro, sin tapar la página.
 
+const stopOpening = () => document.documentElement.classList.remove("is-opening");
+
 bindFilePicker((files) => {
   if (!files.length) return;
   const tool = toolFor(files);
@@ -15,8 +17,12 @@ bindFilePicker((files) => {
   const link = document.querySelector(`nav a[data-nav="${tool}"]`);
   // Sin conexión, el service worker muestra la portada en lugar de una herramienta que no está guardada.
   if (link.pathname === location.pathname) return showToast(t.toolNotSaved, "warning");
-  openWith(files, link.pathname);
+  document.documentElement.classList.add("is-opening");
+  // Si se detiene la carga, la portada sigue abierta: el botón debe volver.
+  openWith(files, link.pathname).finally(() => setTimeout(stopOpening, 10_000));
 }, t.dropHere);
+// Al volver con Atrás, el navegador puede mostrar la portada tal como quedó.
+addEventListener("pageshow", ({ persisted }) => persisted && stopOpening());
 
 // Solo se ofrece, sin redirigir: los buscadores y quien prefiera el español se quedan aquí.
 const inEnglish = document.getElementById("inEnglish");

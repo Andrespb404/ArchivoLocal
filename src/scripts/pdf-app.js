@@ -17,9 +17,9 @@ import {
 } from "./pdf.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
-import { STATUS, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, uniqueName } from "./queue.js";
+import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
-import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
+import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
 
 const MAX_PDF_SIZE = 200 * 1024 * 1024;
 const STORE = "audiolocal-pdf";
@@ -74,6 +74,7 @@ const rows = new Map();
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null;
+let earlier = new Set(); // Los que ya estaban listos cuando empezó
 let combined = null; // Resultado único de "unir" e "imágenes a PDF": { blob, name, downloaded }
 let parked = []; // Archivos que no sirven para el modo actual: vuelven si el usuario regresa a uno que los admita.
 let chosen = null; // Archivo elegido con "Ver" cuando hay varios.
@@ -104,7 +105,8 @@ function validate(file) {
 function rowMeta(item) {
   if (item.status === STATUS.ERROR) return item.error;
   if (item.status === STATUS.ANALYZING) return t.analyzing;
-  if (item.status === STATUS.CONVERTING) return `${item.stage || t.converting}… ${item.progress}%`;
+  // Al unir, el porcentaje de un archivo no dice nada: el avance es el del conjunto.
+  if (item.status === STATUS.CONVERTING) return stageLabel(mode().ordered ? { stage: item.stage } : item);
   const size = formatBytes(item.file.size);
   if (item.status === STATUS.DONE && item.result) {
     const { count, blob, before, note } = item.result;
@@ -165,6 +167,21 @@ function updateRow(item) {
 
 const updateAllRows = () => items.forEach(updateRow);
 
+/** Lo que entra en esta conversión: los que ya estaban listos no cuentan en el avance. */
+const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE));
+
+/** Se llama en cada avance: updateState haría de más. */
+function renderRun() {
+  if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
+  const current = batch();
+  const counts = countByStatus(current);
+  const percent = batchProgress(current);
+  const only = counts.done + counts.converting + counts.pending === 1 && current.find((item) => item.status === STATUS.CONVERTING);
+  showRun(only ? only.stage || t.converting : conversionLabel(counts), percent);
+}
+
+const wrongPassword = (item) => item.status === STATUS.ERROR && item.retryable && Boolean(item.meta?.encrypted);
+
 /** Una sola acción principal por estado, igual que en audio y video. */
 function updateState() {
   const counts = countByStatus(items);
@@ -217,6 +234,8 @@ function updateState() {
   }
   // El campo de orden puede estar oculto por el PDF a la vista: si es lo que impide convertir, debe verse.
   if (badRanges && !running) $("optionsSection").hidden = $(`${currentModeName}Options`).hidden = false;
+  // Si solo algunos se desbloquearon, el campo para corregir la contraseña de los demás debe seguir a la vista.
+  if (currentModeName === "unlock" && !running && items.some(wrongPassword)) $("optionsSection").hidden = false;
   const mismatch = Boolean(passwordRepeat.value) && password.value !== passwordRepeat.value;
   passwordRepeat.setAttribute("aria-invalid", String(mismatch));
   setText($("passwordHint"), mismatch ? t.passwordMismatch : passwordHintText);
@@ -249,7 +268,7 @@ function updateState() {
   setText($("filesTitle"), title);
 
   const parts = [];
-  if (running) parts.push(conversionLabel(counts));
+  if (running) parts.push(conversionLabel(countByStatus(batch())));
   else {
     if (counts.analyzing) parts.push(t.analyzingCount(counts.analyzing));
     if (counts.pending) parts.push(t.pendingCount(counts.pending));
@@ -259,6 +278,7 @@ function updateState() {
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
+  renderRun();
 }
 
 /**
@@ -439,8 +459,16 @@ async function openView(item) {
     paintPage(state);
     drawThumbs(state);
   } catch {
-    // Sin vista previa quedan los números de página: las herramientas funcionan igual.
+    // Quedan los números de página: las herramientas funcionan igual.
+    if (!state.closed) showNoPreview();
   }
+}
+
+function showNoPreview() {
+  const note = document.createElement("p");
+  note.className = "preview-failed";
+  note.textContent = t.noPreview;
+  previewStage.replaceChildren(note);
 }
 
 /** Desplaza solo la tira: scrollIntoView también movería la página. */
@@ -502,7 +530,7 @@ async function paintPage(state) {
     } catch (err) {
       if (!state.closed) {
         console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
-        previewStage.replaceChildren();
+        showNoPreview();
       }
     }
     state.shown = page;
@@ -659,6 +687,7 @@ async function perFile(name, signal) {
           item.progress = progress;
           item.stage = stage;
           updateRow(item);
+          renderRun();
         },
       };
       let outputs;
@@ -695,8 +724,9 @@ async function combine(name, signal) {
     onItem: (index) => {
       pending.forEach((item, position) => {
         item.status = position <= index ? STATUS.CONVERTING : STATUS.PENDING;
-        item.progress = Math.round((position < index ? 1 : 0) * 100);
-        item.stage = position < index ? t.ready : t.processing;
+        item.progress = position < index ? 90 : 0; // El resto es guardar el archivo final
+        if (index === pending.length) item.stage = t.saving;
+        else item.stage = position < index ? t.waiting : t.processing;
         updateRow(item);
       });
       currentIndex = index;
@@ -723,13 +753,16 @@ async function combine(name, signal) {
 async function start() {
   const hadFocus = document.activeElement === btnConvert;
   converting = new AbortController();
+  earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
   const { signal } = converting;
   const name = currentMode();
   countStep("convert");
   countStep("use", name);
   updateAllRows();
   updateState();
-  if (hadFocus) btnCancel.focus();
+  if (hadFocus) btnCancel.focus({ preventScroll: true });
+  // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
+  $("actions").scrollIntoView({ block: "nearest" });
   if (mode().ordered) {
     await combine(name, signal);
     if (combined) finished(1);
@@ -740,7 +773,10 @@ async function start() {
   converting = null;
   updateAllRows();
   updateState();
-  if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
+  if (focusLost) {
+    if (document.body.dataset.state === "done") btnZip.focus();
+    else (btnConvert.disabled && name === "unlock" ? unlockPassword : btnConvert).focus();
+  }
   if (signal.aborted) {
     showToast(t.cancelled);
     countStep("cancel");
@@ -843,6 +879,7 @@ queueList.addEventListener("click", (event) => {
       item.retryable = false;
       updateRow(item);
       updateState();
+      if (currentMode() === "unlock") unlockPassword.focus();
       break;
     case "remove": {
       const losesResult = combined ? !combined.downloaded : hasUnsavedResults([item]);
@@ -912,6 +949,17 @@ dpiSelect.addEventListener("change", saveSettings);
 rangesInput.addEventListener("input", updateState);
 orderInput.addEventListener("input", updateState);
 [numberStart, password, passwordRepeat].forEach((input) => input.addEventListener("input", updateState));
+// Al corregir la contraseña, los que fallaron por ella se pueden volver a intentar.
+unlockPassword.addEventListener("input", () => {
+  if (converting || currentMode() !== "unlock") return;
+  for (const item of items) {
+    if (!wrongPassword(item)) continue;
+    requeue(item);
+    item.retryable = false;
+    updateRow(item);
+  }
+  updateState();
+});
 btnConvert.addEventListener("click", start);
 // Cancelar aparece bajo el cursor al convertir: el segundo clic de un doble clic no debe cancelar.
 btnCancel.addEventListener("click", (event) => {

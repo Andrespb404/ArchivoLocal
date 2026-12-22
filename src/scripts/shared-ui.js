@@ -27,6 +27,20 @@ export function showToast(message, type = "info") {
   toast.timeoutId = setTimeout(() => toast.classList.remove("show"), 4000);
 }
 
+let pageTitle;
+/** Avance junto a "Cancelar" y en el título de la pestaña: la fila puede quedar fuera de la vista. Sin `label`, no hay nada en curso. */
+export function showRun(label, percent, ready = "") {
+  pageTitle ??= document.title;
+  $("run").hidden = !label;
+  if (label) {
+    setText($("runLabel"), percent ? `${label} · ${percent}%` : label);
+    $("run").style.setProperty("--p", percent / 100);
+  }
+  const status = label ? `${percent ? `${percent}% · ` : ""}${label}` : ready;
+  const title = status ? `${status} · ArchivoLocal` : pageTitle;
+  if (document.title !== title) document.title = title;
+}
+
 /** Invita a donar tras una descarga, cuando el usuario ya tiene lo suyo. Si no se puede recordar la fecha, no se muestra: saldría siempre. */
 function inviteToDonate() {
   const dialog = $("donateDialog");
@@ -162,6 +176,7 @@ export function bindFilePicker(onFiles, dropText) {
   });
 
   takeFiles().then((files) => {
+    document.documentElement.classList.remove("is-opening"); // Ya no se está abriendo nada: vuelve el botón
     if (files) receive(files);
     else if (files === undefined) {
       showToast(t.filesLost, "warning");

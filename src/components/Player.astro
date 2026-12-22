@@ -46,6 +46,7 @@ const text = ui[lang].player;
     <span class="shade shade-end"></span>
     <span class="frame"></span>
     <span class="playhead"></span>
+    <span class="eq reading" aria-hidden="true"><i></i><i></i><i></i></span>
     <input class="seek" type="range" id="playerSeek" min="0" max="500" value="0" aria-label={text.position} />
     <input class="handle handle-start" type="range" id="trimHandleStart" min="0" max="500" value="0" aria-label={text.startHandle} />
     <input class="handle handle-end" type="range" id="trimHandleEnd" min="0" max="500" value="500" aria-label={text.endHandle} />
@@ -287,6 +288,26 @@ const text = ui[lang].player;
     border-radius: 1px;
     background: #fff;
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+  }
+
+  /* Sin esto, una onda que todavía se lee parece un audio en silencio. La espera evita un parpadeo en archivos cortos. */
+  .reading {
+    position: absolute;
+    top: calc(var(--ruler) + 10px);
+    left: 50%;
+    display: none;
+    height: 29px;
+    padding: 8px 10px;
+    translate: -50%;
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--red-text);
+    pointer-events: none;
+    animation: fade-in 0.2s 0.3s backwards;
+  }
+
+  .timeline:global(.is-reading) .reading {
+    display: inline-flex;
   }
 
   .playhead::before {

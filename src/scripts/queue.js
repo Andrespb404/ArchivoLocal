@@ -36,7 +36,7 @@ export async function runQueue(items, convert, { signal, onChange = () => {} } =
     const item = items.find((candidate) => candidate.status === STATUS.PENDING);
     if (!item) break;
 
-    Object.assign(item, { status: STATUS.CONVERTING, progress: 0, error: null });
+    Object.assign(item, { status: STATUS.CONVERTING, progress: 0, stage: "", error: null });
     onChange(item);
     try {
       const result = await convert(item);
@@ -75,8 +75,18 @@ export function countByStatus(items) {
 export function conversionLabel(counts) {
   const total = counts[STATUS.DONE] + counts[STATUS.CONVERTING] + counts[STATUS.PENDING];
   if (total <= 1) return t.converting;
-  return t.convertingOf(Math.min(total, counts[STATUS.DONE] + 1), total);
+  // Al unir PDF, los ya leídos siguen en curso hasta que se guarda el archivo final.
+  return t.convertingOf(Math.min(total, counts[STATUS.DONE] + Math.max(1, counts[STATUS.CONVERTING])), total);
 }
+
+/** Avance de todo el lote, de 0 a 100. */
+export function batchProgress(items) {
+  const batch = items.filter(({ status }) => status === STATUS.DONE || status === STATUS.CONVERTING || status === STATUS.PENDING);
+  return batch.length ? Math.floor(batch.reduce((sum, item) => sum + item.progress, 0) / batch.length) : 0;
+}
+
+/** "Codificando MP3… 43%". Algunas tareas no informan su avance: un 0% fijo parecería un bloqueo. */
+export const stageLabel = ({ stage, progress }) => `${stage || t.converting}…${progress ? ` ${progress}%` : ""}`;
 
 /** Cuántos fallaron y por qué, sin repetir motivos: un lector de pantalla no ve las filas. */
 export function errorSummary(items) {

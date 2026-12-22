@@ -17,6 +17,7 @@ import { ui } from '../i18n/ui.js';
 const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Astro.props;
 ---
 
+<script is:inline src="/js/load-check.js"></script>
 <div class="converter" data-tool={tool}>
   <h1 class="title enter">{title}</h1>
   <p class="load-error" id="loadError" role="alert" hidden>{ui[lang].loadError}</p>
@@ -56,7 +57,6 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
 {tool === 'audio' && <ScriptAudio />}
 {tool === 'video' && <ScriptVideo />}
 {tool === 'pdf' && <ScriptPdf />}
-<script is:inline src="/js/load-check.js"></script>
 
 <style>
   .load-error {

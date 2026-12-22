@@ -846,7 +846,7 @@ body.drag-over:not([data-state="empty"]):lang(en)::after {
 @media (max-width: 559px) {
   /* Al tabular o mover una miniatura, lo enfocado no debe quedar debajo de esa barra. */
   html {
-    scroll-padding-block-end: 140px;
+    scroll-padding-block-end: 190px;
   }
 
   .actions {

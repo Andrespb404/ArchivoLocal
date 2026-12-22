@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { conversions } from "../src/data/conversions.js";
 import { messagesFor, t } from "../src/scripts/messages.js";
-import { actionLabel } from "../src/scripts/task.js";
+import { actionLabel, staysSame } from "../src/scripts/task.js";
 
 const video = { container: "mp4", quality: "same", height: 0, rotate: 0, mute: false };
 const audio = { speed: 1, semitones: 0 };
@@ -48,4 +48,13 @@ test("cada tarea de las páginas tiene sus textos en los dos idiomas", () => {
     }
   }
   assert.ok(t.taskAction);
+});
+
+test("avisa cuando el video saldría igual", () => {
+  const item = { file: { name: "Viaje.MP4" }, meta: { height: 720 } };
+  assert.equal(staysSame(item, video), true);
+  assert.equal(staysSame(item, { ...video, height: 1080 }), true);
+  for (const change of [{ container: "webm" }, { quality: "high" }, { height: 480 }, { rotate: 90 }, { mute: true }, { normalize: true }, { fadeIn: 1 }, { soundtrack: {} }]) assert.equal(staysSame(item, { ...video, ...change }), false);
+  assert.equal(staysSame({ ...item, trim: { start: 1, end: 2 } }, video), false);
+  assert.equal(staysSame({ ...item, file: { name: "a.mov" } }, video), false);
 });
