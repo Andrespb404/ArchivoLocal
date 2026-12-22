@@ -11,6 +11,7 @@ export const components = [
     files: ['src/data/licenses/lamejs-LICENSE.txt', 'src/data/licenses/lgpl-3.0.txt', 'src/data/licenses/gpl-3.0.txt'],
   },
   { name: 'Mediabunny', pkg: 'mediabunny', license: 'MPL-2.0', links: ['https://github.com/Vanilagy/mediabunny'], files: ['node_modules/mediabunny/LICENSE'] },
+  { name: 'Signalsmith Stretch', pkg: 'signalsmith-stretch', license: 'MIT', links: ['https://github.com/Signalsmith-Audio/signalsmith-stretch'], files: ['src/data/licenses/signalsmith-stretch-LICENSE.txt'] },
   { name: 'PDF.js', pkg: 'pdfjs-dist', license: 'Apache-2.0', links: ['https://github.com/mozilla/pdf.js'], files: [`${pdfjs}/LICENSE`] },
   { name: 'OpenJPEG', license: 'BSD-2-Clause', links: ['https://github.com/uclouvain/openjpeg'], files: [`${pdfjs}/wasm/LICENSE_OPENJPEG`, `${pdfjs}/wasm/LICENSE_PDFJS_OPENJPEG`] },
   { name: 'JBIG2 (PDFium)', license: 'BSD-3-Clause', links: ['https://pdfium.googlesource.com/pdfium/'], files: [`${pdfjs}/wasm/LICENSE_JBIG2`, `${pdfjs}/wasm/LICENSE_PDFJS_JBIG2`] },

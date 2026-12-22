@@ -1,7 +1,8 @@
 ---
+import TaskPanel from './TaskPanel.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', preset, presetJoin } = Astro.props;
+const { lang = 'es', name, task, preset } = Astro.props;
 const text = ui[lang].options;
 const initialFormat = preset ?? 'mp3';
 const formats = ['wav', 'mp3', 'ogg', 'aac'].map((value) => ({
@@ -12,51 +13,79 @@ const formats = ['wav', 'mp3', 'ogg', 'aac'].map((value) => ({
 const qualities = [128, 256, 320];
 const rates = [8000, 11025, 16000, 22050, 44100, 48000, 96000];
 const fades = [0, 1, 2, 3, 5];
+const speeds = Array.from({ length: 31 }, (_, i) => 50 + i * 5);
+const semitones = Array.from({ length: 25 }, (_, i) => 12 - i);
+// Lo que hace la página va primero; el resto queda a un clic. Sin tarea (o solo con un formato), todo a la vista.
+const main = { trim: ['format'], pitch: ['tempo', 'format'], join: ['join', 'format'], bpm: ['format'] }[task] ?? ['format', 'tempo', 'join', 'notes'];
+const more = [...['tempo', 'join', 'notes'].filter((part) => !main.includes(part)), 'advanced'];
 ---
 
-<section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" hidden>
-  <h2 class="section-title" id="formatTitle" tabindex="-1">{text.convertTo}</h2>
-
-  <div class="seg seg-four formats" role="radiogroup" aria-labelledby="formatTitle" data-preset={preset} data-preset-join={presetJoin}>
-    <span class="seg-slider" aria-hidden="true"></span>
-    {
-      formats.map((format) => (
-        <label>
-          <input class="sr-only" type="radio" name="format" value={format.value} checked={format.value === initialFormat} />
-          <span class="choice-box">
-            <span class="choice-name">{format.name}</span>
-            <span class="choice-detail" data-detail>{format.detail}</span>
-          </span>
-        </label>
-      ))
-    }
-  </div>
-
-  <div class="row-field" id="qualityField">
-    <span class="field-label" id="qualityLabel">{text.quality}</span>
-    <div class="seg seg-quiet seg-options quality-options" role="radiogroup" aria-labelledby="qualityLabel">
+<TaskPanel title={task ? name : text.convertTo} task={task} preset={preset} main={main} more={more} moreLabel={text.more}>
+  <Fragment slot="format">
+    {task && <span class="field-label save-as" id="formatLabel">{text.saveAs}</span>}
+    <div class="seg seg-four formats" role="radiogroup" aria-labelledby={task ? 'formatLabel' : 'formatTitle'}>
       <span class="seg-slider" aria-hidden="true"></span>
       {
-        qualities.map((quality) => (
+        formats.map((format) => (
           <label>
-            <input class="sr-only" type="radio" name="quality" value={quality} checked={quality === 256} />
-            <span class="option-box">{quality} kbps</span>
+            <input class="sr-only" type="radio" name="format" value={format.value} checked={format.value === initialFormat} />
+            <span class="choice-box">
+              <span class="choice-name">{format.name}</span>
+              <span class="choice-detail" data-detail>{format.detail}</span>
+            </span>
           </label>
         ))
       }
     </div>
-  </div>
 
-  <label class="check join-check">
-    <input type="checkbox" id="joinFiles" />
-    {text.join}
-  </label>
+    <div class="row-field" id="qualityField">
+      <span class="field-label" id="qualityLabel">{text.quality}</span>
+      <div class="seg seg-quiet seg-options quality-options" role="radiogroup" aria-labelledby="qualityLabel">
+        <span class="seg-slider" aria-hidden="true"></span>
+        {
+          qualities.map((quality) => (
+            <label>
+              <input class="sr-only" type="radio" name="quality" value={quality} checked={quality === 256} />
+              <span class="option-box">{quality} kbps</span>
+            </label>
+          ))
+        }
+      </div>
+    </div>
 
-  <p class="note" id="formatNote" hidden>{text.note}</p>
-  <p class="note">{text.dropped}</p>
+    <p class="note" id="formatNote" hidden>{text.note}</p>
+  </Fragment>
 
-  <details class="more">
-    <summary>{text.more}</summary>
+  <Fragment slot="tempo">
+    <div class="more-grid tempo">
+      <div class="field">
+        <label class="field-label" for="speed">{text.speed}</label>
+        <select id="speed">
+          {speeds.map((speed) => <option value={speed} selected={speed === 100}>{speed === 100 ? text.original : `${speed} %`}</option>)}
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="semitones">{text.pitch}</label>
+        <select id="semitones">
+          {semitones.map((step) => <option value={step} selected={step === 0}>{step === 0 ? text.original : text.semitones(step)}</option>)}
+        </select>
+      </div>
+    </div>
+    <p class="note" id="pitchNote" role="status" hidden>{text.pitchNote}</p>
+  </Fragment>
+
+  <Fragment slot="join">
+    <label class="check join-check">
+      <input type="checkbox" id="joinFiles" checked={task === 'join'} />
+      {text.join}
+    </label>
+  </Fragment>
+
+  <Fragment slot="notes">
+    <p class="note">{text.dropped}</p>
+  </Fragment>
+
+  <Fragment slot="advanced">
     <div class="more-grid">
       <div class="field">
         <label class="field-label" for="channels">{text.channels}</label>
@@ -93,12 +122,16 @@ const fades = [0, 1, 2, 3, 5];
         ))
       }
     </div>
-  </details>
-</section>
+  </Fragment>
+</TaskPanel>
 
 <style>
   .quality-options {
     --cols: 3;
+  }
+
+  .tempo {
+    padding: 16px 0 0;
   }
 
   .join-check {

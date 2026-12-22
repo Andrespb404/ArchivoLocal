@@ -159,6 +159,14 @@ test("wavData encuentra el audio de un WAV propio y salta bloques previos", asyn
   assert.deepEqual([...bytes], [...pcm]);
 });
 
+test("wavData mide un RF64 de más de 4 GB, cuyo tamaño no cabe en 32 bits", async () => {
+  const header = new Uint8Array(wavHeader(0, 2, 48000));
+  header.set([0x52, 0x46, 0x36, 0x34]); // "RF64"
+  new DataView(header.buffer).setUint32(40, 0xffffffff, true);
+  const huge = { size: 44 + 4.8e9, slice: () => new Blob([header]) };
+  assert.equal((await wavData(huge)).length, 4.8e9);
+});
+
 test("wavData rechaza lo que no es WAV", async () => {
   await assert.rejects(wavData(new Blob([new Uint8Array(64)])));
 });

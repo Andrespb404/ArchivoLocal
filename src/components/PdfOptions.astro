@@ -1,11 +1,19 @@
 ---
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es' } = Astro.props;
+const { lang = 'es', task, preset } = Astro.props;
 const text = ui[lang].pdfOptions;
 ---
 
-<section class="options card enter enter-1" id="optionsSection" aria-label={text.optionsLabel} hidden>
+<section class="options card enter enter-1" id="optionsSection" aria-label={text.optionsLabel} data-preset={preset} data-task={task} hidden>
+  {
+    preset && (
+      <div class="task">
+        <h2 class="section-title" id="taskTitle" />
+        <p class="task-lead" id="taskLead" />
+      </div>
+    )
+  }
   <div id="imageOptions">
     <div class="row-field first">
       <span class="field-label" id="imageFormatLabel">{text.imageFormat}</span>
@@ -101,6 +109,11 @@ const text = ui[lang].pdfOptions;
 </section>
 
 <style>
+  /* Unir y crear un PDF no tienen más opciones que el título. */
+  .task:has(~ :global(:not([hidden]))) {
+    margin-bottom: 16px;
+  }
+
   .first {
     margin-top: 0;
   }

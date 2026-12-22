@@ -1,21 +1,18 @@
 // Operaciones de PDF en el navegador: pdf.js dibuja las páginas aquí, y pdf-lib crea los archivos nuevos en un worker.
-import { GlobalWorkerOptions, PasswordException, getDocument } from "pdfjs-dist/build/pdf.min.mjs";
+import { AnnotationMode, GlobalWorkerOptions, PasswordException, getDocument } from "pdfjs-dist/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { baseName, pageOrder } from "./pdf-edit.js";
 import { t } from "./messages.js";
-import { UserError } from "./shared-ui.js";
-
-export { baseName, pageOrder };
+import { baseName } from "./ranges.js";
+import { UserError, runWorker } from "./shared-ui.js";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 const POINTS_PER_INCH = 72;
 const MAX_CANVAS_SIDE = 8000;
-const isEncryptedError = (err) => err instanceof PasswordException || err?.name === "EncryptedPDFError" || /encrypted/i.test(err?.message ?? "");
 
 function friendlyPdfError(err) {
   if (err instanceof UserError) return err;
-  if (isEncryptedError(err)) return new UserError(t.pdfEncrypted); // Esperable: no es un fallo.
+  if (err instanceof PasswordException) return new UserError(t.pdfEncrypted); // Esperable: no es un fallo.
   console.error(err);
   if (err instanceof RangeError) return new UserError(t.outOfMemory);
   return new UserError(t.pdfDamaged);
@@ -78,8 +75,10 @@ export async function pdfToImages(file, { format, dpi }, { onProgress = () => {}
       const context = canvas.getContext("2d");
       context.fillStyle = "#fff"; // JPG no tiene transparencia, y el fondo de un PDF se ve blanco.
       context.fillRect(0, 0, canvas.width, canvas.height);
+      // Al imprimir se omiten las notas y los campos que no son para papel, pero en la imagen debe salir lo que se ve en pantalla.
+      for (const { id } of await page.getAnnotations({ intent: "display" })) pdf.annotationStorage.setValue(id, { noPrint: false });
       // "print" evita requestAnimationFrame, que se detiene en pestañas ocultas y pausaría la conversión.
-      await page.render({ canvas, canvasContext: context, viewport, background: "rgb(255,255,255)", intent: "print" }).promise;
+      await page.render({ canvas, canvasContext: context, viewport, background: "rgb(255,255,255)", intent: "print", annotationMode: AnnotationMode.ENABLE_STORAGE }).promise;
       const blob = await new Promise((resolve, reject) => {
         canvas.toBlob((result) => (result ? resolve(result) : reject(new RangeError("canvas"))), mime, 0.92);
       });
@@ -115,36 +114,11 @@ export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS) {
 }
 
 /** Ejecuta una operación de pdf-edit.js en un worker propio. Cancelar lo termina, aunque esté a mitad de un archivo. */
-function inWorker(op, args, { onItem = () => {}, onProgress = () => {}, signal } = {}) {
-  signal?.throwIfAborted();
+function inWorker(op, args, report = {}) {
+  report.signal?.throwIfAborted();
   // El nombre lleva el idioma: el worker no tiene documento del que leerlo.
   const worker = new Worker(new URL("./pdf-worker.js", import.meta.url), { type: "module", name: t.locale });
-  return new Promise((resolve, reject) => {
-    const finish = () => {
-      signal?.removeEventListener("abort", stop);
-      worker.terminate();
-    };
-    const stop = () => {
-      finish();
-      reject(signal.reason);
-    };
-    signal?.addEventListener("abort", stop, { once: true });
-    worker.onmessage = ({ data }) => {
-      if (data.type === "item") onItem(data.index);
-      else if (data.type === "progress") onProgress(data.value, data.stage);
-      else {
-        finish();
-        if (data.type === "done") resolve(data.result);
-        else reject(new UserError(data.message ?? t.pdfDamaged));
-      }
-    };
-    worker.onerror = (event) => {
-      console.error(event.message);
-      finish();
-      reject(new UserError(t.outOfMemory));
-    };
-    worker.postMessage({ op, args });
-  });
+  return runWorker(worker, { op, args }, report, t.pdfDamaged);
 }
 
 /** Un PDF por cada rango. Devuelve [{ name, blob }]. */

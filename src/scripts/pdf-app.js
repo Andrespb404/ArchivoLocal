@@ -2,7 +2,6 @@
 import { formatBytes } from "./audio.js";
 import { t } from "./messages.js";
 import {
-  baseName,
   compressPdf,
   imagesToPdf,
   inspectPdf,
@@ -10,7 +9,6 @@ import {
   numberPages,
   openWithPdfJs,
   organizePdf,
-  pageOrder,
   pdfToImages,
   protectPdf,
   renderPage,
@@ -18,12 +16,12 @@ import {
   unlockPdf,
 } from "./pdf.js";
 import { countConversions } from "./counter.js";
+import { createDownloads } from "./downloads.js";
 import { STATUS, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, uniqueName } from "./queue.js";
-import { parseRanges } from "./ranges.js";
-import { $, UserError, ZIP_MAX_BYTES, animateRowOut, bindFilePicker, saveFile, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
+import { baseName, pageOrder, parseRanges } from "./ranges.js";
+import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
 
 const MAX_PDF_SIZE = 200 * 1024 * 1024;
-const ZIP_DONE_MS = 2200;
 const STORE = "audiolocal-pdf";
 const MODES = {
   "to-images": { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
@@ -71,13 +69,12 @@ const btnClear = $("btnClear");
 const btnAgain = $("btnAgain");
 
 const items = [];
+const downloads = createDownloads({ items, combined: () => combined, updateRow, updateState });
 const rows = new Map();
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null;
 let combined = null; // Resultado único de "unir" e "imágenes a PDF": { blob, name, downloaded }
-let zipLabel = null;
-let zipLabelTimer = null;
 let parked = []; // Archivos que no sirven para el modo actual: vuelven si el usuario regresa a uno que los admita.
 let chosen = null; // Archivo elegido con "Ver" cuando hay varios.
 let view = null; // Documento a la vista: { item, pdf, page, shown, observer, near, removed, closed, drawing, painting }
@@ -87,6 +84,10 @@ let dragged = null;
 
 const currentMode = () => modeRadios.find((radio) => radio.checked).value;
 const mode = () => MODES[currentMode()];
+const { preset, task } = $("optionsSection").dataset; // Vacíos en la página general
+const modesBox = $("pdfOthers") ?? $("pdfModes"); // En la página de una tarea, las demás herramientas van plegadas
+/** "Girar PDF" usa la herramienta de organizar, pero se presenta como lo que es. */
+const shownMode = () => (task === "rotate" && currentMode() === preset ? task : currentMode());
 
 function kindOf(file) {
   if (/^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name)) return "image";
@@ -178,8 +179,12 @@ function updateState() {
   $("trustLine").hidden = state !== "empty";
   $("filesSection").hidden = state === "empty";
   $("actions").hidden = state === "empty";
-  // Con archivos apartados, las herramientas siguen a la vista para poder volver a ellos.
-  $("pdfModes").hidden = running || state === "done" || (state === "empty" && !parked.length);
+  if (state === "empty") parked = [];
+  // Solo las herramientas que sirven para estos archivos: con una imagen, las de PDF dejarían la lista vacía.
+  const kinds = [...items.map((item) => item.file), ...parked].filter((file) => file.size <= MAX_PDF_SIZE).map(kindOf);
+  const fits = modeRadios.filter((radio) => kinds.includes(MODES[radio.value].kind));
+  for (const radio of modeRadios) radio.closest("label").hidden = !fits.includes(radio);
+  modesBox.hidden = running || state === "done" || fits.length < 2;
   $("fileInput").accept = items.length ? mode().accept : ANY_ACCEPT;
   $("btnAddMore").hidden = running && mode().ordered;
 
@@ -192,9 +197,12 @@ function updateState() {
   $("previewPanel").hidden = editing;
   // Con varios PDF, la lista puede quedar fuera de la vista: el título dice cuál se está cambiando.
   setText($("pageGridLabel"), editing && items.length > 1 ? `${pagesLabel}: ${view.item.file.name}` : pagesLabel);
-  $("optionsSection").hidden = state !== "queue" || running || ["from-images", "merge"].includes(currentModeName) || (currentModeName === "organize" && Boolean(view) && hasThumbs(view.item));
+  // Con miniaturas, el orden se cambia ahí. La página de una tarea siempre muestra su título.
+  const byThumbs = currentModeName === "organize" && Boolean(view) && hasThumbs(view.item);
+  $("optionsSection").hidden = state !== "queue" || running || (!preset && (byThumbs || ["from-images", "merge"].includes(currentModeName)));
   $("imageOptions").hidden = currentModeName !== "to-images";
   for (const panel of OPTION_PANELS) $(`${panel}Options`).hidden = currentModeName !== panel;
+  $("organizeOptions").hidden ||= byThumbs;
 
   btnConvert.hidden = running || state === "done";
   const needsTwo = currentModeName === "merge" && counts.pending === 1;
@@ -208,7 +216,7 @@ function updateState() {
     badRanges ||= bad;
   }
   // El campo de orden puede estar oculto por el PDF a la vista: si es lo que impide convertir, debe verse.
-  if (badRanges && !running) $("optionsSection").hidden = false;
+  if (badRanges && !running) $("optionsSection").hidden = $(`${currentModeName}Options`).hidden = false;
   const mismatch = Boolean(passwordRepeat.value) && password.value !== passwordRepeat.value;
   passwordRepeat.setAttribute("aria-invalid", String(mismatch));
   setText($("passwordHint"), mismatch ? t.passwordMismatch : passwordHintText);
@@ -216,14 +224,19 @@ function updateState() {
     (currentModeName === "protect" && (!password.value || password.value !== passwordRepeat.value)) ||
     (currentModeName === "number" && (!numberStart.value || !numberStart.checkValidity()));
   btnConvert.disabled = counts.pending === 0 || needsTwo || Boolean(badRanges) || badOptions;
-  setText(btnConvert, needsTwo ? t.needTwo : counts.pending === 0 && counts.analyzing ? t.analyzing : t.pdfActions[currentModeName]);
+  const action = currentModeName === "to-images" ? t.convertTo(1, imageFormatRadios.find((radio) => radio.checked).value.toUpperCase()) : t.pdfActions[shownMode()];
+  setText(btnConvert, needsTwo ? t.needTwo : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
+  if (preset) {
+    setText($("taskTitle"), t.pdfActions[shownMode()]);
+    setText($("taskLead"), `${t.pdfDrop[shownMode()].hint}.`);
+  }
   btnCancel.hidden = !running;
 
   const singleOutput = combined || (counts.done === 1 && items.find((item) => item.result));
   btnZip.hidden = (counts.done === 0 && !combined) || running;
   btnZip.classList.toggle("btn-primary", state === "done");
   btnZip.classList.toggle("btn-wide", state === "done");
-  setText($("zipLabel"), zipLabel ?? (singleOutput ? t.download : t.downloadAll));
+  setText($("zipLabel"), downloads.label() ?? (singleOutput ? t.download : t.downloadAll));
   btnClear.hidden = running;
   btnAgain.hidden = state !== "done";
 
@@ -307,7 +320,9 @@ function removeItem(item) {
   animateRowOut(row);
   dropCombined();
   updateAllRows();
+  const waiting = parked; // Al quitar el último, vuelven los apartados: no deben perderse sin aviso.
   updateState();
+  if (!items.length && waiting.length) addFiles(waiting, { focus: false });
   if (hadFocus) (items.length ? $("filesTitle") : $("btnBrowse")).focus();
 }
 
@@ -635,6 +650,7 @@ async function perFile(name, signal) {
       const report = {
         signal,
         onProgress: (progress, stage) => {
+          if (progress === item.progress && stage === item.stage) return;
           item.progress = progress;
           item.stage = stage;
           updateRow(item);
@@ -688,8 +704,10 @@ async function combine(name, signal) {
   } catch (err) {
     pending.forEach((item) => Object.assign(item, { status: STATUS.PENDING, progress: 0 }));
     if (!signal.aborted) {
-      // Solo este archivo queda en error: el usuario puede quitarlo y volver a intentar con los demás.
-      Object.assign(pending[currentIndex], { status: STATUS.ERROR, retryable: false, error: err instanceof UserError ? err.message : t.pdfDamaged });
+      const message = err instanceof UserError ? err.message : t.pdfDamaged;
+      // Solo este archivo queda en error: el usuario puede quitarlo y volver a intentar con los demás. Al guardar, ya no es culpa de ninguno.
+      if (pending[currentIndex]) Object.assign(pending[currentIndex], { status: STATUS.ERROR, retryable: false, error: message });
+      else showToast(message, "error");
     }
   }
 }
@@ -716,60 +734,13 @@ async function start() {
   if (signal.aborted) showToast(t.cancelled);
 }
 
-// ==================== DESCARGAR ====================
-function setZipLabel(text, clearAfter = 0) {
-  clearTimeout(zipLabelTimer);
-  zipLabel = text;
-  updateState();
-  if (clearAfter) zipLabelTimer = setTimeout(() => setZipLabel(null), clearAfter);
-}
-
-function downloadItem(item) {
-  saveFile(item.result.blob, item.result.name);
-  item.downloaded = true;
-  updateRow(item);
-}
-
-async function downloadAll() {
-  if (combined) {
-    saveFile(combined.blob, combined.name);
-    combined.downloaded = true;
-    return setZipLabel(t.downloaded, ZIP_DONE_MS);
-  }
-  const done = items.filter((item) => item.status === STATUS.DONE && item.result);
-  if (done.length === 1) {
-    downloadItem(done[0]);
-    return setZipLabel(t.downloaded, ZIP_DONE_MS);
-  }
-  if (done.reduce((sum, item) => sum + item.result.blob.size, 0) >= ZIP_MAX_BYTES) return showToast(t.zipTooLarge, "error");
-
-  btnZip.disabled = true;
-  $("zipEq").hidden = false;
-  setZipLabel(t.zipPreparing);
-  try {
-    const taken = new Set();
-    const zip = await zipBlobs(done.map((item) => ({ name: uniqueName(item.result.name, taken), blob: item.result.blob })));
-    saveFile(zip, "ArchivoLocal.zip");
-    done.forEach((item) => (item.downloaded = true));
-    updateAllRows();
-    setZipLabel(t.downloaded, ZIP_DONE_MS);
-  } catch (err) {
-    console.error(err);
-    setZipLabel(null);
-    showToast(t.zipFailed, "error");
-  } finally {
-    btnZip.disabled = false;
-    $("zipEq").hidden = true;
-  }
-}
-
 // ==================== AJUSTES Y EVENTOS ====================
 function syncDropText() {
   const dropTitle = $("dropzoneTitle");
   const meta = document.querySelector(".dropzone-meta");
-  const copy = t.pdfDrop[currentMode()];
+  const copy = t.pdfDrop[shownMode()];
   setText(dropTitle, copy.title);
-  setText(meta, copy.meta);
+  setText(meta, `${copy.hint} · ${copy.limit}`);
 }
 
 function saveSettings() {
@@ -807,10 +778,9 @@ function changeMode() {
       if (item.status === STATUS.DONE) requeue(item);
       applyLock(item);
     } else if (invalid || item.status === STATUS.ERROR) {
-      if (invalid) {
-        parked.push(item.file);
-        newlyParked++;
-      }
+      // Uno en error se vuelve a agregar: lo que no servía antes puede servir ahora.
+      parked.push(item.file);
+      if (invalid) newlyParked++;
       const row = rows.get(item.id);
       items.splice(items.indexOf(item), 1);
       rows.delete(item.id);
@@ -848,7 +818,7 @@ queueList.addEventListener("click", (event) => {
       updateState();
       break;
     case "download":
-      downloadItem(item);
+      downloads.downloadItem(item);
       break;
     case "retry":
       requeue(item);
@@ -919,6 +889,7 @@ pageGrid.addEventListener("dragend", () => {
 
 modeRadios.forEach((radio) => radio.addEventListener("change", changeMode));
 imageFormatRadios.forEach((radio) => radio.addEventListener("change", saveSettings));
+imageFormatRadios.forEach((radio) => radio.addEventListener("change", updateState));
 dpiSelect.addEventListener("change", saveSettings);
 rangesInput.addEventListener("input", updateState);
 orderInput.addEventListener("input", updateState);
@@ -928,13 +899,14 @@ btnConvert.addEventListener("click", start);
 btnCancel.addEventListener("click", (event) => {
   if (event.detail < 2) converting?.abort();
 });
-btnZip.addEventListener("click", downloadAll);
+btnZip.addEventListener("click", downloads.downloadAll);
 btnAgain.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmReconvert)) return;
   combined = null;
   for (const item of items) if (item.status === STATUS.DONE) requeue(item);
   updateAllRows();
   updateState();
+  if (preset) modesBox.open = true;
   modeRadios.find((radio) => radio.checked).focus();
 });
 btnClear.addEventListener("click", () => {
@@ -942,7 +914,7 @@ btnClear.addEventListener("click", () => {
   combined = null;
   parked = [];
   [...items].forEach(removeItem);
-  setZipLabel(null);
+  downloads.clearLabel();
   $("btnBrowse").focus();
 });
 
@@ -952,7 +924,7 @@ addEventListener("beforeunload", (event) => {
 
 // ==================== INICIO ====================
 loadSettings();
-if ($("pdfModes").dataset.preset) syncDropText(); // En la página general, el texto vale para todas las herramientas.
+if (preset) syncDropText(); // En la página general, el texto vale para todas las herramientas.
 changeMode.previous = currentMode();
 bindFilePicker(addFiles, t.dropHere);
 updateState();

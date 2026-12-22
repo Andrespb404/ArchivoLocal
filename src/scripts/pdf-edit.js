@@ -16,7 +16,7 @@ import {
 import { jpegOrientation, orientationMatrix, pngPixels } from "./exif.js";
 import { t } from "./messages.js";
 import { hideOtherPages, stripScripts } from "./pdf-clean.js";
-import { parseRanges } from "./ranges.js";
+import { baseName } from "./ranges.js";
 import { UserError } from "./shared-ui.js";
 
 const A4 = [595.28, 841.89];
@@ -28,7 +28,6 @@ export const COMPRESSION = {
   high: { maxSide: 1100, quality: 0.5 },
 };
 
-export const baseName = (name) => name.replace(/\.[^/.]+$/, "").replace(/[/\\]/g, "_");
 const pdfBlob = (bytes) => new Blob([bytes], { type: "application/pdf" });
 const isEncryptedError = (err) => err?.name === "EncryptedPDFError" || /encrypted/i.test(err?.message ?? "");
 
@@ -76,7 +75,7 @@ export async function splitPdf(file, ranges, { onProgress = () => {} } = {}) {
   }
 }
 
-/** Une los PDF en el orden recibido. `onItem` indica cuál se procesa, para señalarlo si falla. */
+/** Une los PDF en el orden recibido. `onItem` indica cuál se procesa, para señalarlo si falla; con `files.length`, que se está guardando. */
 export async function mergePdfs(files, { onItem = () => {} } = {}) {
   const output = await PDFDocument.create();
   for (const [index, file] of files.entries()) {
@@ -88,6 +87,7 @@ export async function mergePdfs(files, { onItem = () => {} } = {}) {
       throw friendlyPdfError(err);
     }
   }
+  onItem(files.length);
   return pdfBlob(await output.save());
 }
 
@@ -124,12 +124,8 @@ export async function imagesToPdf(files, { onItem = () => {} } = {}) {
     page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
     page.pushOperators(popGraphicsState());
   }
+  onItem(files.length);
   return pdfBlob(await output.save());
-}
-
-/** Páginas en el orden pedido ("3, 1-2"), o todas si el texto está vacío. null si no es válido para ese PDF. */
-export function pageOrder(text, pageCount) {
-  return parseRanges(text, pageCount)?.flat() ?? null;
 }
 
 const isQuarterTurn = (value) => [0, 90, 180, 270].includes(value);
@@ -142,12 +138,14 @@ export async function organizePdf(file, { pages }, { onProgress = () => {} } = {
   if (!valid) throw new UserError(t.rangesInvalid(count));
   onProgress(10, t.processing);
   try {
-    const output = await PDFDocument.create();
-    const copies = await copyPagesTo(output, source, pages.map(({ page }) => page - 1));
-    copies.forEach((copy, index) => {
-      if (pages[index].rotate) copy.setRotation(degrees((copy.getRotation().angle + pages[index].rotate) % 360));
+    // Si solo se giran, se guarda el mismo documento: copiar las páginas perdería marcadores, campos y capas.
+    const inPlace = pages.length === count && pages.every(({ page }, index) => page === index + 1);
+    const output = inPlace ? source : await PDFDocument.create();
+    const result = inPlace ? source.getPages() : await copyPagesTo(output, source, pages.map(({ page }) => page - 1));
+    result.forEach((page, index) => {
+      if (pages[index].rotate) page.setRotation(degrees((page.getRotation().angle + pages[index].rotate) % 360));
     });
-    return { name: `${baseName(file.name)}-${t.organizedSuffix}.pdf`, blob: pdfBlob(await output.save()) };
+    return { name: `${baseName(file.name)}-${t.organizedSuffix}.pdf`, blob: pdfBlob(await output.save({ useObjectStreams: true })) };
   } catch (err) {
     throw friendlyPdfError(err);
   }
@@ -255,12 +253,13 @@ export function describeImage(dict) {
     width: dict.lookup(PDFName.of("Width"))?.asNumber?.(),
     height: dict.lookup(PDFName.of("Height"))?.asNumber?.(),
     hasDecode: Boolean(dict.get(PDFName.of("Decode"))),
+    hasMask: Boolean(dict.get(PDFName.of("Mask"))),
     isMask: dict.lookup(PDFName.of("ImageMask"))?.toString() === "true",
   };
 }
 
 export const canRecompress = (info) =>
-  Boolean(info) && info.filters.length === 1 && info.filters[0] === "/DCTDecode" && (info.components === 3 || info.components === 1) && info.bits === 8 && !info.hasDecode && !info.isMask;
+  Boolean(info) && info.filters.length === 1 && info.filters[0] === "/DCTDecode" && (info.components === 3 || info.components === 1) && info.bits === 8 && !info.hasDecode && !info.hasMask && !info.isMask;
 
 /** Tamaño reducido para que el lado mayor no pase de `maxSide`, sin agrandar nunca. */
 export function targetSize(width, height, maxSide) {

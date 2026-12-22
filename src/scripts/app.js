@@ -8,6 +8,7 @@ import {
   estimateOutputBytes,
   formatBytes,
   formatDuration,
+  formatLabel,
   getAudioContext,
   getFileFormatLabel,
   isVideoFile,
@@ -24,20 +25,21 @@ import {
   outputName,
   requeue,
   runQueue,
-  uniqueName,
 } from "./queue.js";
 import { countConversions } from "./counter.js";
+import { createDownloads } from "./downloads.js";
 import { t } from "./messages.js";
 import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
-import { $, UserError, ZIP_MAX_BYTES, animateRowOut, bindFilePicker, saveFile, setRowButton, setText, showToast, zipBlobs } from "./shared-ui.js";
+import { actionLabel, compresses, doesTask, shrinks } from "./task.js";
+import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showToast } from "./shared-ui.js";
 
-const ZIP_DONE_MS = 2200;
 const FRAMES = 24; // Fotogramas de la línea de tiempo: con más, un video largo tarda demasiado en leerse
 const FRAME_PIXELS = 112; // Alto de cada fotograma: el doble de lo que mide en pantalla
 const TOOL = document.querySelector("[data-tool]").dataset.tool;
+const TASK = $("optionsSection").dataset.task; // Lo que promete la página: "compress", "trim"… Vacío en las demás
 const settings = TOOL === "video" ? videoSettings : audioSettings;
 
 // Con WebCodecs, audio y video se leen por partes con Mediabunny, sin cargar el archivo completo en memoria.
@@ -70,14 +72,14 @@ const trimHandles = { start: $("trimHandleStart"), end: $("trimHandleEnd") };
 const sourceRadios = [...document.querySelectorAll('input[name="playerSource"]')];
 
 const items = [];
+const downloads = createDownloads({ items, combined: () => combined, updateRow, updateState });
 const rows = new Map();
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null; // AbortController mientras la cola corre
 let selected = null;
-let zipLabel = null; // Texto temporal del botón: "Preparando ZIP…" o "Descargado"
-let zipLabelTimer = null;
 let reading = null; // AbortController mientras se lee la línea de tiempo
+let estimating = null; // AbortController mientras se mide cuánto pesará el video comprimido
 const tracks = new WeakMap(); // Por archivo o resultado: { peaks, frames, ready }
 const dub = new Audio(); // Hace oír el audio nuevo mientras el video suena en silencio
 let dubFile = null;
@@ -95,17 +97,20 @@ function rowMeta(item, current) {
   if (item.status === STATUS.CONVERTING) return `${item.stage || t.converting}… ${item.progress}%`;
 
   const seconds = trimmedDuration(item.trim, item.meta.duration);
-  const duration = formatDuration(seconds);
+  const duration = formatDuration(seconds / (item.result?.speed ?? 1));
   const trim = item.trim ? [t.trimmed(formatTime(item.trim.start), formatTime(item.trim.end))] : [];
   if (item.status === STATUS.DONE && item.result) {
     const { format, blob, warnings } = item.result;
     return [`${format} · ${duration} · ${formatBytes(blob.size)} (${t.before(formatBytes(item.file.size))})`, ...trim, ...warnings].join(" · ");
   }
-  if (TOOL === "video") return [`${getFileFormatLabel(item.file)} · ${duration} · ${item.meta.width}×${item.meta.height} · ${formatBytes(item.file.size)}`, ...trim].join(" · ");
+  if (TOOL === "video") {
+    const bytes = item.status === STATUS.PENDING && estimateOf(item, current)?.bytes;
+    return [`${getFileFormatLabel(item.file)} · ${duration} · ${item.meta.width}×${item.meta.height} · ${formatBytes(item.file.size)}${bytes ? ` → ≈ ${formatBytes(bytes)}` : ""}`, ...trim].join(" · ");
+  }
   const source = `${getFileFormatLabel(item.file)} · ${duration} · ${formatBytes(item.file.size)}`;
   // Al unir, el tamaño estimado por archivo no dice nada del resultado.
   if (item.status === STATUS.DONE || joining(current)) return [source, ...trim].join(" · ");
-  return [`${source} → ≈ ${formatBytes(estimateOutputBytes({ ...item.meta, duration: seconds }, current))}`, ...trim].join(" · ");
+  return [`${source} → ≈ ${formatBytes(estimateOutputBytes({ ...item.meta, duration: seconds / current.speed }, current))}`, ...trim].join(" · ");
 }
 
 function createRow(item, order = 0) {
@@ -182,6 +187,67 @@ function updateAllRows() {
   items.forEach((item) => updateRow(item, current));
 }
 
+// ==================== TAREA DE LA PÁGINA ====================
+const estimateKey = ({ trim }, { container, quality, height, rotate, mute }) => JSON.stringify([container, quality, height, rotate, mute, trim]);
+/** Lo que se midió con estos mismos ajustes: { key, bytes }, sin bytes mientras se mide. */
+const estimateOf = (item, current) => (item.estimate?.key === estimateKey(item, current) ? item.estimate : null);
+
+function taskLead(current) {
+  const item = selected;
+  if (TASK === "bpm") {
+    const track = item && tracks.get(item.file);
+    if (track?.bpm) return t.bpm(track.bpm);
+    return track?.ready || (item && !item.streamed) ? t.bpmNone : t.bpmReading;
+  }
+  if (TASK === "join") return joining(current) ? t.taskLead.join : t.taskIdle.join;
+  if (!item || !doesTask(TASK, [item], current)) return t.taskIdle[TASK];
+  if (TASK === "trim") return t.taskLead.trim(formatTime(item.trim.start), formatTime(item.trim.end));
+  if (TASK !== "compress") return t.taskLead[TASK];
+  const estimate = estimateOf(item, current);
+  if (!estimate || estimate.failed) return t.taskLead.compress;
+  if (!estimate.bytes) return t.estimating;
+  const after = formatBytes(estimate.bytes);
+  if (!shrinks(estimate.bytes, item.file.size)) return t.notSmaller(after);
+  const result = t.estimated(formatBytes(item.file.size), after, Math.round((1 - estimate.bytes / item.file.size) * 100));
+  return item.lowered && current.quality === "low" ? `${t.loweredQuality} ${result}` : result;
+}
+
+/** Dice, antes de convertir, qué va a pasar con el archivo que está en el editor. */
+function renderTask() {
+  if (!TASK) return;
+  const current = settings.get();
+  estimateSize(selected, current);
+  setText($("taskLead"), taskLead(current));
+}
+
+/** Mide cuánto pesará el video del editor. Si cambian los ajustes o el archivo, empieza de nuevo. */
+async function estimateSize(item, current) {
+  if (TASK !== "compress") return;
+  const wanted = !converting && item?.status === STATUS.PENDING && compresses(item, current);
+  if (wanted && estimateOf(item, current)) return;
+  estimating?.abort();
+  if (!wanted) return;
+  estimating = new AbortController();
+  const { signal } = estimating;
+  const estimate = { key: estimateKey(item, current), bytes: 0 };
+  item.estimate = estimate;
+  try {
+    const { estimateVideoBytes } = await loadVideoModule();
+    estimate.bytes = await estimateVideoBytes(item.file, { ...current, trim: item.trim }, item.meta.duration, signal);
+  } catch (err) {
+    if (!signal.aborted) console.warn(err);
+    estimate.failed = true;
+  }
+  if (signal.aborted) {
+    if (item.estimate === estimate) item.estimate = null;
+    return;
+  }
+  // Quien entra a comprimir espera un archivo más liviano: si Media no lo logra, se prueba Baja. Con varios, decide el usuario.
+  if (items.length === 1 && estimate.bytes && !shrinks(estimate.bytes, item.file.size) && settings.lowerQuality()) item.lowered = true;
+  if (rows.has(item.id)) updateRow(item);
+  updateState();
+}
+
 // ==================== ESTADO DE LA PÁGINA ====================
 /** Decide qué se muestra: una sola acción principal por estado. */
 function updateState() {
@@ -204,19 +270,25 @@ function updateState() {
 
   btnConvert.hidden = running || state === "done";
   const needsTwo = join && counts.pending === 1;
-  btnConvert.disabled = counts.pending === 0 || needsTwo;
+  // Unir ahora dejaría fuera los que se están analizando.
+  const waits = counts.analyzing > 0 && (join || counts.pending === 0);
+  btnConvert.disabled = counts.pending === 0 || needsTwo || waits;
   let convertLabel = t.convert;
-  if (needsTwo) convertLabel = t.joinNeedTwo;
-  else if (counts.pending > 1) convertLabel = join ? t.joinMany(counts.pending) : t.convertMany(counts.pending);
-  else if (counts.pending === 1) convertLabel = t.convertOne;
-  else if (counts.analyzing > 0) convertLabel = t.analyzing;
+  if (waits) convertLabel = t.analyzing;
+  else if (needsTwo) convertLabel = t.joinNeedTwo;
+  else if (join && counts.pending > 1) convertLabel = t.joinMany(counts.pending);
+  else if (counts.pending > 0) {
+    const current = settings.get();
+    const format = TOOL === "video" ? { mp4: "MP4", webm: "WebM" }[current.container] : formatLabel(FORMAT_MAP[current.format]);
+    convertLabel = actionLabel(TASK, TOOL, items.filter((item) => item.status === STATUS.PENDING), current, format, (item) => estimateOf(item, current)?.bytes);
+  }
   setText(btnConvert, convertLabel);
 
   btnCancel.hidden = !running;
   btnZip.hidden = counts.done === 0 || running;
   btnZip.classList.toggle("btn-primary", state === "done");
   btnZip.classList.toggle("btn-wide", state === "done");
-  setText($("zipLabel"), zipLabel ?? (counts.done === 1 || combined ? t.download : t.downloadAll));
+  setText($("zipLabel"), downloads.label() ?? (counts.done === 1 || combined ? t.download : t.downloadAll));
   btnAgain.hidden = state !== "done";
   btnClear.hidden = running;
 
@@ -239,6 +311,7 @@ function updateState() {
   if (counts.error) parts.push(errorSummary(items));
   setText($("queueStatus"), parts.join(" · "));
   $("statusEq").hidden = !(running || counts.analyzing);
+  renderTask();
 }
 
 // ==================== AGREGAR Y ANALIZAR ====================
@@ -352,6 +425,7 @@ async function startConversion() {
         signal,
         onWarning: warn,
         onProgress: (progress, stage) => {
+          if (progress === item.progress && stage === item.stage) return;
           item.progress = progress;
           item.stage = stage;
           updateRow(item);
@@ -364,6 +438,7 @@ async function startConversion() {
       else {
         // Solo el camino que lee por partes sabe recortar: convertir el archivo entero no sería lo que se pidió.
         if (item.trim) throw new UserError(t.trimNeedsFormat);
+        if (current.speed !== 1 || current.semitones !== 0) throw new UserError(item.streamed ? t.tempoUnavailable : t.tempoUnreadable);
         // El camino clásico carga todo en memoria: un archivo que solo cabía leyéndolo por partes no puede usarlo.
         if (item.file.size > MAX_FILE_SIZE) throw new UserError(t.tooLarge);
         if (item.meta.duration > MAX_DURATION_SECONDS) throw new UserError(t.tooLong);
@@ -371,7 +446,7 @@ async function startConversion() {
       }
       // Con margen: cambiar de contenedor sin recodificar puede sumar unos pocos KB, y eso no merece un aviso.
       if (TOOL === "video" && !current.soundtrack && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
-      return { ...result, warnings, silent: current.mute || !(item.meta.channels || current.soundtrack), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
+      return { ...result, warnings, speed: current.speed ?? 1, silent: current.mute || !(item.meta.channels || current.soundtrack), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
     },
     {
       signal,
@@ -406,7 +481,11 @@ async function joinPending(current, signal) {
   if (pending.length < 2) return;
 
   let index = 0;
+  let shown = null;
   const show = (progress, stage) => {
+    const key = `${index}|${progress}|${stage}`;
+    if (key === shown) return;
+    shown = key;
     const finishing = index === pending.length;
     pending.forEach((item, position) => {
       const active = finishing || position === index;
@@ -431,7 +510,7 @@ async function joinPending(current, signal) {
       onProgress: show,
     });
     pending.forEach((item) => Object.assign(item, { status: STATUS.DONE, progress: 100, downloaded: false }));
-    combined = { ...result, name: `${t.joinedName}.${result.ext}`, url: URL.createObjectURL(result.blob), downloaded: false };
+    combined = { ...result, speed: current.speed, name: `${t.joinedName}.${result.ext}`, url: URL.createObjectURL(result.blob), downloaded: false };
   } catch (err) {
     pending.forEach((item) => Object.assign(item, { status: STATUS.PENDING, progress: 0 }));
     if (signal.aborted) return;
@@ -479,57 +558,20 @@ function convertAgain() {
   $("formatTitle").focus();
 }
 
-// ==================== DESCARGAS ====================
-function downloadItem(item) {
-  saveFile(item.result.blob, item.result.name);
-  item.downloaded = true;
-  updateRow(item);
-}
-
-function setZipLabel(text, clearAfter = 0) {
-  clearTimeout(zipLabelTimer);
-  zipLabel = text;
-  updateState();
-  if (clearAfter) zipLabelTimer = setTimeout(() => setZipLabel(null), clearAfter);
-}
-
-async function downloadAll() {
-  if (combined) {
-    saveFile(combined.blob, combined.name);
-    combined.downloaded = true;
-    return setZipLabel(t.downloaded, ZIP_DONE_MS);
-  }
-  const done = items.filter((item) => item.status === STATUS.DONE && item.result);
-  if (done.length === 1) {
-    downloadItem(done[0]);
-    return setZipLabel(t.downloaded, ZIP_DONE_MS);
-  }
-
-  const total = done.reduce((sum, item) => sum + item.result.blob.size, 0);
-  if (total >= ZIP_MAX_BYTES) return showToast(t.zipTooLarge, "error");
-
-  btnZip.disabled = true;
-  $("zipEq").hidden = false;
-  setZipLabel(t.zipPreparing);
-  try {
-    const taken = new Set();
-    const zip = await zipBlobs(done.map((item) => ({ name: uniqueName(item.result.name, taken), blob: item.result.blob })));
-    saveFile(zip, "ArchivoLocal.zip");
-    done.forEach((item) => (item.downloaded = true));
-    updateAllRows();
-    setZipLabel(t.downloaded, ZIP_DONE_MS);
-  } catch (err) {
-    console.error(err);
-    setZipLabel(null);
-    showToast(t.zipFailed, "error");
-  } finally {
-    btnZip.disabled = false;
-    $("zipEq").hidden = true;
-  }
-}
-
 // ==================== REPRODUCTOR ====================
 const source = () => sourceRadios.find((radio) => radio.checked).value;
+
+/** "≈ 120 BPM", y a cuánto queda si el original va a cambiar de velocidad. */
+function renderBpm() {
+  // El del resultado se calcula del original: medirlo otra vez podría dar el doble o la mitad y contradecirlo.
+  const own = source() === "converted" ? selected.result : null;
+  const original = own && tracks.get(selected.file)?.bpm;
+  const bpm = original ? Math.round(original * own.speed) : tracks.get(playingBlob())?.bpm;
+  $("playerBpm").hidden = !bpm;
+  if (!bpm) return;
+  const { speed } = settings.get();
+  $("playerBpm").textContent = `${t.bpm(bpm)}${source() === "original" && speed !== 1 ? ` → ${Math.round(bpm * speed)}` : ""}`;
+}
 
 function playerMetaText(item) {
   if (source() === "converted" && outputOf(item)) {
@@ -597,7 +639,10 @@ function paintTimeline() {
     const current = settings.get();
     const trim = selected.trim ?? { start: 0, end: duration };
     const end = Math.min(trim.end, trim.start + (current.soundtrack?.duration ?? Infinity)); // El fundido cae donde acaba el audio nuevo
-    track.peaks = shapePeaks(track.peaks, { ...current, duration, trim: { ...trim, end } });
+    // Los fundidos se miden en el resultado: a otra velocidad ocupan más o menos del original.
+    const { speed = 1 } = current;
+    const fades = { fadeIn: current.fadeIn * speed, fadeOut: current.fadeOut * speed };
+    track.peaks = shapePeaks(track.peaks, { ...current, ...fades, duration, trim: { ...trim, end } });
   }
   drawTimeline($("timelineCanvas"), { ...track, duration, aspect: width / height, muted: source() === "original" && settings.get().mute });
 }
@@ -633,12 +678,15 @@ async function readTimeline() {
     if (track.ready) return;
     if (track.frames) await media.readFrames(blob, track.frames, FRAME_PIXELS, repaint, signal);
     if (!signal.aborted) await media.readPeaks(blob, track.peaks, repaint, signal);
+    if (TOOL === "audio" && !signal.aborted) track.bpm = await media.readBpm(blob, signal);
   } catch (err) {
     console.warn(err);
   }
   if (signal.aborted) return;
   track.ready = true;
   paintTimeline();
+  if (TOOL === "audio") renderBpm();
+  renderTask();
 }
 
 /** Actualiza textos y controles sin interrumpir lo que esté sonando. */
@@ -665,6 +713,12 @@ function renderPlayer() {
   for (const control of [$("btnTrimStart"), $("btnTrimEnd"), $("btnTrimClear"), ...Object.values(trimHandles)]) control.disabled = busy;
   for (const handle of Object.values(trimHandles)) handle.hidden = !canTrim;
   renderTrim(original ? item.trim : null);
+
+  // Al cargar otro archivo, el navegador vuelve a la velocidad por defecto: por eso se fijan las dos.
+  if (TOOL === "audio") {
+    audio.defaultPlaybackRate = audio.playbackRate = original ? settings.get().speed : 1;
+    renderBpm();
+  }
 
   if (TOOL === "video") {
     // El resultado ya sale girado y sin sonido: solo el original necesita imitarlo.
@@ -761,6 +815,7 @@ function selectItem(item, { play = false } = {}) {
   syncPosition();
   if (previous && rows.has(previous.id)) updateRow(previous);
   if (item) updateRow(item);
+  renderTask();
 }
 
 /** El recorte que limita la reproducción: en el original se oye lo mismo que se va a convertir. */
@@ -827,7 +882,7 @@ queueList.addEventListener("click", (event) => {
       else selectItem(item, { play: true });
       break;
     case "download":
-      downloadItem(item);
+      downloads.downloadItem(item);
       break;
     case "retry":
       requeue(item);
@@ -851,12 +906,12 @@ btnConvert.addEventListener("click", startConversion);
 btnCancel.addEventListener("click", (event) => {
   if (event.detail < 2) converting?.abort();
 });
-btnZip.addEventListener("click", downloadAll);
+btnZip.addEventListener("click", downloads.downloadAll);
 btnAgain.addEventListener("click", convertAgain);
 btnClear.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmRestart)) return;
   [...items].forEach(removeItem);
-  setZipLabel(null);
+  downloads.clearLabel();
   $("btnBrowse").focus();
 });
 
@@ -883,7 +938,9 @@ sourceRadios.forEach((radio) => {
   radio.addEventListener("change", () => {
     // El mismo instante cae antes en el resultado, si se recortó el inicio.
     const cut = selected.result ? (selected.trim?.start ?? 0) : 0;
-    loadAudio(Math.max(0, audio.currentTime + (source() === "original" ? cut : -cut)), !audio.paused);
+    const speed = outputOf(selected)?.speed ?? 1;
+    const time = source() === "original" ? audio.currentTime * speed + cut : (audio.currentTime - cut) / speed;
+    loadAudio(Math.max(0, time), !audio.paused);
     renderPlayer();
   });
 });

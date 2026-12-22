@@ -193,7 +193,7 @@ export async function wavData(blob) {
     const size = view.getUint32(at + 4, true);
     if (id(at) === "fmt ") format = { channels: view.getUint16(at + 10, true), sampleRate: view.getUint32(at + 12, true), bits: view.getUint16(at + 22, true) };
     // En RF64 el tamaño real va en ds64: el bloque de datos llega hasta el final del archivo.
-    if (id(at) === "data") return { ...format, offset: at + 8, length: Math.min(size, blob.size - at - 8) };
+    if (id(at) === "data") return { ...format, offset: at + 8, length: size === 0xffffffff ? blob.size - at - 8 : Math.min(size, blob.size - at - 8) };
     at += 8 + size + (size % 2);
   }
   throw new Error("WAV sin datos");
@@ -353,27 +353,11 @@ async function encodeWithMediaRecorder(audioBuffer, mimeType, onProgress, signal
 
 // ==================== PROCESAMIENTO ====================
 
-function normalizeBuffer(audioBuffer) {
-  const numChannels = audioBuffer.numberOfChannels;
+/** Sube el volumen hasta el máximo sin recortar, en el mismo arreglo. */
+function normalizePlanes(planes) {
   let peak = 0;
-  for (let ch = 0; ch < numChannels; ch++) {
-    const data = audioBuffer.getChannelData(ch);
-    for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
-  }
-  if (peak <= 0 || peak >= 1) return audioBuffer;
-
-  const gain = 1 / peak;
-  const normalized = getAudioContext().createBuffer(
-    numChannels,
-    audioBuffer.length,
-    audioBuffer.sampleRate,
-  );
-  for (let ch = 0; ch < numChannels; ch++) {
-    const source = audioBuffer.getChannelData(ch);
-    const target = normalized.getChannelData(ch);
-    for (let i = 0; i < source.length; i++) target[i] = source[i] * gain;
-  }
-  return normalized;
+  for (const data of planes) for (const value of data) peak = Math.max(peak, Math.abs(value));
+  if (peak > 0 && peak < 1) for (const data of planes) for (let i = 0; i < data.length; i++) data[i] /= peak;
 }
 
 /** Ganancia de los fundidos en un instante. Cada uno dura como mucho la mitad del audio, para que no se crucen. */
@@ -403,8 +387,8 @@ export function applyFade(planes, startTime, sampleRate, { fadeIn = 0, fadeOut =
 }
 
 // Resampleo real usando OfflineAudioContext. Con menos canales, mezcla según la norma de Web Audio.
-async function resampleAudioBuffer(audioBuffer, rate, channels = audioBuffer.numberOfChannels) {
-  const newLength = Math.ceil(audioBuffer.duration * rate);
+async function resampleAudioBuffer(audioBuffer, rate, channels) {
+  const newLength = audioBuffer.sampleRate === rate ? audioBuffer.length : Math.ceil(audioBuffer.duration * rate);
   const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const offlineCtx = new OfflineCtor(channels, newLength, rate);
   const source = offlineCtx.createBufferSource();
@@ -412,28 +396,6 @@ async function resampleAudioBuffer(audioBuffer, rate, channels = audioBuffer.num
   source.connect(offlineCtx.destination);
   source.start(0);
   return offlineCtx.startRendering();
-}
-
-// Conversión de canales: estéreo→mono (promedio) o mono→estéreo (duplicar)
-function convertChannels(audioBuffer, targetChannels) {
-  const result = getAudioContext().createBuffer(
-    targetChannels,
-    audioBuffer.length,
-    audioBuffer.sampleRate,
-  );
-
-  if (targetChannels === 1) {
-    const monoData = result.getChannelData(0);
-    const numSrc = audioBuffer.numberOfChannels;
-    for (let ch = 0; ch < numSrc; ch++) {
-      const data = audioBuffer.getChannelData(ch);
-      for (let i = 0; i < data.length; i++) monoData[i] += data[i] / numSrc;
-    }
-  } else {
-    const srcData = audioBuffer.getChannelData(0);
-    for (let ch = 0; ch < targetChannels; ch++) result.getChannelData(ch).set(srcData);
-  }
-  return result;
 }
 
 async function encode(buffer, formatInfo, onProgress, signal) {
@@ -454,27 +416,20 @@ export async function convertFile(file, settings, { onProgress = () => {}, onWar
     formatInfo = FORMAT_MAP.wav;
   }
 
-  if (settings.normalize) {
-    onProgress(25, t.normalizing);
-    buffer = normalizeBuffer(buffer);
-  }
-
-  const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration: buffer.duration };
-  const planes = Array.from({ length: buffer.numberOfChannels }, (_, ch) => buffer.getChannelData(ch));
-  applyFade(planes, 0, buffer.sampleRate, fade);
-
   const rate = targetSampleRate(settings, buffer.sampleRate, formatInfo);
-  if (buffer.sampleRate !== rate) {
-    onProgress(45, t.resampling);
-    buffer = await resampleAudioBuffer(buffer, rate);
+  if (buffer.sampleRate !== rate || buffer.numberOfChannels !== settings.channels) {
+    onProgress(25, buffer.sampleRate !== rate ? t.resampling : t.adjustingChannels);
+    buffer = await resampleAudioBuffer(buffer, rate, settings.channels);
     signal?.throwIfAborted();
   }
 
-  if (buffer.numberOfChannels !== settings.channels) {
-    onProgress(60, t.adjustingChannels);
-    // 5.1 y similares: tomar un solo canal perdería la voz, que va en el central.
-    buffer = buffer.numberOfChannels > 2 ? await resampleAudioBuffer(buffer, buffer.sampleRate, settings.channels) : convertChannels(buffer, settings.channels);
+  // Después de mezclar los canales: juntar dos lados cambia el volumen máximo.
+  const planes = Array.from({ length: buffer.numberOfChannels }, (_, ch) => buffer.getChannelData(ch));
+  if (settings.normalize) {
+    onProgress(55, t.normalizing);
+    normalizePlanes(planes);
   }
+  applyFade(planes, 0, buffer.sampleRate, { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration: buffer.duration });
 
   onProgress(70, t.encoding(formatLabel(formatInfo)));
   let blob;

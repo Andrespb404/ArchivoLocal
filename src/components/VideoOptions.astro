@@ -1,7 +1,8 @@
 ---
+import TaskPanel from './TaskPanel.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', preset, presetQuality, presetRotate, presetMute } = Astro.props;
+const { lang = 'es', name, task, preset, quality: presetQuality, rotate } = Astro.props;
 const text = ui[lang].videoOptions;
 const initialContainer = preset ?? 'mp4';
 const initialQuality = presetQuality ?? 'same';
@@ -13,92 +14,122 @@ const qualities = ['same', 'high', 'medium', 'low'];
 const heights = [0, 1080, 720, 480];
 const rotations = [0, 90, 180, 270];
 const fades = [0, 1, 2, 3, 5];
+// Lo que hace la página va primero; el resto queda a un clic. Sin tarea (o solo con un formato), todo a la vista.
+const layouts = {
+  compress: { main: ['quality', ['resolution'], 'format'], more: [['rotate'], 'sound', 'notes'] },
+  trim: { main: ['format'], more: ['quality', ['resolution', 'rotate'], 'sound', 'notes'] },
+  mute: { main: ['mute', 'format'], more: ['quality', ['resolution', 'rotate'], 'sound', 'notes'] },
+  rotate: { main: [['rotate'], 'format'], more: ['quality', ['resolution'], 'sound', 'notes'] },
+};
+const { main, more } = layouts[task] ?? { main: ['format', 'quality', ['resolution', 'rotate'], 'sound', 'notes'] };
 ---
 
-<section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" hidden>
-  <h2 class="section-title" id="formatTitle" tabindex="-1">{text.convertTo}</h2>
-
-  <div class="seg containers" role="radiogroup" aria-labelledby="formatTitle" data-preset={preset} data-preset-quality={presetQuality} data-preset-rotate={presetRotate} data-preset-mute={presetMute}>
-    <span class="seg-slider" aria-hidden="true"></span>
-    {
-      containers.map((container) => (
-        <label>
-          <input class="sr-only" type="radio" name="videoContainer" value={container.value} checked={container.value === initialContainer} />
-          <span class="choice-box">
-            <span class="choice-name">{container.name}</span>
-            <span class="choice-detail" data-detail>{container.detail}</span>
-          </span>
-        </label>
-      ))
-    }
-  </div>
-
-  <div class="row-field">
-    <span class="field-label" id="videoQualityLabel">{text.quality}</span>
-    <div class="seg seg-quiet seg-options qualities" role="radiogroup" aria-labelledby="videoQualityLabel">
+<TaskPanel title={task ? name : text.convertTo} task={task} preset={preset} main={main} more={more} moreLabel={ui[lang].options.more}>
+  <Fragment slot="format">
+    {task && <span class="field-label save-as" id="formatLabel">{ui[lang].options.saveAs}</span>}
+    <div class="seg containers" role="radiogroup" aria-labelledby={task ? 'formatLabel' : 'formatTitle'}>
       <span class="seg-slider" aria-hidden="true"></span>
       {
-        qualities.map((quality) => (
+        containers.map((container) => (
           <label>
-            <input class="sr-only" type="radio" name="videoQuality" value={quality} checked={quality === initialQuality} />
-            <span class="option-box">{text.qualities[quality]}</span>
+            <input class="sr-only" type="radio" name="videoContainer" value={container.value} checked={container.value === initialContainer} />
+            <span class="choice-box">
+              <span class="choice-name">{container.name}</span>
+              <span class="choice-detail" data-detail>{container.detail}</span>
+            </span>
           </label>
         ))
       }
     </div>
-  </div>
 
-  <div class="video-grid">
+    <p class="note" id="videoNote" hidden>{text.noEncoders}</p>
+  </Fragment>
+
+  <Fragment slot="quality">
+    <div class="row-field">
+      <span class="field-label" id="videoQualityLabel">{text.quality}</span>
+      <div class="seg seg-quiet seg-options qualities" role="radiogroup" aria-labelledby="videoQualityLabel">
+        <span class="seg-slider" aria-hidden="true"></span>
+        {
+          qualities.map((quality) => (
+            <label>
+              <input class="sr-only" type="radio" name="videoQuality" value={quality} checked={quality === initialQuality} />
+              <span class="option-box">{text.qualities[quality]}</span>
+            </label>
+          ))
+        }
+      </div>
+    </div>
+  </Fragment>
+
+  <Fragment slot="resolution">
     <div class="field">
       <label class="field-label" for="videoHeight">{text.resolution}</label>
       <select id="videoHeight">
         {heights.map((height) => <option value={height}>{height ? `${height}p` : text.originalResolution}</option>)}
       </select>
     </div>
+  </Fragment>
+
+  <Fragment slot="rotate">
     <div class="field">
       <label class="field-label" for="videoRotate">{text.rotate}</label>
       <select id="videoRotate">
-        {rotations.map((angle) => <option value={angle}>{text.rotations[angle]}</option>)}
+        {rotations.map((angle) => <option value={angle} selected={angle === (rotate ?? 0)}>{text.rotations[angle]}</option>)}
       </select>
     </div>
-  </div>
+  </Fragment>
 
-  <div class="sound" role="group" aria-labelledby="videoSoundLabel">
-    <span class="field-label" id="videoSoundLabel">{text.sound}</span>
+  <Fragment slot="mute">
     <label class="check">
-      <input type="checkbox" id="videoMute" />
+      <input type="checkbox" id="videoMute" checked />
       {text.mute}
     </label>
-    <button type="button" class="btn soundtrack-btn" id="btnSoundtrack">{text.soundtrack}</button>
-    <input type="file" id="soundtrackInput" accept="audio/*,video/*,.mp3,.wav,.ogg,.opus,.aac,.m4a,.flac,.mp4,.m4v,.mov,.mkv,.webm,.ts" hidden aria-label={text.soundtrack} />
-    <div class="soundtrack" id="soundtrackChosen" hidden>
-      <span class="soundtrack-name" id="soundtrackName"></span>
-      <button type="button" class="text-btn" id="btnSoundtrackClear" aria-label={text.soundtrackClearLabel}>{text.soundtrackClear}</button>
-      <p class="note">{text.soundtrackNote}</p>
-    </div>
-    <label class="check">
-      <input type="checkbox" id="normalize" />
-      {ui[lang].options.normalize}
-    </label>
-    <div class="fades">
-      {
-        ['fadeIn', 'fadeOut'].map((id) => (
-          <div class="field">
-            <label class="field-label" for={id}>{ui[lang].options[id]}</label>
-            <select id={id}>
-              {fades.map((seconds) => <option value={seconds}>{seconds ? `${seconds} s` : ui[lang].options.no}</option>)}
-            </select>
-          </div>
-        ))
-      }
-    </div>
-  </div>
+  </Fragment>
 
-  <p class="note" id="videoNote" hidden>{text.noEncoders}</p>
-  <p class="note">{text.qualityNote}</p>
-  <p class="note">{text.copyNote}</p>
-  <p class="note">{text.dropped}</p>
-</section>
+  <Fragment slot="sound">
+    <div class="sound" role="group" aria-labelledby="videoSoundLabel">
+      <span class="field-label" id="videoSoundLabel">{text.sound}</span>
+      {
+        task !== 'mute' && (
+          <label class="check">
+            <input type="checkbox" id="videoMute" />
+            {text.mute}
+          </label>
+        )
+      }
+      <button type="button" class="btn soundtrack-btn" id="btnSoundtrack">{text.soundtrack}</button>
+      <input type="file" id="soundtrackInput" accept="audio/*,video/*,.mp3,.wav,.ogg,.opus,.aac,.m4a,.flac,.mp4,.m4v,.mov,.mkv,.webm,.ts" hidden aria-label={text.soundtrack} />
+      <div class="soundtrack" id="soundtrackChosen" hidden>
+        <span class="soundtrack-name" id="soundtrackName"></span>
+        <button type="button" class="text-btn" id="btnSoundtrackClear" aria-label={text.soundtrackClearLabel}>{text.soundtrackClear}</button>
+        <p class="note">{text.soundtrackNote}</p>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="normalize" />
+        {ui[lang].options.normalize}
+      </label>
+      <div class="fades">
+        {
+          ['fadeIn', 'fadeOut'].map((id) => (
+            <div class="field">
+              <label class="field-label" for={id}>{ui[lang].options[id]}</label>
+              <select id={id}>
+                {fades.map((seconds) => <option value={seconds}>{seconds ? `${seconds} s` : ui[lang].options.no}</option>)}
+              </select>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </Fragment>
+
+  <Fragment slot="notes">
+    <p class="note">{text.qualityNote}</p>
+    <p class="note">{text.copyNote}</p>
+    <p class="note">{text.dropped}</p>
+  </Fragment>
+</TaskPanel>
 
 <style>
   .containers {
@@ -108,13 +139,6 @@ const fades = [0, 1, 2, 3, 5];
 
   .qualities {
     --cols: 4;
-  }
-
-  .video-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 16px;
   }
 
   .sound {
@@ -160,10 +184,6 @@ const fades = [0, 1, 2, 3, 5];
   }
 
   @container (max-width: 480px) {
-    .video-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
     .qualities :global(.option-box) {
       padding: 0 4px;
       font-size: 0.8125rem;

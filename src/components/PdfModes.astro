@@ -6,9 +6,9 @@ const text = ui[lang].pdfOptions;
 const modes = ['to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
 ---
 
-<!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. -->
-<fieldset class="pdf-modes enter enter-1" id="pdfModes" data-preset={preset} hidden>
-  <legend class="modes-title">{text.modesLabel}</legend>
+<!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. En la página de una tarea van dentro de "Usar otra herramienta". -->
+<fieldset class="pdf-modes enter enter-1" id="pdfModes" hidden={!preset}>
+  <legend class:list={['modes-title', { 'sr-only': preset }]}>{text.modesLabel}</legend>
   <div class="mode-grid">
     {
       modes.map((mode) => (

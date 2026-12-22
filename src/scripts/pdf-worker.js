@@ -1,5 +1,6 @@
 // Worker de las operaciones de pdf-lib: un PDF pesado ya no congela la página, y cancelar lo termina al instante.
 import * as edit from "./pdf-edit.js";
+import { t } from "./messages.js";
 import { UserError } from "./shared-ui.js";
 
 const OPERATIONS = ["splitPdf", "mergePdfs", "imagesToPdf", "organizePdf", "compressPdf", "numberPages", "protectPdf", "unlockPdf"];
@@ -14,6 +15,6 @@ self.onmessage = async ({ data: { op, args } }) => {
     postMessage({ type: "done", result: await edit[op](...args, report) });
   } catch (err) {
     if (!(err instanceof UserError)) console.error(err);
-    postMessage({ type: "error", message: err instanceof UserError ? err.message : null });
+    postMessage({ type: "error", message: err instanceof UserError ? err.message : err instanceof RangeError ? t.outOfMemory : null });
   }
 };
