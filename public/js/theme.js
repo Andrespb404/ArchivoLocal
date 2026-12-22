@@ -66,3 +66,25 @@
     }
   });
 }
+
+// Mientras se publica una versión, un estilo o un script puede dar 404 unos segundos, y el servidor manda guardar ese error un año:
+// la página quedaría rota para siempre. Se pide de nuevo sin usar lo guardado y se recarga, una sola vez por archivo.
+addEventListener(
+  "error",
+  async ({ target }) => {
+    const url = target.href ?? target.src;
+    if (!url?.startsWith(`${location.origin}/_astro/`)) return;
+    const key = `archivolocal-retry:${url}`;
+    if (sessionStorage.getItem(key)) return;
+    for (const seconds of [0, 2, 4, 8]) {
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      const response = await fetch(url, { cache: "reload" }).catch(() => null);
+      if (!response?.ok) continue;
+      await response.arrayBuffer(); // Hasta leerlo entero, el navegador no reemplaza el error guardado.
+      sessionStorage.setItem(key, "1");
+      location.reload();
+      return;
+    }
+  },
+  true, // Los errores de carga no suben hasta window: solo se ven en la captura.
+);

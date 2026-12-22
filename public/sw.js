@@ -30,7 +30,9 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       try {
-        const response = await fetch(request);
+        let response = await fetch(request);
+        // El servidor manda guardar un año hasta los 404 que aparecen mientras se publica (ver js/theme.js).
+        if (response.status === 404 && url.pathname.startsWith("/_astro/")) response = await fetch(request, { cache: "reload" });
         if (response.status === 200) { // El video de la portada llega por partes (206), y la caché no las admite.
           const copy = response.clone();
           // Por ruta, sin la query: "/?utm=x" y "/" son la misma página, y una copia vieja no debe sobrevivir a un despliegue.
