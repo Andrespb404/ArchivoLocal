@@ -642,13 +642,13 @@ export const conversions = [
       title: 'Recortar video gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP4, MOV o MKV en tu navegador. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Recortar video gratis, sin registro',
-      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves. Solo se guarda ese fragmento.',
+      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves. Si quitas algo privado, elige calidad Alta, Media o Baja: con "Igual", lo anterior al corte puede quedar dentro del archivo.',
       when: [
         'Quieres compartir solo un momento de un video largo.',
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'En MP4 con la calidad "Igual", el video no se recodifica (salvo si viene de WebM): es instantáneo y no pierde calidad, aunque el archivo puede incluir unos segundos previos que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
+      expect: 'En MP4 con la calidad "Igual", el video no se recodifica (salvo si viene de WebM): es instantáneo y no pierde calidad, aunque el archivo puede conservar lo anterior al corte, que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -659,13 +659,13 @@ export const conversions = [
       title: 'Trim video for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP4, MOV or MKV in your browser. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Trim video for free, with no sign-up',
-      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch. Only that section is saved.',
+      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch. If you\'re removing something private, choose High, Medium or Low quality: with "Same", what comes before the cut can stay inside the file.',
       when: [
         'You want to share just one moment of a long video.',
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'In MP4 with "Same" quality, the video isn\'t re-encoded (unless it comes from WebM): it\'s instant and loses no quality, although the file may include a few earlier seconds that the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
+      expect: 'In MP4 with "Same" quality, the video isn\'t re-encoded (unless it comes from WebM): it\'s instant and loses no quality, although the file may keep what comes before the cut, which the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
