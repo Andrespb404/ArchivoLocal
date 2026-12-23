@@ -4,20 +4,20 @@ import { conversionPath, conversions } from '../data/conversions.js';
 const staticPages = {
   '/': '2026-12-21',
   '/audio.html': '2026-12-19',
-  '/video.html': '2026-11-06',
+  '/video.html': '2026-12-22',
   '/pdf.html': '2026-12-21',
   '/about.html': '2026-12-22',
   '/privacy.html': '2026-12-22',
   '/terms.html': '2026-12-22',
-  '/licenses.html': '2026-11-07',
+  '/licenses.html': '2026-12-22',
   '/en.html': '2026-12-21',
   '/en/audio.html': '2026-12-19',
-  '/en/video.html': '2026-11-06',
+  '/en/video.html': '2026-12-22',
   '/en/pdf.html': '2026-12-21',
   '/en/about.html': '2026-12-22',
   '/en/privacy.html': '2026-12-22',
   '/en/terms.html': '2026-12-22',
-  '/en/licenses.html': '2026-11-07',
+  '/en/licenses.html': '2026-12-22',
 };
 
 export function GET({ site }) {

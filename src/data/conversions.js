@@ -631,7 +631,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
-    updated: '2026-12-19',
+    updated: '2026-12-22',
     tool: 'video',
     format: 'mp4',
     task: 'trim',
@@ -760,7 +760,7 @@ export const conversions = [
   },
   {
     id: 'mute-video',
-    updated: '2026-12-18',
+    updated: '2026-12-22',
     tool: 'video',
     format: 'mp4',
     task: 'mute',
@@ -779,7 +779,7 @@ export const conversions = [
       ],
       expect: 'Con la calidad "Igual" la imagen no se recodifica (salvo de WebM a MP4): es casi instantáneo y no pierde calidad. Si además bajas la resolución o la calidad, tarda más y el archivo pesa menos.',
       faq: [
-        { question: '¿Se pierde calidad de imagen?', answer: 'No con la calidad "Igual": la imagen se copia tal cual y solo se quita la pista de audio.' },
+        { question: '¿Se pierde calidad de imagen?', answer: 'No con la calidad "Igual", salvo de WebM a MP4: la imagen se copia tal cual y solo se quita la pista de audio.' },
         { question: '¿Puedo quitar el audio de varios videos a la vez?', answer: 'Sí. Agrégalos todos y descárgalos juntos en un ZIP.' },
       ],
     },
@@ -796,14 +796,14 @@ export const conversions = [
       ],
       expect: 'With "Same" quality the picture isn\'t re-encoded (except from WebM to MP4): it\'s nearly instant and loses no quality. If you also lower the resolution or quality, it takes longer and the file gets smaller.',
       faq: [
-        { question: 'Do I lose picture quality?', answer: 'Not with "Same" quality: the picture is copied as is and only the audio track is removed.' },
+        { question: 'Do I lose picture quality?', answer: 'Not with "Same" quality, except from WebM to MP4: the picture is copied as is and only the audio track is removed.' },
         { question: 'Can I remove the audio from several videos at once?', answer: 'Yes. Add them all and download them together in a ZIP.' },
       ],
     },
   },
   {
     id: 'rotate-video',
-    updated: '2026-12-18',
+    updated: '2026-12-22',
     tool: 'video',
     format: 'mp4',
     task: 'rotate',
