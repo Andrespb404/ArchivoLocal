@@ -631,7 +631,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
-    updated: '2026-12-19',
+    updated: '2026-12-22',
     tool: 'video',
     format: 'mp4',
     task: 'trim',
@@ -648,7 +648,7 @@ export const conversions = [
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'En MP4 con la calidad "Igual", el video no se recodifica: es instantáneo y no pierde calidad, aunque el archivo puede incluir unos segundos previos que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
+      expect: 'En MP4 con la calidad "Igual", el video no se recodifica (salvo si viene de WebM): es instantáneo y no pierde calidad, aunque el archivo puede incluir unos segundos previos que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -665,7 +665,7 @@ export const conversions = [
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'In MP4 with "Same" quality, the video isn\'t re-encoded: it\'s instant and loses no quality, although the file may include a few earlier seconds that the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
+      expect: 'In MP4 with "Same" quality, the video isn\'t re-encoded (unless it comes from WebM): it\'s instant and loses no quality, although the file may include a few earlier seconds that the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
@@ -760,7 +760,7 @@ export const conversions = [
   },
   {
     id: 'mute-video',
-    updated: '2026-12-18',
+    updated: '2026-12-22',
     tool: 'video',
     format: 'mp4',
     task: 'mute',
@@ -777,9 +777,9 @@ export const conversions = [
         'Quieres ponerle otra música en un editor y necesitas el video limpio.',
         'El audio tiene conversaciones o datos que no quieres compartir.',
       ],
-      expect: 'Con la calidad "Igual" la imagen no se recodifica: es casi instantáneo y no pierde calidad. Si además bajas la resolución o la calidad, tarda más y el archivo pesa menos.',
+      expect: 'Con la calidad "Igual" la imagen no se recodifica (salvo de WebM a MP4): es casi instantáneo y no pierde calidad. Si además bajas la resolución o la calidad, tarda más y el archivo pesa menos.',
       faq: [
-        { question: '¿Se pierde calidad de imagen?', answer: 'No con la calidad "Igual": la imagen se copia tal cual y solo se quita la pista de audio.' },
+        { question: '¿Se pierde calidad de imagen?', answer: 'No con la calidad "Igual", salvo de WebM a MP4: la imagen se copia tal cual y solo se quita la pista de audio.' },
         { question: '¿Puedo quitar el audio de varios videos a la vez?', answer: 'Sí. Agrégalos todos y descárgalos juntos en un ZIP.' },
       ],
     },
@@ -794,16 +794,16 @@ export const conversions = [
         'You want to add different music in an editor and need a clean video.',
         'The audio contains conversations or details you don\'t want to share.',
       ],
-      expect: 'With "Same" quality the picture isn\'t re-encoded: it\'s nearly instant and loses no quality. If you also lower the resolution or quality, it takes longer and the file gets smaller.',
+      expect: 'With "Same" quality the picture isn\'t re-encoded (except from WebM to MP4): it\'s nearly instant and loses no quality. If you also lower the resolution or quality, it takes longer and the file gets smaller.',
       faq: [
-        { question: 'Do I lose picture quality?', answer: 'Not with "Same" quality: the picture is copied as is and only the audio track is removed.' },
+        { question: 'Do I lose picture quality?', answer: 'Not with "Same" quality, except from WebM to MP4: the picture is copied as is and only the audio track is removed.' },
         { question: 'Can I remove the audio from several videos at once?', answer: 'Yes. Add them all and download them together in a ZIP.' },
       ],
     },
   },
   {
     id: 'rotate-video',
-    updated: '2026-12-18',
+    updated: '2026-12-22',
     tool: 'video',
     format: 'mp4',
     task: 'rotate',
@@ -821,7 +821,7 @@ export const conversions = [
         'Un video sale de cabeza en la computadora o en la tele.',
         'Necesitas pasar un video horizontal a vertical, o al revés.',
       ],
-      expect: 'En MP4 con la calidad "Igual", el giro se guarda como una indicación dentro del archivo: es casi instantáneo, no pierde calidad y los reproductores actuales la respetan. En WebM, o con otra calidad, la imagen se recodifica ya girada.',
+      expect: 'En MP4 con la calidad "Igual", el giro se guarda como una indicación dentro del archivo: es casi instantáneo, no pierde calidad y los reproductores actuales la respetan. Si el video viene de WebM o sale en WebM, o con otra calidad, la imagen se recodifica ya girada.',
       faq: [
         { question: '¿Puedo girarlo y recortarlo a la vez?', answer: 'Sí. Marca el recorte en la línea de tiempo y elige el giro antes de convertir.' },
         { question: 'Un programa lo sigue mostrando de lado, ¿qué hago?', answer: 'Algunos programas antiguos ignoran la indicación de giro. Conviértelo de nuevo con calidad Alta: la imagen se recodifica ya girada y se ve bien en todas partes.' },
@@ -838,7 +838,7 @@ export const conversions = [
         'A video plays upside down on your computer or TV.',
         'You need to turn a landscape video into portrait, or the other way around.',
       ],
-      expect: 'In MP4 with "Same" quality, the rotation is stored as a flag inside the file: it\'s nearly instant, loses no quality and current players respect it. In WebM, or at another quality, the picture is re-encoded already rotated.',
+      expect: 'In MP4 with "Same" quality, the rotation is stored as a flag inside the file: it\'s nearly instant, loses no quality and current players respect it. If the video comes from WebM or is saved as WebM, or at another quality, the picture is re-encoded already rotated.',
       faq: [
         { question: 'Can I rotate and trim at the same time?', answer: 'Yes. Mark the trim on the timeline and choose the rotation before converting.' },
         { question: 'A program still shows it sideways. What can I do?', answer: 'Some older programs ignore the rotation flag. Convert it again with High quality: the picture is re-encoded already rotated and looks right everywhere.' },

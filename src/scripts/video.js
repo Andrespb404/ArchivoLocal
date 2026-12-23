@@ -10,6 +10,7 @@ import {
   EncodedAudioPacketSource,
   EncodedPacketSink,
   Input,
+  MatroskaInputFormat,
   Mp3OutputFormat,
   Mp4OutputFormat,
   OggOutputFormat,
@@ -20,6 +21,7 @@ import {
   StreamTarget,
   WavOutputFormat,
   WebMOutputFormat,
+  canEncodeVideo,
   getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
 } from "mediabunny";
@@ -267,10 +269,20 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const scale = settings.height && settings.height < sourceHeight ? settings.height / sourceHeight : 1;
 
     // "Igual" con un códec que el contenedor admite: se copia sin recodificar, y sin pérdida.
-    const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(await track.getCodec());
+    // Salvo de WebM o MKV a MP4: VP9, AV1 y Opus caben en un MP4, pero muchos equipos no los abren ahí. Si el navegador no puede recodificarlos, se copian igual.
+    const strict = container.ext === "mp4" && (await input.getFormat()) instanceof MatroskaInputFormat;
+    const bestVideo = await getFirstEncodableVideoCodec(container.video);
+    const videoCodec = await track.getCodec();
+    const recodes = async () => (await track.canDecode()) && canEncodeVideo(bestVideo, { width: even(sourceWidth), height: even(sourceHeight) });
+    const keeps = !strict || !bestVideo || ["avc", "hevc", bestVideo].includes(videoCodec) || !(await recodes());
+    const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(videoCodec) && keeps;
+    if (!copy && !bestVideo) throw new UserError(t.cannotConvertVideo);
     const audioTracks = settings.mute || soundInput ? [] : await input.getAudioTracks();
     const sound = settings.mute ? null : await (soundInput ?? input).getPrimaryAudioTrack();
-    const copyAudio = Boolean(copy && sound && container.audio.includes(await sound.getCodec()));
+    const soundCodec = await sound?.getCodec();
+    const bestAudio = await getFirstEncodableAudioCodec(container.audio);
+    // El preferido del formato se copia siempre, aunque la imagen se recodifique: no todos los navegadores saben codificar AAC.
+    const copyAudio = container.audio.includes(soundCodec) && (!bestAudio || soundCodec === container.audio[0] || (copy && !strict) || !(await sound.canDecode()));
     if (soundInput && !sound) throw new UserError(t.noAudioTrack);
     let total = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
     let soundTrim = settings.trim;
@@ -280,15 +292,15 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
       const from = Math.max(0, await soundInput.getFirstTimestamp());
       soundTrim = { start: from, end: Math.min(await sound.computeDuration(), from + total) };
     }
-    const video = copy ? {} : { codec: await getFirstEncodableVideoCodec(container.video) };
+    const video = copy ? {} : { codec: bestVideo };
     const trim = settings.trim ? { trim: settings.trim } : {};
     let audio = {};
     let start = 0;
+    let soundUnchanged = false;
     if (settings.mute) audio = { discard: true };
-    else if (!copyAudio) audio = { codec: await getFirstEncodableAudioCodec(container.audio) };
+    else if (!copyAudio && bestAudio) audio = { codec: bestAudio };
     if (sound && (settings.normalize || settings.fadeIn > 0 || settings.fadeOut > 0)) {
-      const codec = audio.codec ?? (await getFirstEncodableAudioCodec(container.audio));
-      if (codec && (await sound.canDecode())) {
+      if (bestAudio && (await sound.canDecode())) {
         // Los fundidos terminan donde acaba el sonido, que puede durar menos que la imagen.
         const from = soundTrim?.start ?? Math.max(0, await input.getFirstTimestamp([track, sound]));
         const span = { start: from, end: Math.max(from, Math.min(soundTrim?.end ?? Infinity, await sound.computeDuration())) };
@@ -297,11 +309,12 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
         if (settings.normalize) start = 30;
         if (gain !== 1 || settings.fadeIn > 0 || settings.fadeOut > 0) {
           const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
-          audio = { codec, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
+          audio = { codec: bestAudio, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
         }
-      } else if (copyAudio) onWarning(t.soundUnchanged); // Si tampoco se puede copiar, ya se avisa que el audio se pierde.
+      } else soundUnchanged = true;
     }
-    if (rotate) video.rotate = rotate;
+    // Al recodificar se giran los píxeles: los programas que ignoran la indicación de giro también lo ven derecho.
+    if (rotate) Object.assign(video, { rotate, allowTransformationMetadata: copy });
 
     // Nunca agranda, y deja ambos lados en números pares, que es lo que exigen los codificadores.
     const width = copy ? sourceWidth : even(sourceWidth * scale);
@@ -313,7 +326,10 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const soundtrack = soundInput && { input: soundInput, trim: soundTrim };
     const { blob, discarded } = await runConversion({ input, format, video, audio, soundtrack, ...trim }, container.mime, { onProgress, signal, start }, t.converting);
     if (discarded.some(({ track: lost, reason }) => lost.isAudioTrack() && reason !== "discarded_by_user")) onWarning(t.audioDropped);
-    else if (soundInput && total - (soundTrim.end - soundTrim.start) > 0.5) onWarning(t.soundtrackShort);
+    else {
+      if (soundUnchanged) onWarning(t.soundUnchanged);
+      if (soundInput && total - (soundTrim.end - soundTrim.start) > 0.5) onWarning(t.soundtrackShort);
+    }
     if (audioTracks.length > 1) onWarning(t.extraTracksDropped);
     return { blob, ext: container.ext, format: container.label, width, height };
   } catch (err) {

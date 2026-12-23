@@ -603,6 +603,13 @@ main {
   background: transparent;
 }
 
+/* Con los colores forzados de Windows, el fondo del elegido desaparece. */
+@media (forced-colors: active) {
+  .seg-slider {
+    border: 2px solid Highlight;
+  }
+}
+
 .seg-quiet input:checked + span {
   background: transparent;
   color: var(--red-text);

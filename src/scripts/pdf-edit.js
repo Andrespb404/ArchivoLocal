@@ -33,6 +33,8 @@ export const COMPRESSION = {
 };
 
 const pdfBlob = (bytes) => new Blob([bytes], { type: "application/pdf" });
+// Guarda compacto. Con useObjectStreams, pdf-lib rechaza los PDF/A-1, que no lo admiten; con rewrite, a esos los guarda sin compactar.
+const COMPACT = { rewrite: true };
 const isEncryptedError = (err) => err?.name === "EncryptedPDFError" || /encrypted/i.test(err?.message ?? "");
 
 function friendlyPdfError(err) {
@@ -149,7 +151,7 @@ export async function organizePdf(file, { pages }, { onProgress = () => {} } = {
     result.forEach((page, index) => {
       if (pages[index].rotate) page.setRotation(degrees((page.getRotation().angle + pages[index].rotate) % 360));
     });
-    return { name: `${baseName(file.name)}-${t.organizedSuffix}.pdf`, blob: pdfBlob(await output.save({ useObjectStreams: true })) };
+    return { name: `${baseName(file.name)}-${t.organizedSuffix}.pdf`, blob: pdfBlob(await output.save(COMPACT)) };
   } catch (err) {
     throw friendlyPdfError(err);
   }
@@ -204,7 +206,7 @@ export async function numberPages(file, { position = "bottom-center", start = 1 
       page.drawText(text, { x, y, size, font, rotate: degrees(rotate) });
     }
     onProgress(95, t.processing);
-    return { name: `${baseName(file.name)}-${t.numberedSuffix}.pdf`, blob: pdfBlob(await doc.save({ useObjectStreams: true })) };
+    return { name: `${baseName(file.name)}-${t.numberedSuffix}.pdf`, blob: pdfBlob(await doc.save(COMPACT)) };
   } catch (err) {
     throw friendlyPdfError(err);
   }
@@ -297,7 +299,7 @@ export async function stampPdf(file, { marks }) {
       }
     }
     const suffix = marks.some(({ kind }) => kind === "sign") ? t.signedSuffix : t.editedSuffix;
-    return { name: `${baseName(file.name)}-${suffix}.pdf`, blob: pdfBlob(await doc.save({ useObjectStreams: true })), note };
+    return { name: `${baseName(file.name)}-${suffix}.pdf`, blob: pdfBlob(await doc.save(COMPACT)), note };
   } catch (err) {
     throw friendlyPdfError(err);
   }
@@ -332,15 +334,14 @@ export async function unlockPdf(file, { password = "" }) {
   }
   try {
     // pdf-lib quita /Encrypt del tráiler, pero deja el diccionario de cifrado y el xref viejo: al guardar, el archivo seguiría marcado como cifrado.
-    let encrypted = false;
+    const encrypted = doc.context.isDecrypted; // El diccionario puede venir dentro del tráiler, y entonces no aparece en la lista.
     for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
       const dict = object instanceof PDFStream ? object.dict : object instanceof PDFDict ? object : null;
-      if (isEncryptionDict(dict)) encrypted = true;
       if (isEncryptionDict(dict) || dict?.get(TYPE) === XREF) doc.context.delete(ref);
     }
     const name = `${baseName(file.name)}-${t.unlockedSuffix}.pdf`;
     if (!encrypted) return { name, blob: new Blob([file], { type: "application/pdf" }), note: t.pdfNotLocked };
-    return { name, blob: pdfBlob(await doc.save({ useObjectStreams: true })) };
+    return { name, blob: pdfBlob(await doc.save(COMPACT)) };
   } catch (err) {
     throw friendlyPdfError(err);
   }
@@ -407,9 +408,10 @@ export async function compressPdf(file, { level = "medium" }, { onProgress = () 
   const settings = COMPRESSION[level] ?? COMPRESSION.medium;
   const name = `${baseName(file.name)}-${t.compressedSuffix}.pdf`;
   try {
-    const images = doc.context
-      .enumerateIndirectObjects()
-      .filter(([, object]) => object instanceof PDFRawStream && canRecompress(describeImage(object.dict)));
+    const objects = doc.context.enumerateIndirectObjects();
+    // La transparencia de otra imagen debe seguir en gris: recomprimida sale en RGB, y el visor deja de dibujar la imagen.
+    const masks = new Set(objects.map(([, object]) => object instanceof PDFRawStream && object.dict.get(PDFName.of("SMask"))));
+    const images = objects.filter(([ref, object]) => object instanceof PDFRawStream && !masks.has(ref) && canRecompress(describeImage(object.dict)));
     for (const [index, [ref, stream]] of images.entries()) {
       onProgress(Math.round((index / images.length) * 90), t.compressingImage(index + 1, images.length));
       try {
@@ -419,7 +421,7 @@ export async function compressPdf(file, { level = "medium" }, { onProgress = () 
       }
     }
     onProgress(95, t.processing);
-    const bytes = await doc.save({ useObjectStreams: true });
+    const bytes = await doc.save(COMPACT);
     if (bytes.length >= file.size) return { name, blob: new Blob([file], { type: "application/pdf" }), before: file.size, note: t.pdfAlreadyOptimized };
     return { name, blob: pdfBlob(bytes), before: file.size };
   } catch (err) {

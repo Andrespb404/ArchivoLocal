@@ -81,6 +81,10 @@ addEventListener(
       const response = await fetch(url, { cache: "reload" }).catch(() => null);
       if (!response?.ok) continue;
       await response.arrayBuffer(); // Hasta leerlo entero, el navegador no reemplaza el error guardado.
+      // Lo que falló puede ser algo que ese archivo importa: el service worker, ya activo al recargar, también lo pide de nuevo.
+      const ready = navigator.serviceWorker?.register("/sw.js").then(() => navigator.serviceWorker.ready);
+      await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 3000))]).catch(() => {});
+      if (["queue", "done"].includes(document.body?.dataset.state)) return; // Recargar borraría los archivos que la persona ya agregó.
       sessionStorage.setItem(key, "1");
       location.reload();
       return;

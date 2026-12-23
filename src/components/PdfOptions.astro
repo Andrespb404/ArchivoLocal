@@ -41,7 +41,7 @@ const text = ui[lang].pdfOptions;
 
   <div class="field" id="splitOptions" hidden>
     <label class="field-label" for="pdfRanges">{text.ranges}</label>
-    <input type="text" id="pdfRanges" inputmode="numeric" autocomplete="off" placeholder={text.rangesPlaceholder} aria-describedby="rangesHint" />
+    <input type="text" id="pdfRanges" autocomplete="off" placeholder={text.rangesPlaceholder} aria-describedby="rangesHint" />
     <p class="hint" id="rangesHint" aria-live="polite">{text.rangesHint}</p>
   </div>
 
@@ -49,7 +49,7 @@ const text = ui[lang].pdfOptions;
     <div id="orderFields">
       <div class="field">
         <label class="field-label" for="pdfOrder">{text.order}</label>
-        <input type="text" id="pdfOrder" inputmode="numeric" autocomplete="off" placeholder={text.orderPlaceholder} aria-describedby="orderHint" />
+        <input type="text" id="pdfOrder" autocomplete="off" placeholder={text.orderPlaceholder} aria-describedby="orderHint" />
         <p class="hint" id="orderHint" aria-live="polite">{text.orderHint}</p>
       </div>
       <div class="field dpi-field">

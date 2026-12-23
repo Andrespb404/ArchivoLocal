@@ -11,7 +11,11 @@ const text = ui[lang].verify;
     <section class={className} aria-labelledby="verifyTitle">
       <h2 id="verifyTitle">{text.title}</h2>
       <p>{text.lead}</p>
-      <ol>{text.steps.map((step) => <li>{step}</li>)}</ol>
+      <ol>
+        {/* Aquí no hay dónde agregar archivos, y las herramientas solo se guardan al abrir el inicio. */}
+        <li><a href={ui[lang].home}>{text.openHome.link}</a> {text.openHome.rest}</li>
+        {text.steps.slice(1).map((step) => <li>{step}</li>)}
+      </ol>
     </section>
   ) : (
     <section class="strip reveal" aria-labelledby="verifyTitle">
