@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PDFDocument, PDFName, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
 import { BASELINE, fitsStandardFont, inkBox } from "../src/scripts/marks.js";
 import { t } from "../src/scripts/messages.js";
 import { pageOrder } from "../src/scripts/ranges.js";
@@ -100,6 +100,52 @@ test("desbloquear quita restricciones y acepta otros cifrados", async () => {
     assert.equal(await textOf(open.blob), "Hola", options.algorithm);
     await PDFDocument.load(await open.blob.arrayBuffer());
   }
+});
+
+test("desbloquear reconoce el cifrado escrito dentro del tráiler", async () => {
+  const doc = await PDFDocument.load(await (await lockedPdf()).arrayBuffer());
+  doc.encrypt({ userPassword: "a", ownerPassword: "a" });
+  const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString("latin1");
+  const [link, id] = text.match(/\/Encrypt (\d+) 0 R/);
+  const [, dict] = text.match(new RegExp(`\\n${id} 0 obj\\s([\\s\\S]*?)\\sendobj`));
+  // Como lo guarda MuPDF: sin objeto aparte. Los espacios mantienen cada objeto en su sitio.
+  const moved = text.replace(dict, "null".padEnd(dict.length)).replace(link, () => `/Encrypt ${dict}`);
+  const inline = new File([Buffer.from(moved, "latin1")], "mupdf.pdf");
+  const open = await unlockPdf(inline, { password: "a" });
+  assert.equal(open.note, undefined);
+  assert.equal(await textOf(open.blob), "Hola");
+});
+
+test("un PDF/A-1b, que no admite el guardado compacto, se puede editar", async () => {
+  const doc = await PDFDocument.load(await (await samplePdf(2)).arrayBuffer());
+  const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>1</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF></x:xmpmeta>';
+  doc.catalog.set(PDFName.of("Metadata"), doc.context.register(doc.context.stream(xmp, { Type: "Metadata", Subtype: "XML" })));
+  const file = new File([await doc.save({ useObjectStreams: false })], "archivo.pdf");
+  await assert.rejects(PDFDocument.load(await file.arrayBuffer()).then((same) => same.save({ useObjectStreams: true })), /PDF\/A-1/);
+  for (const edit of [numberPages(file, {}), compressPdf(file, {}), organizePdf(file, { pages: [{ page: 1, rotate: 90 }, { page: 2, rotate: 0 }] })]) await edit;
+});
+
+test("comprimir no toca la transparencia de otra imagen", async (context) => {
+  const doc = await PDFDocument.create();
+  const jpeg = (ColorSpace, extra) => doc.context.register(PDFRawStream.of(doc.context.obj({ Type: "XObject", Subtype: "Image", Width: 800, Height: 600, BitsPerComponent: 8, Filter: "DCTDecode", ColorSpace, ...extra }), new Uint8Array(20000)));
+  const mask = jpeg("DeviceGray");
+  const photo = jpeg("DeviceRGB", { SMask: mask });
+  const page = doc.addPage();
+  page.node.newXObject("Foto", photo);
+  globalThis.createImageBitmap = async () => ({ width: 800, height: 600, close() {} });
+  globalThis.OffscreenCanvas = class {
+    getContext = () => ({ drawImage() {} });
+    convertToBlob = async () => new Blob([new Uint8Array(100)]);
+  };
+  context.after(() => {
+    delete globalThis.createImageBitmap;
+    delete globalThis.OffscreenCanvas;
+  });
+  const { blob } = await compressPdf(new File([await doc.save()], "foto.pdf"), {});
+  const { context: saved } = await PDFDocument.load(await blob.arrayBuffer());
+  assert.equal(saved.lookup(photo).contents.length, 100);
+  assert.equal(saved.lookup(mask).contents.length, 20000);
+  assert.equal(saved.lookup(mask).dict.get(PDFName.of("ColorSpace")), PDFName.of("DeviceGray"));
 });
 
 test("desbloquear un PDF sin contraseña lo entrega sin cambios", async () => {

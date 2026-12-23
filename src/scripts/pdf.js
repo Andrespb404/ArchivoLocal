@@ -1,6 +1,7 @@
 // Operaciones de PDF en el navegador: pdf.js dibuja las páginas aquí, y pdf-lib crea los archivos nuevos en un worker.
-import { AnnotationMode, GlobalWorkerOptions, PasswordException, getDocument } from "pdfjs-dist/build/pdf.min.mjs";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+// La versión "legacy": la otra usa funciones que Safari anterior a 26.2 y Chrome anterior a 145 no tienen, y no dibuja nada.
+import { AnnotationMode, GlobalWorkerOptions, PasswordException, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { t } from "./messages.js";
 import { baseName } from "./ranges.js";
 import { UserError, runWorker } from "./shared-ui.js";

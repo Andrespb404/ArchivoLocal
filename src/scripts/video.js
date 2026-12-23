@@ -10,6 +10,7 @@ import {
   EncodedAudioPacketSource,
   EncodedPacketSink,
   Input,
+  MatroskaInputFormat,
   Mp3OutputFormat,
   Mp4OutputFormat,
   OggOutputFormat,
@@ -267,10 +268,19 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const scale = settings.height && settings.height < sourceHeight ? settings.height / sourceHeight : 1;
 
     // "Igual" con un códec que el contenedor admite: se copia sin recodificar, y sin pérdida.
-    const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(await track.getCodec());
+    // Salvo de WebM o MKV a MP4: VP9, AV1 y Opus caben en un MP4, pero muchos equipos no los abren ahí. Sin codificador se copian igual.
+    const strict = container.ext === "mp4" && (await input.getFormat()) instanceof MatroskaInputFormat;
+    const bestVideo = await getFirstEncodableVideoCodec(container.video);
+    const videoCodec = await track.getCodec();
+    const opens = !strict || !bestVideo || ["avc", "hevc", bestVideo].includes(videoCodec);
+    const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(videoCodec) && opens;
+    if (!copy && !bestVideo) throw new UserError(t.cannotConvertVideo);
     const audioTracks = settings.mute || soundInput ? [] : await input.getAudioTracks();
     const sound = settings.mute ? null : await (soundInput ?? input).getPrimaryAudioTrack();
-    const copyAudio = Boolean(copy && sound && container.audio.includes(await sound.getCodec()));
+    const soundCodec = await sound?.getCodec();
+    const bestAudio = await getFirstEncodableAudioCodec(container.audio);
+    // El preferido del formato se copia siempre, aunque la imagen se recodifique: no todos los navegadores saben codificar AAC.
+    const copyAudio = container.audio.includes(soundCodec) && (!bestAudio || soundCodec === container.audio[0] || (copy && !strict));
     if (soundInput && !sound) throw new UserError(t.noAudioTrack);
     let total = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
     let soundTrim = settings.trim;
@@ -280,15 +290,14 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
       const from = Math.max(0, await soundInput.getFirstTimestamp());
       soundTrim = { start: from, end: Math.min(await sound.computeDuration(), from + total) };
     }
-    const video = copy ? {} : { codec: await getFirstEncodableVideoCodec(container.video) };
+    const video = copy ? {} : { codec: bestVideo };
     const trim = settings.trim ? { trim: settings.trim } : {};
     let audio = {};
     let start = 0;
     if (settings.mute) audio = { discard: true };
-    else if (!copyAudio) audio = { codec: await getFirstEncodableAudioCodec(container.audio) };
+    else if (!copyAudio && bestAudio) audio = { codec: bestAudio };
     if (sound && (settings.normalize || settings.fadeIn > 0 || settings.fadeOut > 0)) {
-      const codec = audio.codec ?? (await getFirstEncodableAudioCodec(container.audio));
-      if (codec && (await sound.canDecode())) {
+      if (bestAudio && (await sound.canDecode())) {
         // Los fundidos terminan donde acaba el sonido, que puede durar menos que la imagen.
         const from = soundTrim?.start ?? Math.max(0, await input.getFirstTimestamp([track, sound]));
         const span = { start: from, end: Math.max(from, Math.min(soundTrim?.end ?? Infinity, await sound.computeDuration())) };
@@ -297,7 +306,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
         if (settings.normalize) start = 30;
         if (gain !== 1 || settings.fadeIn > 0 || settings.fadeOut > 0) {
           const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
-          audio = { codec, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
+          audio = { codec: bestAudio, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
         }
       } else if (copyAudio) onWarning(t.soundUnchanged); // Si tampoco se puede copiar, ya se avisa que el audio se pierde.
     }
