@@ -5,7 +5,7 @@ import {
   EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, VideoSample, WebMOutputFormat, registerDecoder, registerEncoder,
 } from "mediabunny";
 import { t } from "../src/scripts/messages.js";
-import { convertVideo } from "../src/scripts/video.js";
+import { convertVideo, extractAudio } from "../src/scripts/video.js";
 
 // Node no trae códecs, como un navegador antiguo. Los de mentira se registran paso a paso, y no se pueden quitar: el orden de las pruebas importa.
 const AVC_FRAME = Uint8Array.of(0, 0, 0, 3, 0x65, 0x88, 1);
@@ -27,9 +27,10 @@ async function clip(format, video, audio) {
   const sound = audio && new EncodedAudioPacketSource(audio);
   output.addVideoTrack(picture);
   if (sound) output.addAudioTrack(sound);
+  output.setMetadataTags({ title: "Playa", raw: { "©xyz": "+27.59-109.92/" } });
   await output.start();
   for (let i = 0; i < 25; i++) {
-    await picture.add(new EncodedPacket(AVC_FRAME, "key", i * 0.04, 0.04), { decoderConfig: VIDEO[video] });
+    await picture.add(new EncodedPacket(AVC_FRAME, i ? "delta" : "key", i * 0.04, 0.04), { decoderConfig: VIDEO[video] });
     await sound?.add(new EncodedPacket(Uint8Array.of(0xfc, i), "key", i * 0.04, 0.04), { decoderConfig: AUDIO[audio] });
   }
   await output.finalize();
@@ -49,6 +50,8 @@ async function codecs(file, quality = "same", settings = {}) {
 test("sin codificadores, lo que cabe en el MP4 se copia y lo demás se avisa", async () => {
   assert.deepEqual(await codecs(webm("vp9", "opus")), ["vp9", "opus"]);
   assert.deepEqual(await codecs(mp4("avc")), ["avc"]);
+  assert.deepEqual(await codecs(mp4("avc"), "same", { trim: { start: 0, end: 0.6 } }), ["avc"]);
+  assert.deepEqual(await codecs(mp4("avc"), "same", { trim: { start: 0.4, end: 0.6 } }), ["avc", t.cutKept]);
   await assert.rejects(codecs(mp4("avc", "aac"), "medium"), { message: t.cannotConvertVideo });
 });
 
@@ -71,6 +74,22 @@ test("sin codificador de audio, como en iOS 18, comprimir conserva el sonido", a
   // Lo que el navegador no puede leer para recodificarlo se copia, y un efecto que no se aplicó se avisa.
   assert.deepEqual(await codecs(webm("av1", "opus")), ["av1", "opus"]);
   for (const sound of ["aac", "mp3"]) assert.deepEqual(await codecs(mp4("avc", sound), "medium", { fadeIn: 1 }), ["avc", sound, t.soundUnchanged]);
+});
+
+test("al recortar con calidad Igual, lo que se quitó del inicio no queda en el archivo", async () => {
+  const { blob } = await convertVideo(await mp4("avc", "aac"), { container: "mp4", quality: "same", height: 0, trim: { start: 0.4, end: 0.8 } });
+  const track = await new Input({ source: new BufferSource(await blob.arrayBuffer()), formats: ALL_FORMATS }).getPrimaryVideoTrack();
+  assert.equal((await track.computePacketStats()).packetCount, 10);
+});
+
+test("el lugar donde se grabó no pasa al resultado, y el título sí", async () => {
+  const source = await mp4("avc", "aac");
+  const place = "+27.59";
+  assert.ok((await source.text()).includes(place));
+  for (const { blob } of [await convertVideo(source, { container: "mp4", quality: "same", height: 0 }), await extractAudio(source, { format: "aac", channels: 2, keepSampleRate: true })]) {
+    const text = await blob.text();
+    assert.ok(text.includes("Playa") && !text.includes(place));
+  }
 });
 
 test("de WebM a MP4 se recodifica a H.264 y AAC; un MP4 con VP9 se copia", async () => {

@@ -217,7 +217,9 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   const target = new StreamTarget(new WritableStream({ write: ({ data, position }) => writeAt(parts, data, position) }), { chunked: true, chunkSize: PART_SIZE });
   const output = new Output({ format, target });
   const base = { tracks: "primary", showWarnings: false, output };
-  const conversion = await Conversion.init({ ...base, ...options, ...(soundtrack && { audio: { discard: true }, composable: true }) });
+  // Las etiquetas sin nombre conocido (raw) no se copian: ahí va el lugar donde se grabó.
+  const tags = options.tags ?? (({ raw: _raw, ...known }) => known);
+  const conversion = await Conversion.init({ ...base, ...options, ...(!soundtrack && { tags }), ...(soundtrack && { audio: { discard: true }, composable: true }) });
   const conversions = [conversion];
   if (soundtrack) conversions.push(await Conversion.init({ ...base, ...soundtrack, video: { discard: true }, audio: options.audio, composable: true }));
   const discarded = conversions.flatMap(({ discardedTracks }) => discardedTracks);
@@ -275,7 +277,10 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const videoCodec = await track.getCodec();
     const recodes = async () => (await track.canDecode()) && canEncodeVideo(bestVideo, { width: even(sourceWidth), height: even(sourceHeight) });
     const keeps = !strict || !bestVideo || ["avc", "hevc", bestVideo].includes(videoCodec) || !(await recodes());
-    const copy = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(videoCodec) && keeps;
+    const copies = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(videoCodec) && keeps;
+    // Copiar empieza en un fotograma completo, anterior al corte: lo que el usuario quitó quedaría dentro del archivo.
+    const cutsStart = copies && settings.trim?.start > (await track.getFirstTimestamp());
+    const copy = copies && !(cutsStart && bestVideo && (await recodes()));
     if (!copy && !bestVideo) throw new UserError(t.cannotConvertVideo);
     const audioTracks = settings.mute || soundInput ? [] : await input.getAudioTracks();
     const sound = settings.mute ? null : await (soundInput ?? input).getPrimaryAudioTrack();
@@ -292,7 +297,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
       const from = Math.max(0, await soundInput.getFirstTimestamp());
       soundTrim = { start: from, end: Math.min(await sound.computeDuration(), from + total) };
     }
-    const video = copy ? {} : { codec: bestVideo };
+    const video = copy ? {} : { codec: bestVideo, forceTranscode: true };
     const trim = settings.trim ? { trim: settings.trim } : {};
     let audio = {};
     let start = 0;
@@ -331,6 +336,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
       if (soundInput && total - (soundTrim.end - soundTrim.start) > 0.5) onWarning(t.soundtrackShort);
     }
     if (audioTracks.length > 1) onWarning(t.extraTracksDropped);
+    if (copy && cutsStart) onWarning(t.cutKept);
     return { blob, ext: container.ext, format: container.label, width, height };
   } catch (err) {
     if (signal?.aborted) throw err;
