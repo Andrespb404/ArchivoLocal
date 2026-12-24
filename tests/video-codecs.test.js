@@ -27,7 +27,7 @@ async function clip(format, video, audio) {
   const sound = audio && new EncodedAudioPacketSource(audio);
   output.addVideoTrack(picture);
   if (sound) output.addAudioTrack(sound);
-  output.setMetadataTags({ title: "Playa", raw: { "©xyz": "+27.59-109.92/" } });
+  output.setMetadataTags({ title: "Playa", raw: { "©xyz": "+27.59-109.92/", "©wrt": "Bach" } });
   await output.start();
   for (let i = 0; i < 25; i++) {
     await picture.add(new EncodedPacket(AVC_FRAME, i ? "delta" : "key", i * 0.04, 0.04), { decoderConfig: VIDEO[video] });
@@ -82,13 +82,13 @@ test("al recortar con calidad Igual, lo que se quitó del inicio no queda en el 
   assert.equal((await track.computePacketStats()).packetCount, 10);
 });
 
-test("el lugar donde se grabó no pasa al resultado, y el título sí", async () => {
+test("el lugar donde se grabó no pasa al resultado; el título y el compositor sí", async () => {
   const source = await mp4("avc", "aac");
   const place = "+27.59";
   assert.ok((await source.text()).includes(place));
   for (const { blob } of [await convertVideo(source, { container: "mp4", quality: "same", height: 0 }), await extractAudio(source, { format: "aac", channels: 2, keepSampleRate: true })]) {
     const text = await blob.text();
-    assert.ok(text.includes("Playa") && !text.includes(place));
+    assert.ok(text.includes("Playa") && text.includes("Bach") && !text.includes(place));
   }
 });
 

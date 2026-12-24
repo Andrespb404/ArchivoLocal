@@ -215,8 +215,12 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   const target = new StreamTarget(new WritableStream({ write: ({ data, position }) => writeAt(parts, data, position) }), { chunked: true, chunkSize: PART_SIZE });
   const output = new Output({ format, target });
   const base = { tracks: "primary", showWarnings: false, output };
-  // Las etiquetas sin nombre conocido (raw) no se copian: ahí va el lugar donde se grabó.
-  const tags = options.tags ?? (({ raw: _raw, ...known }) => known);
+  // De las etiquetas sin nombre propio (raw) solo pasan estas: ahí va también el lugar donde se grabó.
+  // Se borran del mismo objeto: con uno nuevo, Mediabunny las escribiría aunque el formato sea otro.
+  const tags = options.tags ?? ((known) => {
+    for (const key of Object.keys(known.raw ?? {})) if (!/^(©wrt|cprt|composer|copyright)$/i.test(key)) delete known.raw[key];
+    return known;
+  });
   const conversion = await Conversion.init({ ...base, ...options, ...(!soundtrack && { tags }), ...(soundtrack && { audio: { discard: true }, composable: true }) });
   const conversions = [conversion];
   if (soundtrack) conversions.push(await Conversion.init({ ...base, ...soundtrack, video: { discard: true }, audio: options.audio, composable: true }));

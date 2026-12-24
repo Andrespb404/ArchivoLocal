@@ -47,7 +47,8 @@ export function stripJpegMetadata(bytes) {
     const isExtra = (marker >= 0xe0 && marker <= 0xef) || marker === 0xfe;
     const keep = !isExtra || ascii(bytes, offset + 4, { 0xe0: "JFIF", 0xe2: "ICC_PROFILE", 0xee: "Adobe" }[marker]);
     // Tras SOS vienen los datos de imagen, hasta la siguiente marca. Un JPG progresivo tiene varios tramos.
-    if (marker === 0xda) while (end < bytes.length && !(bytes[end] === 0xff && bytes[end + 1] !== 0 && !(bytes[end + 1] >= 0xd0 && bytes[end + 1] <= 0xd7))) end++;
+    // No lo cortan FF 00 (un dato), FF FF (relleno) ni las marcas de reinicio.
+    if (marker === 0xda) while (end < bytes.length && !(bytes[end] === 0xff && ![0, 0xff].includes(bytes[end + 1]) && !(bytes[end + 1] >= 0xd0 && bytes[end + 1] <= 0xd7))) end++;
     if (keep) parts.push(bytes.subarray(offset, end));
     offset = end;
   }
