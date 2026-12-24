@@ -16,7 +16,7 @@ import {
   pushGraphicsState,
   rgb,
 } from "@cantoo/pdf-lib";
-import { jpegOrientation, orientationMatrix, pngPixels } from "./exif.js";
+import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from "./exif.js";
 import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
 import { t } from "./messages.js";
 import { hideOtherPages, stripScripts } from "./pdf-clean.js";
@@ -109,7 +109,7 @@ export async function imagesToPdf(files, { onItem = () => {} } = {}) {
       const isPng = new Uint8Array(bytes, 0, 1)[0] === 0x89;
       if (isPng && pngPixels(new Uint8Array(bytes)) > MAX_PNG_PIXELS) throw new UserError(t.imageTooLarge);
       if (!isPng) orientation = jpegOrientation(new Uint8Array(bytes));
-      image = isPng ? await output.embedPng(bytes) : await output.embedJpg(bytes);
+      image = isPng ? await output.embedPng(bytes) : await output.embedJpg(stripJpegMetadata(new Uint8Array(bytes)));
     } catch (err) {
       if (err instanceof UserError) throw err;
       console.error(err);

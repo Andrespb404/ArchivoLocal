@@ -14,9 +14,18 @@ export function stripScripts(page) {
     const annotation = annotations.lookupMaybe(index, PDFDict);
     if (!annotation) continue;
     annotation.delete(ADDITIONAL_ACTIONS);
-    const action = annotation.lookupMaybe(ACTION, PDFDict);
-    if (DANGEROUS_ACTIONS.has(action?.lookupMaybe(ACTION_TYPE, PDFName)?.toString())) annotation.delete(ACTION);
+    if (runsCode(page.node.context, annotation.get(ACTION))) annotation.delete(ACTION);
   }
+}
+
+/** Una acción puede encadenar otras en Next: basta una que ejecute código para quitar la cadena entera. */
+function runsCode(context, action, seen = new Set()) {
+  const object = context.lookup(action);
+  if (seen.has(object)) return false;
+  seen.add(object);
+  if (object instanceof PDFArray) return object.asArray().some((item) => runsCode(context, item, seen));
+  if (!(object instanceof PDFDict)) return false;
+  return DANGEROUS_ACTIONS.has(object.lookup(ACTION_TYPE)?.toString()) || runsCode(context, object.get(PDFName.of("Next")), seen);
 }
 
 const PARENT = PDFName.of("Parent");

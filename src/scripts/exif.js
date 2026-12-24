@@ -27,6 +27,40 @@ export function jpegOrientation(bytes) {
   return 1;
 }
 
+const ascii = (bytes, start, text) => Boolean(text) && [...text].every((char, i) => bytes[start + i] === char.charCodeAt(0));
+
+/**
+ * El mismo JPG sin los datos que no se ven: dónde y cuándo se tomó, con qué teléfono, miniaturas y comentarios.
+ * Se queda solo con lo que cambia cómo se ve: JFIF, perfil de color (ICC) y Adobe.
+ */
+export function stripJpegMetadata(bytes) {
+  const parts = [bytes.subarray(0, 2)];
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    const marker = bytes[offset + 1];
+    if (bytes[offset] !== 0xff || marker === 0xff) {
+      offset++; // Relleno entre bloques
+      continue;
+    }
+    if (marker === 0xd9) break;
+    let end = offset + 2 + ((bytes[offset + 2] << 8) | bytes[offset + 3]);
+    const isExtra = (marker >= 0xe0 && marker <= 0xef) || marker === 0xfe;
+    const keep = !isExtra || ascii(bytes, offset + 4, { 0xe0: "JFIF", 0xe2: "ICC_PROFILE", 0xee: "Adobe" }[marker]);
+    // Tras SOS vienen los datos de imagen, hasta la siguiente marca. Un JPG progresivo tiene varios tramos.
+    if (marker === 0xda) while (end < bytes.length && !(bytes[end] === 0xff && bytes[end + 1] !== 0 && !(bytes[end + 1] >= 0xd0 && bytes[end + 1] <= 0xd7))) end++;
+    if (keep) parts.push(bytes.subarray(offset, end));
+    offset = end;
+  }
+  parts.push(Uint8Array.of(0xff, 0xd9)); // Lo que siga al final son otras imágenes, con sus propios datos.
+  const clean = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    clean.set(part, at);
+    at += part.length;
+  }
+  return clean;
+}
+
 function tiffOrientation(view, tiff) {
   const little = view.getUint16(tiff) === 0x4949;
   const directory = tiff + view.getUint32(tiff + 4, little);
