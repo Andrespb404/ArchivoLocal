@@ -1,5 +1,8 @@
 // Lleva los archivos elegidos en la portada a su herramienta. El service worker los guarda en memoria mientras cambia
 // la página: recibe solo la referencia, así que un video de 2 GB no se copia ni queda en el disco.
+import { validateFile } from "./audio.js";
+import { t } from "./messages.js";
+
 const PREFIX = "#archivos=";
 const TIMEOUT_MS = 3000;
 
@@ -34,6 +37,20 @@ export async function openWith(files, path) {
   const id = crypto.randomUUID();
   await askInTime({ id, files: [...files] });
   location.assign(path + PREFIX + id);
+}
+
+/** Enlace que abre este archivo en la herramienta que lo admite, o null si es la de esta página o no hay ninguna. */
+export function toolLink(file) {
+  const tool = toolFor([file]);
+  if (!tool || tool === document.querySelector("[data-tool]").dataset.tool || (tool !== "pdf" && validateFile(file, tool))) return null;
+  const link = document.createElement("a");
+  link.href = document.querySelector(`nav a[data-nav="${tool}"]`).href;
+  link.textContent = t.openIn[tool];
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    openWith([file], link.pathname);
+  });
+  return link;
 }
 
 /** Archivos que manda la portada: null si no manda nada, y undefined si se perdieron en el camino. */
