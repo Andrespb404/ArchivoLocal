@@ -10,6 +10,7 @@ const answer = (result) => {
   commands.length = 0;
   globalThis.fetch = async (url, { body }) => (commands.push(JSON.parse(body)), Response.json({ result }));
 };
+const get = (query = "") => GET(new Request(`https://sitio.test/api/count${query}`));
 const post = (body, origin = "https://sitio.test") =>
   POST(new Request("https://sitio.test/api/count", { method: "POST", headers: { host: "sitio.test", origin }, body: typeof body === "string" ? body : JSON.stringify(body) }));
 
@@ -27,15 +28,18 @@ test("suma solo peticiones válidas del propio sitio, con tope", async () => {
 
 test("el total solo se muestra desde 1.000", async () => {
   answer(["600", "399"]);
-  assert.deepEqual(await (await GET()).json(), { total: null });
+  assert.deepEqual(await (await get()).json(), { total: null });
   answer(["600", "400"]);
-  assert.deepEqual(await (await GET()).json(), { total: 1000 });
+  assert.deepEqual(await (await get()).json(), { total: 1000 });
+  answer([]);
+  assert.equal((await get("?x=1")).status, 400);
+  assert.equal(commands.length, 0);
 });
 
 test("si la base de datos falla, responde 503", async () => {
   globalThis.fetch = async () => new Response(null, { status: 500 });
   console.error = () => {};
-  assert.equal((await GET()).status, 503);
+  assert.equal((await get()).status, 503);
   assert.equal((await post({ tool: "pdf", count: 1 })).status, 503);
 });
 

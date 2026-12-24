@@ -24,7 +24,8 @@ const unavailable = (err) => {
   return new Response(null, { status: 503 });
 };
 
-export async function GET() {
+export async function GET(request) {
+  if (new URL(request.url).search) return new Response(null, { status: 400 }); // Cada query distinta se saltaría la caché.
   try {
     const total = (await redis("HVALS", key())).reduce((sum, value) => sum + Number(value), 0);
     return Response.json({ total: total >= SHOW_FROM ? total : null }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=3600" } });
