@@ -26,7 +26,7 @@ import {
   getFirstEncodableVideoCodec,
 } from "mediabunny";
 import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate, wavData, wavHeader } from "./audio.js";
-import { estimateBpm, onsetMeter } from "./bpm.js";
+import { BPM_SECONDS, estimateBpm, onsetMeter } from "./bpm.js";
 import { PART_SIZE, writeAt } from "./blob-parts.js";
 import { t } from "./messages.js";
 import { UserError, runWorker } from "./shared-ui.js";
@@ -121,8 +121,6 @@ export async function sourceSampleRate(file) {
     input.dispose();
   }
 }
-
-const BPM_SECONDS = 90;
 
 /** Pulso aproximado, medido en el centro del audio: el inicio y el final suelen no tener ritmo. */
 export async function readBpm(blob, signal) {
@@ -268,7 +266,8 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const turned = rotate % 180 !== 0;
     const sourceWidth = turned ? track.displayHeight : track.displayWidth;
     const sourceHeight = turned ? track.displayWidth : track.displayHeight;
-    const scale = settings.height && settings.height < sourceHeight ? settings.height / sourceHeight : 1;
+    const shortSide = Math.min(sourceWidth, sourceHeight); // "1080p" de un video vertical es 1080 de ancho
+    const scale = settings.height && settings.height < shortSide ? settings.height / shortSide : 1;
 
     // "Igual" con un códec que el contenedor admite: se copia sin recodificar, y sin pérdida.
     // Salvo de WebM o MKV a MP4: VP9, AV1 y Opus caben en un MP4, pero muchos equipos no los abren ahí. Si el navegador no puede recodificarlos, se copian igual.

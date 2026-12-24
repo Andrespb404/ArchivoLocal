@@ -6,13 +6,16 @@ import { actionLabel, staysSame } from "../src/scripts/task.js";
 
 const video = { container: "mp4", quality: "same", height: 0, rotate: 0, mute: false };
 const audio = { speed: 1, semitones: 0 };
-const file = (extra) => ({ meta: { height: 990 }, trim: null, ...extra });
+const file = (extra) => ({ meta: { width: 1760, height: 990 }, trim: null, ...extra });
 
 test("el botón nombra la tarea de la página solo si los ajustes la hacen", () => {
   const label = (task, settings, items = [file()]) => actionLabel(task, "video", items, { ...video, ...settings }, "MP4");
   assert.equal(label("compress", { quality: "medium" }), "Comprimir video");
   assert.equal(label("compress", { height: 720 }), "Comprimir video");
   assert.equal(label("compress", { height: 1080 }), "Convertir a MP4"); // Nunca agranda: se copiaría
+  const vertical = [file({ meta: { width: 1080, height: 1920 } })];
+  assert.equal(label("compress", { height: 1080 }, vertical), "Convertir a MP4"); // Ya es 1080p, aunque mida 1920 de alto
+  assert.equal(label("compress", { height: 720 }, vertical), "Comprimir video");
   assert.equal(label("compress", {}), "Convertir a MP4");
   const measured = (bytes) => actionLabel("compress", "video", [file({ file: { size: 1000 } })], { ...video, quality: "low" }, "MP4", () => bytes);
   assert.equal(measured(600), "Comprimir video");
@@ -51,7 +54,7 @@ test("cada tarea de las páginas tiene sus textos en los dos idiomas", () => {
 });
 
 test("avisa cuando el video saldría igual", () => {
-  const item = { file: { name: "Viaje.MP4" }, meta: { height: 720 } };
+  const item = { file: { name: "Viaje.MP4" }, meta: { width: 1280, height: 720 } };
   assert.equal(staysSame(item, video), true);
   assert.equal(staysSame(item, { ...video, height: 1080 }), true);
   for (const change of [{ container: "webm" }, { quality: "high" }, { height: 480 }, { rotate: 90 }, { mute: true }, { normalize: true }, { fadeIn: 1 }, { soundtrack: {} }]) assert.equal(staysSame(item, { ...video, ...change }), false);

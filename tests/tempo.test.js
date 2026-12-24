@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estimateBpm, onsetMeter } from "../src/scripts/bpm.js";
+import { bufferBpm, estimateBpm, onsetMeter } from "../src/scripts/bpm.js";
 import { stretch, toPcm16 } from "../src/scripts/stretch.js";
 
 const RATE = 48000;
@@ -57,19 +57,29 @@ test("una canción a tope de volumen no se recorta", async () => {
 test("detecta el pulso de una batería y no inventa uno en el ruido", () => {
   let seed = 1;
   const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-  const measure = (bpm) => {
-    const meter = onsetMeter(RATE);
+  const drums = (bpm) => {
     const beat = (60 / bpm) * RATE;
-    meter.add(Float32Array.from({ length: RATE * 20 }, (_, i) => {
+    return Float32Array.from({ length: RATE * 20 }, (_, i) => {
       if (!bpm) return noise() * 0.3;
       const kick = i % beat;
       const snare = (i + beat) % (beat * 2);
       return 0.8 * Math.sin((2 * Math.PI * 90 * kick) / RATE) * Math.exp(-kick / 2000) + 0.4 * noise() * Math.exp(-snare / 1500);
-    }));
+    });
+  };
+  const measure = (bpm) => {
+    const meter = onsetMeter(RATE);
+    meter.add(drums(bpm));
     return estimateBpm(meter);
   };
   for (const bpm of [90, 104, 128]) assert.ok(Math.abs(measure(bpm) - bpm) <= 1, `${bpm}: ${measure(bpm)}`);
   assert.equal(measure(0), null);
+
+  // Sin lectura por partes se mide el audio ya decodificado: solo el centro, con los canales mezclados.
+  const middle = drums(104);
+  const song = new Float32Array(RATE * 120).fill(0);
+  song.set(middle, RATE * 40);
+  const buffer = { sampleRate: RATE, numberOfChannels: 2, length: song.length, getChannelData: (channel) => (channel ? new Float32Array(song.length) : song) };
+  assert.ok(Math.abs(bufferBpm(buffer) - 104) <= 1, `${bufferBpm(buffer)}`);
 
   // Notas largas sin pulso: su propia vibración no debe pasar por un ritmo.
   const meter = onsetMeter(RATE);
