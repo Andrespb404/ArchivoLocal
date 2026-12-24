@@ -482,7 +482,7 @@ async function startConversion() {
       }
       // Con margen: cambiar de contenedor sin recodificar puede sumar unos pocos KB, y eso no merece un aviso.
       if (TOOL === "video" && !current.soundtrack && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
-      else if (TASK === "compress" && !current.soundtrack && !shrinks(result.blob.size, item.file.size)) warn(t.barelySmaller);
+      else if (TASK === "compress" && !current.soundtrack && !shrinks(result.blob.size, item.file.size)) warn(t.sameSize);
       return { ...result, warnings, speed: current.speed ?? 1, silent: current.mute || !(item.meta.channels || current.soundtrack), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
     },
     {
@@ -503,7 +503,7 @@ async function startConversion() {
   if (combined) showResult();
   else renderPlayer();
   readTimeline();
-  if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
+  if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert.hidden ? $("filesTitle") : btnConvert).focus();
   if (signal.aborted) {
     showToast(t.cancelled);
     countStep("cancel");
@@ -941,7 +941,9 @@ queueList.addEventListener("click", (event) => {
     case "download":
       downloads.downloadItem(item);
       break;
-    case "retry":
+    case "retry": {
+      const optionsShown = document.body.dataset.state === "queue";
+      if (converting && joining()) return showToast(t.joinBusy, "warning"); // Quedaría fuera de la unión en curso.
       if (joining() && keepsCombined()) return;
       if (joining()) dropCombined();
       requeue(item);
@@ -949,9 +951,11 @@ queueList.addEventListener("click", (event) => {
       updateRow(item);
       updateState();
       btnConvert.focus({ preventScroll: true });
-      // Con otros en espera, convertirlos también sería una sorpresa.
-      if (!converting && !btnConvert.disabled && (joining() || countByStatus(items).pending === 1)) startConversion();
+      // Con otros en espera, convertirlos también sería una sorpresa. Y si las opciones no estaban a la vista, el error puede deberse a una de ellas.
+      const { pending, analyzing } = countByStatus(items);
+      if (optionsShown && !converting && !btnConvert.disabled && (joining() || pending + analyzing === 1)) startConversion();
       break;
+    }
     case "remove": {
       const losesResult = item.result ? hasUnsavedResults([item]) : Boolean(combined && item.status === STATUS.DONE && !combined.downloaded);
       if (!losesResult || confirm(t.confirmRemove)) {

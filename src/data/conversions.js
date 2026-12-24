@@ -379,7 +379,7 @@ export const conversions = [
   },
   {
     id: 'detect-bpm',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'audio',
     format: 'mp3',
     task: 'bpm',
@@ -395,7 +395,7 @@ export const conversions = [
         'Quieres poner el metrónomo a la velocidad de una canción para practicar.',
         'Buscas música con un ritmo concreto para correr, bailar o editar un video.',
       ],
-      expect: 'Funciona mejor con música de batería o base rítmica marcada. Es un cálculo aproximado: a veces da el doble o la mitad de los BPM reales. Si no hay un ritmo claro, como en una voz sola, no se muestra ningún número. Los navegadores antiguos tampoco lo muestran.',
+      expect: 'Funciona mejor con música de batería o base rítmica marcada. Es un cálculo aproximado: a veces da el doble o la mitad de los BPM reales. Si no hay un ritmo claro, como en una voz sola, no se muestra ningún número.',
       faq: [
         { question: '¿Por qué me da el doble o la mitad?', answer: 'Porque el mismo ritmo se puede contar de las dos formas: una canción de 174 BPM también se puede marcar a 87. Si no coincide con lo que sientes, multiplícalo o divídelo por dos.' },
         { question: '¿Qué parte de la canción analiza?', answer: 'Hasta 90 segundos del centro, porque el inicio y el final muchas veces no tienen batería. Si el ritmo cambia a mitad de canción, el número puede no valer para toda.' },
@@ -413,7 +413,7 @@ export const conversions = [
         'You want to set your metronome to a song\'s speed to practice.',
         'You\'re looking for music with a certain rhythm for running, dancing or editing a video.',
       ],
-      expect: 'It works best with music that has drums or a steady beat. It\'s an approximate calculation: sometimes it gives double or half the real BPM. If there\'s no clear rhythm, as with a voice on its own, no number is shown. Older browsers don\'t show it either.',
+      expect: 'It works best with music that has drums or a steady beat. It\'s an approximate calculation: sometimes it gives double or half the real BPM. If there\'s no clear rhythm, as with a voice on its own, no number is shown.',
       faq: [
         { question: 'Why do I get double or half?', answer: 'Because the same rhythm can be counted both ways: a 174 BPM song can also be counted at 87. If it doesn\'t match what you feel, multiply or divide it by two.' },
         { question: 'Which part of the song does it analyze?', answer: 'Up to 90 seconds from the middle, because the start and the end often have no drums. If the rhythm changes halfway through, the number may not apply to the whole song.' },
@@ -631,7 +631,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
-    updated: '2026-12-22',
+    updated: '2026-12-24',
     tool: 'video',
     format: 'mp4',
     task: 'trim',
@@ -642,13 +642,13 @@ export const conversions = [
       title: 'Recortar video gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP4, MOV o MKV en tu navegador. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Recortar video gratis, sin registro',
-      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves. Solo se guarda ese fragmento.',
+      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves.',
       when: [
         'Quieres compartir solo un momento de un video largo.',
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo.',
+      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo. Al quitar solo el final pueden quedar unos fotogramas después del corte: si es algo privado, elige calidad Alta, Media o Baja.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -659,13 +659,13 @@ export const conversions = [
       title: 'Trim video for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP4, MOV or MKV in your browser. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Trim video for free, with no sign-up',
-      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch. Only that section is saved.',
+      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch.',
       when: [
         'You want to share just one moment of a long video.',
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device.',
+      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device. When you remove only the end, a few frames after the cut may remain: if it\'s something private, choose High, Medium or Low quality.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
@@ -929,7 +929,7 @@ export const conversions = [
   },
   {
     id: 'merge-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'pdf',
     format: 'merge',
     slugs: { es: 'unir-pdf', en: 'merge-pdf' },
@@ -970,7 +970,7 @@ export const conversions = [
   },
   {
     id: 'split-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'pdf',
     format: 'split',
     slugs: { es: 'dividir-pdf', en: 'split-pdf' },
@@ -1094,7 +1094,7 @@ export const conversions = [
   },
   {
     id: 'organize-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'ordenar-pdf', en: 'organize-pdf' },

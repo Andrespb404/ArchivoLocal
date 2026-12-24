@@ -390,13 +390,14 @@ function moveUp(touched) {
 }
 
 const hasUnsaved = () => hasUnsavedResults(items.filter((item) => item.result)) || Boolean(combined && !combined.downloaded);
+const arrangement = (item) => (editing && view.item === item ? thumbPages() : item.layout);
 /** Organizar: ¿se movió, giró o quitó alguna página? */
 function isArranged(item) {
-  const pages = editing && view.item === item ? thumbPages() : item.layout;
+  const pages = arrangement(item);
   return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
 }
 /** Firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
-const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && (marksOf(item).length > 0 || isArranged(item)));
+const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && (marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages)));
 
 // ==================== PÁGINAS A LA VISTA ====================
 const viewable = (item) => Boolean(item.meta) && (kindOf(item.file) === "image" || item.meta.pages > 0);
@@ -848,7 +849,7 @@ async function start() {
   updateState();
   if (focusLost) {
     if (document.body.dataset.state === "done") btnZip.focus();
-    else (btnConvert.disabled && name === "unlock" ? unlockPassword : btnConvert).focus();
+    else (btnConvert.disabled && name === "unlock" ? unlockPassword : btnConvert.hidden ? $("filesTitle") : btnConvert).focus();
   }
   if (signal.aborted) {
     showToast(t.cancelled);
@@ -955,7 +956,8 @@ queueList.addEventListener("click", (event) => {
     case "download":
       downloads.downloadItem(item);
       break;
-    case "retry":
+    case "retry": {
+      const optionsShown = document.body.dataset.state === "queue";
       requeue(item);
       item.retryable = false;
       updateRow(item);
@@ -963,10 +965,12 @@ queueList.addEventListener("click", (event) => {
       if (currentMode() === "unlock") unlockPassword.focus();
       else {
         btnConvert.focus({ preventScroll: true });
-        // Con otros en espera, convertirlos también sería una sorpresa.
-        if (!converting && !btnConvert.disabled && countByStatus(items).pending === 1) start();
+        // Con otros en espera, convertirlos también sería una sorpresa. Y si las opciones no estaban a la vista, el error puede deberse a una de ellas.
+        const { pending, analyzing } = countByStatus(items);
+        if (optionsShown && !converting && !btnConvert.disabled && pending + analyzing === 1) start();
       }
       break;
+    }
     case "remove": {
       const losesResult = item.status === STATUS.DONE && !(combined ?? item).downloaded;
       if ((!losesResult || confirm(t.confirmRemove)) && (!losesEdits([item]) || confirm(t.confirmEdits))) removeItem(item);
@@ -1055,7 +1059,11 @@ btnZip.addEventListener("click", downloads.downloadAll);
 btnAgain.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmReconvert)) return;
   combined = null;
-  for (const item of items) if (item.status === STATUS.DONE) requeue(item);
+  for (const item of items) {
+    if (item.status !== STATUS.DONE) continue;
+    if (item.downloaded) item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
+    requeue(item);
+  }
   updateAllRows();
   updateState();
   if (preset) modesBox.open = true;
