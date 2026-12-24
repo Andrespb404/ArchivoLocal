@@ -944,7 +944,7 @@ export const conversions = [
         'Quieres juntar facturas o comprobantes de un mismo trámite.',
         'Escaneaste un documento en partes y necesitas reunirlo.',
       ],
-      expect: 'Las páginas se copian tal como están, sin perder calidad. Los marcadores, los campos para rellenar y las capas no se conservan. Los PDF con contraseña no se pueden unir: verás cuál es para quitarlo o desbloquearlo primero.',
+      expect: 'Las páginas se copian tal como están, sin perder calidad. Los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan. Los PDF con contraseña no se pueden unir: verás cuál es para quitarlo o desbloquearlo primero.',
       faq: [
         { question: '¿Puedo elegir el orden?', answer: 'Sí. Usa el botón "Mover arriba" en la lista antes de unir.' },
         { question: '¿Se pierde calidad al unir?', answer: 'No. Las páginas se copian sin volver a procesar su contenido.' },
@@ -961,7 +961,7 @@ export const conversions = [
         'You want to group invoices or receipts for the same case.',
         'You scanned a document in parts and need to put it back together.',
       ],
-      expect: 'Pages are copied as they are, with no quality loss. Bookmarks, form fields and layers aren\'t kept. Password-protected PDFs can\'t be merged: you will see which one it is so you can remove or unlock it first.',
+      expect: 'Pages are copied as they are, with no quality loss. Bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept. Password-protected PDFs can\'t be merged: you will see which one it is so you can remove or unlock it first.',
       faq: [
         { question: 'Can I choose the order?', answer: 'Yes. Use the "Move up" button in the list before merging.' },
         { question: 'Do I lose quality when merging?', answer: 'No. Pages are copied without reprocessing their content.' },
@@ -985,7 +985,7 @@ export const conversions = [
         'Un PDF supera el tamaño que acepta un trámite o un correo.',
         'Quieres separar un archivo escaneado en varios documentos.',
       ],
-      expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad, pero los marcadores, los campos para rellenar y las capas no se conservan.',
+      expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad, pero los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan.',
       faq: [
         { question: '¿Cómo escribo los rangos?', answer: 'Sepáralos con comas: "1-3, 5, 8-10" crea tres archivos. Déjalo vacío para obtener un archivo por página.' },
         { question: '¿Se modifica mi PDF original?', answer: 'No. Se crean archivos nuevos y el original no cambia.' },
@@ -1002,7 +1002,7 @@ export const conversions = [
         'A PDF is over the size a form or email accepts.',
         'You want to separate a scanned file into several documents.',
       ],
-      expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss, but bookmarks, form fields and layers aren\'t kept.',
+      expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss, but bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept.',
       faq: [
         { question: 'How do I write the ranges?', answer: 'Separate them with commas: "1-3, 5, 8-10" creates three files. Leave it empty to get one file per page.' },
         { question: 'Is my original PDF changed?', answer: 'No. New files are created and the original stays the same.' },
@@ -1109,7 +1109,7 @@ export const conversions = [
         'Quieres quitar páginas en blanco o que sobran.',
         'Necesitas poner una portada o un anexo en otro lugar.',
       ],
-      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime. Si cambias el orden o quitas páginas, los marcadores, los campos para rellenar y las capas no se conservan.',
+      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime. Si cambias el orden o quitas páginas, los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan.',
       faq: [
         { question: '¿Cómo quito una página?', answer: 'Pulsa el botón de quitar en su miniatura. Si te equivocas, "Restablecer" devuelve todas las páginas.' },
         { question: '¿Puedo mover las páginas arrastrándolas?', answer: 'Sí, con el mouse. En el celular o con el teclado, usa los botones de mover de cada miniatura.' },
@@ -1126,7 +1126,7 @@ export const conversions = [
         'You want to remove blank or unneeded pages.',
         'You need to move a cover or an appendix.',
       ],
-      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed. If you reorder or remove pages, bookmarks, form fields and layers aren\'t kept.',
+      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed. If you reorder or remove pages, bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept.',
       faq: [
         { question: 'How do I remove a page?', answer: 'Press the remove button on its thumbnail. If you make a mistake, "Reset" brings every page back.' },
         { question: 'Can I drag the pages to move them?', answer: 'Yes, with a mouse. On a phone or with the keyboard, use the move buttons on each thumbnail.' },
