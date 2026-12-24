@@ -31,8 +31,15 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       try {
         let response = await fetch(request);
-        // El servidor manda guardar un año hasta los 404 que aparecen mientras se publica (ver js/theme.js).
-        if (response.status === 404 && url.pathname.startsWith("/_astro/")) response = await fetch(request, { cache: "reload" });
+        // Un 404 aquí es una versión a medio publicar, o ya reemplazada. El nombre lleva un hash: la copia guardada, si la hay, es la misma.
+        // El servidor manda guardar un año hasta los 404 (ver js/theme.js): se pide de nuevo sin usar lo guardado, y con espera.
+        for (const seconds of [0, 1, 3]) {
+          if (response.status !== 404 || !url.pathname.startsWith("/_astro/")) break;
+          const cached = await caches.match(url.pathname);
+          if (cached) return cached;
+          await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+          response = await fetch(request, { cache: "reload" });
+        }
         if (response.status === 200) { // El video de la portada llega por partes (206), y la caché no las admite.
           const copy = response.clone();
           // Por ruta, sin la query: "/?utm=x" y "/" son la misma página, y una copia vieja no debe sobrevivir a un despliegue.

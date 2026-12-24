@@ -23,13 +23,16 @@ import {
   createItem,
   errorSummary,
   hasUnsavedResults,
+  moveItemUp,
   outputName,
   requeue,
   runQueue,
   stageLabel,
 } from "./queue.js";
+import { bufferBpm } from "./bpm.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
+import { toolLink } from "./handoff.js";
 import { t } from "./messages.js";
 import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
@@ -133,14 +136,6 @@ function createRow(item, order = 0) {
   return row;
 }
 
-/** Un PDF en audio o video no es un error del archivo: lleva a la herramienta que lo admite. */
-function pdfToolLink() {
-  const link = document.createElement("a");
-  link.href = document.querySelector('a[href$="/pdf.html"]').href;
-  link.textContent = t.openPdfTool;
-  return link;
-}
-
 /** Con varios archivos, cada uno se recorta por separado: su botón lo abre en el editor. */
 const canEdit = (item) => Boolean(item.streamed) && item.status === STATUS.PENDING;
 
@@ -162,7 +157,8 @@ function updateRow(item, current = settings.get()) {
   row.style.setProperty("--p", item.progress / 100);
   const meta = row.querySelector('[data-field="meta"]');
   meta.textContent = rowMeta(item, current);
-  if (isError && /\.pdf$/i.test(name)) meta.append(" ", pdfToolLink());
+  const elsewhere = isError && !item.retryable && toolLink(item.file);
+  if (elsewhere) meta.append(" ", elsewhere);
   row.querySelector('[data-field="eq"]').hidden = !(busy || playing || item.status === STATUS.ANALYZING);
 
   const progress = row.querySelector('[data-field="progress"]');
@@ -200,10 +196,11 @@ function taskLead(current) {
   if (TASK === "bpm") {
     const track = item && tracks.get(item.file);
     if (track?.bpm) return t.bpm(track.bpm);
-    if (track?.ready || (item && !item.streamed)) return t.bpmNone;
+    if (track?.ready) return t.bpmNone;
     return items.some(({ status }) => status === STATUS.ANALYZING) || item?.status === STATUS.PENDING ? t.bpmReading : "";
   }
   if (TASK === "join") return joining(current) ? t.taskLead.join : t.taskIdle.join;
+  if (TASK === "trim" && item && !item.streamed) return t.trimUnreadable;
   if (!item || !doesTask(TASK, [item], current)) return t.taskIdle[TASK];
   if (TASK === "trim") return t.taskLead.trim(formatTime(item.trim.start), formatTime(item.trim.end));
   if (TASK !== "compress") return t.taskLead[TASK];
@@ -281,11 +278,12 @@ function updateState() {
   $("dropzone").hidden = state !== "empty";
   $("trustLine").hidden = state !== "empty";
   $("filesSection").hidden = state === "empty";
-  $("optionsSection").hidden = state !== "queue" || running;
+  // Las opciones salen con el editor: antes, este las empujaría justo cuando se van a tocar.
+  $("optionsSection").hidden = state !== "queue" || running || !items.some((item) => item.meta);
   $("actions").hidden = state === "empty";
   $("menuDrop").disabled = $("btnAddMore").hidden = running && join; // Agregar uno ahora anularía el resultado.
 
-  btnConvert.hidden = running || state === "done";
+  btnConvert.hidden = running || !hasWork;
   const needsTwo = join && counts.pending === 1;
   // Unir ahora dejaría fuera los que se están analizando.
   const waits = counts.analyzing > 0 && (join || counts.pending === 0);
@@ -353,7 +351,7 @@ async function analyze(item) {
     if (meta) {
       Object.assign(item, { status: STATUS.PENDING, meta, streamed: true });
     } else if (item.file.size > MAX_FILE_SIZE) {
-      Object.assign(item, { status: STATUS.ERROR, error: t.tooLarge });
+      Object.assign(item, { status: STATUS.ERROR, error: t.unreadable }); // Leerlo por partes falló, y entero no cabe
     } else {
       const buffer = await decodeFile(item.file);
       if (buffer.duration > MAX_DURATION_SECONDS) {
@@ -366,7 +364,9 @@ async function analyze(item) {
         // El audio ya está en memoria: la forma de onda sale de aquí, sin decodificarlo otra vez.
         const peaks = new Float32Array(PEAKS);
         for (let channel = 0; channel < buffer.numberOfChannels; channel++) addPeaks(peaks, buffer.getChannelData(channel), 0, buffer.sampleRate, buffer.duration);
-        tracks.set(item.file, { peaks, ready: true });
+        const bpm = TOOL === "audio" ? bufferBpm(buffer) : null;
+        tracks.set(item.file, { peaks, ready: true, bpm });
+        if (TASK === "bpm" && bpm) countStep("bpm");
       }
     }
   } catch (err) {
@@ -380,8 +380,13 @@ async function analyze(item) {
   ensureSelected();
 }
 
+/** Antes de rehacer un resultado que nadie descargó, se pregunta. */
+const keepsCombined = () => Boolean(combined && !combined.downloaded) && !confirm(t.confirmReconvert);
+
 function addFiles(files) {
   const wasEmpty = items.length === 0;
+  if (converting && joining()) return showToast(t.joinBusy, "warning"); // Se puede soltar uno aunque el botón no esté.
+  if (keepsCombined()) return;
   dropCombined();
   settings.restoreQuality?.();
   for (const item of items) item.lowered = false;
@@ -415,7 +420,7 @@ function removeItem(item) {
   animateRowOut(row);
   if (item === selected) selectItem(null);
   releaseUrls(item);
-  dropCombined();
+  if (item.status === STATUS.DONE && !item.result) dropCombined(); // Solo si era parte de la unión
   updateAllRows();
   updateState();
   if (hadFocus) (items.length ? $("filesTitle") : $("btnBrowse")).focus();
@@ -442,8 +447,6 @@ async function startConversion() {
   if (joining(current)) {
     await joinPending(current, signal);
     if (combined) finished(1);
-    // Si llegó un archivo durante la unión (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
-    if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
   } else finished(await runQueue(
     items,
     async (item) => {
@@ -474,12 +477,12 @@ async function startConversion() {
         if (item.trim) throw new UserError(t.trimNeedsFormat);
         if (current.speed !== 1 || current.semitones !== 0) throw new UserError(item.streamed ? t.tempoUnavailable : t.tempoUnreadable);
         // El camino clásico carga todo en memoria: un archivo que solo cabía leyéndolo por partes no puede usarlo.
-        if (item.file.size > MAX_FILE_SIZE) throw new UserError(t.tooLarge);
-        if (item.meta.duration > MAX_DURATION_SECONDS) throw new UserError(t.tooLong);
+        if (item.file.size > MAX_FILE_SIZE || item.meta.duration > MAX_DURATION_SECONDS) throw new UserError(t.largeNeedsFormat);
         result = await convertFile(item.file, current, report);
       }
       // Con margen: cambiar de contenedor sin recodificar puede sumar unos pocos KB, y eso no merece un aviso.
       if (TOOL === "video" && !current.soundtrack && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
+      else if (TASK === "compress" && !current.soundtrack && !shrinks(result.blob.size, item.file.size)) warn(t.sameSize);
       return { ...result, warnings, speed: current.speed ?? 1, silent: current.mute || !(item.meta.channels || current.soundtrack), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
     },
     {
@@ -500,7 +503,7 @@ async function startConversion() {
   if (combined) showResult();
   else renderPlayer();
   readTimeline();
-  if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert).focus();
+  if (focusLost) (document.body.dataset.state === "done" ? btnZip : btnConvert.hidden ? $("filesTitle") : btnConvert).focus();
   if (signal.aborted) {
     showToast(t.cancelled);
     countStep("cancel");
@@ -579,11 +582,10 @@ function dropCombined() {
   if (selected) renderPlayer();
 }
 
-function moveUp(item) {
-  const index = items.indexOf(item);
-  if (index < 1) return;
-  items.splice(index - 1, 0, items.splice(index, 1)[0]);
-  rows.get(item.id).after(rows.get(items[index].id));
+function moveUp(touched) {
+  const item = moveItemUp(items, touched);
+  if (!item) return;
+  rows.get(item.id).after(rows.get(items[items.indexOf(item) + 1].id));
   dropCombined();
   updateAllRows();
   updateState();
@@ -822,7 +824,7 @@ function setTrim(trim) {
     URL.revokeObjectURL(item.result.url);
     requeue(item);
   } else if (combined && item.status === STATUS.DONE) {
-    if (!combined.downloaded && !confirm(t.confirmReconvert)) return renderPlayer();
+    if (keepsCombined()) return renderPlayer();
     dropCombined();
   }
   item.trim = trim;
@@ -939,12 +941,21 @@ queueList.addEventListener("click", (event) => {
     case "download":
       downloads.downloadItem(item);
       break;
-    case "retry":
+    case "retry": {
+      const optionsShown = document.body.dataset.state === "queue";
+      if (converting && joining()) return showToast(t.joinBusy, "warning"); // Quedaría fuera de la unión en curso.
+      if (joining() && keepsCombined()) return;
+      if (joining()) dropCombined();
       requeue(item);
       item.retryable = false;
       updateRow(item);
       updateState();
+      btnConvert.focus({ preventScroll: true });
+      // Con otros en espera, convertirlos también sería una sorpresa. Y si las opciones no estaban a la vista, el error puede deberse a una de ellas.
+      const { pending, analyzing } = countByStatus(items);
+      if (optionsShown && !converting && !btnConvert.disabled && (joining() || pending + analyzing === 1)) startConversion();
       break;
+    }
     case "remove": {
       const losesResult = item.result ? hasUnsavedResults([item]) : Boolean(combined && item.status === STATUS.DONE && !combined.downloaded);
       if (!losesResult || confirm(t.confirmRemove)) {

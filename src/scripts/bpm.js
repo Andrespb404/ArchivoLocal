@@ -1,4 +1,5 @@
 // Pulso aproximado de una canción: mide los golpes por zonas de frecuencia y busca cada cuánto se repiten.
+export const BPM_SECONDS = 90; // Se mide el centro del audio
 const FRAMES_PER_SECOND = 200;
 const MIN_BPM = 60;
 const MAX_BPM = 190;
@@ -40,6 +41,20 @@ export function onsetMeter(sampleRate) {
       }
     },
   };
+}
+
+/** Pulso de un audio ya decodificado (AudioBuffer), medido en su centro. */
+export function bufferBpm(buffer) {
+  const { sampleRate, numberOfChannels, length } = buffer;
+  const mono = new Float32Array(Math.min(length, BPM_SECONDS * sampleRate));
+  const from = Math.floor((length - mono.length) / 2);
+  for (let channel = 0; channel < numberOfChannels; channel++) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < mono.length; i++) mono[i] += data[from + i] / numberOfChannels;
+  }
+  const meter = onsetMeter(sampleRate);
+  meter.add(mono);
+  return estimateBpm(meter);
 }
 
 /** Pulsos por minuto, o null si no hay un ritmo claro. Puede dar el doble o la mitad, como cualquier detector. */

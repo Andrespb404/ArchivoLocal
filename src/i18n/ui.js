@@ -109,7 +109,7 @@ export const ui = {
       quality: 'Calidad',
       qualities: { same: 'Igual', high: 'Alta', medium: 'Media', low: 'Baja' },
       qualityNote: 'La calidad es cuánto se comprime la imagen. La resolución es su tamaño, y nunca se agranda. Bajar cualquiera de las dos suele reducir el peso.',
-      copyNote: 'Con "Igual" y "Original" no se recodifica si el nuevo formato admite el video: es lo más rápido y no pierde calidad. En WebM, recortar el inicio o girar sí recodifica, y pasar a MP4 un WebM, o un MKV con VP9 o AV1, también, para que abra en más equipos. Al recortar con "Igual", el archivo puede conservar lo anterior al corte: el reproductor lo salta, pero otra persona podría recuperarlo. Normalizar y los fundidos solo recodifican el sonido. Las demás opciones recodifican, y el resultado puede pesar más que el original.',
+      copyNote: 'Con "Igual" y "Original" no se recodifica si el nuevo formato admite el video: es lo más rápido y no pierde calidad. Recortar el inicio sí recodifica, para que lo que quitaste no quede dentro del archivo. También girar en WebM, y pasar a MP4 un WebM, o un MKV con VP9 o AV1, para que abra en más equipos. Normalizar y los fundidos solo recodifican el sonido. Las demás opciones recodifican, y el resultado puede pesar más que el original.',
       dropped: 'Se conservan el video y la primera pista de audio, salvo que pongas otro audio. Otras pistas de audio, los subtítulos y los capítulos no se copian.',
       resolution: 'Resolución',
       originalResolution: 'Original',
@@ -234,7 +234,7 @@ export const ui = {
         { question: '¿Qué archivos puedo usar?', answer: 'Audio en MP3, WAV, OGG, OPUS, AAC, M4A y FLAC; video en MP4, MOV, M4V, MKV, WebM y TS; documentos PDF, e imágenes JPG y PNG.' },
         { question: '¿Hay límites de tamaño?', answer: 'Hasta 2 GB por audio o video y 200 MB por PDF. En navegadores antiguos, el audio se limita a 150 MB y 20 minutos.' },
         { question: '¿Funciona en el celular?', answer: 'Sí, en Android e iOS a través del navegador. Con archivos grandes rinde mejor en una computadora.' },
-        { question: '¿Funciona sin internet?', answer: 'Sí. Espera a que el pie de esta página diga "Listo sin conexión": las tres herramientas quedan guardadas en tu navegador. Algunos PDF con fuentes o imágenes poco comunes pueden necesitar internet.' },
+        { question: '¿Funciona sin internet?', answer: 'Sí. Espera a que el pie de esta página diga "Listo sin conexión": las tres herramientas quedan guardadas en tu navegador. Algunos PDF con fuentes poco comunes pueden necesitar internet.' },
       ],
     },
     tools: {
@@ -263,7 +263,7 @@ export const ui = {
           { question: '¿Mis archivos se suben a algún servidor?', answer: 'No. Las herramientas de audio, video y PDF funcionan en tu navegador.' },
           { question: '¿Funciona en el celular?', answer: 'Sí, en Android e iOS a través del navegador. Con archivos grandes rinde mejor en una computadora.' },
           { question: '¿Hay límites de tamaño?', answer: 'Hasta 2 GB por archivo. En navegadores antiguos, el audio se limita a 150 MB y 20 minutos, y no se copian las etiquetas.' },
-          { question: '¿Funciona sin internet?', answer: 'Sí, en las herramientas que ya hayas abierto con conexión: quedan guardadas en tu navegador. Algunos PDF con fuentes o imágenes poco comunes pueden necesitar internet.' },
+          { question: '¿Funciona sin internet?', answer: 'Sí, en las herramientas que ya hayas abierto con conexión: quedan guardadas en tu navegador. Algunos PDF con fuentes poco comunes pueden necesitar internet.' },
         ],
       },
       video: {
@@ -431,7 +431,7 @@ export const ui = {
       quality: 'Quality',
       qualities: { same: 'Same', high: 'High', medium: 'Medium', low: 'Low' },
       qualityNote: 'Quality is how much the picture is compressed. Resolution is its size, and it\'s never enlarged. Lowering either one usually makes the file smaller.',
-      copyNote: 'With "Same" and "Original", nothing is re-encoded if the new format supports the video: it\'s the fastest and loses no quality. In WebM, trimming the start or rotating does re-encode, and so does turning a WebM, or an MKV with VP9 or AV1, into MP4, so it opens on more devices. When you trim with "Same", the file can keep what comes before the cut: the player skips it, but someone else could recover it. Normalizing and fades only re-encode the sound. The other options re-encode, and the result can be larger than the original.',
+      copyNote: 'With "Same" and "Original", nothing is re-encoded if the new format supports the video: it\'s the fastest and loses no quality. Trimming the start does re-encode, so what you removed doesn\'t stay inside the file. So does rotating in WebM, and turning a WebM, or an MKV with VP9 or AV1, into MP4, so it opens on more devices. Normalizing and fades only re-encode the sound. The other options re-encode, and the result can be larger than the original.',
       dropped: 'The video and the first audio track are kept, unless you add other audio. Other audio tracks, subtitles and chapters aren\'t copied.',
       resolution: 'Resolution',
       originalResolution: 'Original',
@@ -556,7 +556,7 @@ export const ui = {
         { question: 'Which files can I use?', answer: 'Audio in MP3, WAV, OGG, OPUS, AAC, M4A and FLAC; video in MP4, MOV, M4V, MKV, WebM and TS; PDF documents, and JPG and PNG images.' },
         { question: 'Are there size limits?', answer: 'Up to 2 GB per audio or video file and 200 MB per PDF. In older browsers, audio is limited to 150 MB and 20 minutes.' },
         { question: 'Does it work on my phone?', answer: 'Yes, in the browser on Android and iOS. Large files work better on a computer.' },
-        { question: 'Does it work without internet?', answer: 'Yes. Wait for the footer of this page to say "Ready to work offline": all three tools stay saved in your browser. Some PDFs with unusual fonts or images may need internet.' },
+        { question: 'Does it work without internet?', answer: 'Yes. Wait for the footer of this page to say "Ready to work offline": all three tools stay saved in your browser. Some PDFs with unusual fonts may need internet.' },
       ],
     },
     tools: {
@@ -585,7 +585,7 @@ export const ui = {
           { question: 'Are my files uploaded to a server?', answer: 'No. The audio, video and PDF tools run in your browser.' },
           { question: 'Does it work on my phone?', answer: 'Yes, in the browser on Android and iOS. Large files work better on a computer.' },
           { question: 'Are there size limits?', answer: 'Up to 2 GB per file. In older browsers, audio is limited to 150 MB and 20 minutes, and tags aren\'t copied.' },
-          { question: 'Does it work without internet?', answer: 'Yes, for the tools you have already opened while online: they stay saved in your browser. Some PDFs with unusual fonts or images may need internet.' },
+          { question: 'Does it work without internet?', answer: 'Yes, for the tools you have already opened while online: they stay saved in your browser. Some PDFs with unusual fonts may need internet.' },
         ],
       },
       video: {

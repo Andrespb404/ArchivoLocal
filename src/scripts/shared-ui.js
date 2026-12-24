@@ -27,11 +27,33 @@ export function showToast(message, type = "info") {
   toast.timeoutId = setTimeout(() => toast.classList.remove("show"), 4000);
 }
 
+/** Mantiene la pantalla encendida hasta llamar a lo que devuelve: al apagarse, el celular pausa la conversión. */
+function keepAwake() {
+  let lock;
+  let done = false;
+  // El navegador suelta la pantalla al cambiar de pestaña: se pide otra vez al volver.
+  const request = async () => {
+    if (document.hidden) return;
+    lock = await navigator.wakeLock?.request("screen").catch(console.warn); // Con poca batería puede negarse
+    if (done) lock?.release();
+  };
+  document.addEventListener("visibilitychange", request);
+  request();
+  return () => {
+    done = true;
+    document.removeEventListener("visibilitychange", request);
+    lock?.release();
+  };
+}
+
 let pageTitle;
+let letSleep = null;
 /** Avance junto a "Cancelar" y en el título de la pestaña: la fila puede quedar fuera de la vista. Sin `label`, no hay nada en curso. */
 export function showRun(label, percent, ready = "") {
   pageTitle ??= document.title;
   $("run").hidden = !label;
+  if (label) letSleep ??= keepAwake();
+  else letSleep = letSleep?.();
   if (label) {
     setText($("runLabel"), percent ? `${label} · ${percent}%` : label);
     $("run").style.setProperty("--p", percent / 100);

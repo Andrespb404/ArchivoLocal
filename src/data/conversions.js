@@ -379,7 +379,7 @@ export const conversions = [
   },
   {
     id: 'detect-bpm',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'audio',
     format: 'mp3',
     task: 'bpm',
@@ -395,7 +395,7 @@ export const conversions = [
         'Quieres poner el metrónomo a la velocidad de una canción para practicar.',
         'Buscas música con un ritmo concreto para correr, bailar o editar un video.',
       ],
-      expect: 'Funciona mejor con música de batería o base rítmica marcada. Es un cálculo aproximado: a veces da el doble o la mitad de los BPM reales. Si no hay un ritmo claro, como en una voz sola, no se muestra ningún número. Los navegadores antiguos tampoco lo muestran.',
+      expect: 'Funciona mejor con música de batería o base rítmica marcada. Es un cálculo aproximado: a veces da el doble o la mitad de los BPM reales. Si no hay un ritmo claro, como en una voz sola, no se muestra ningún número.',
       faq: [
         { question: '¿Por qué me da el doble o la mitad?', answer: 'Porque el mismo ritmo se puede contar de las dos formas: una canción de 174 BPM también se puede marcar a 87. Si no coincide con lo que sientes, multiplícalo o divídelo por dos.' },
         { question: '¿Qué parte de la canción analiza?', answer: 'Hasta 90 segundos del centro, porque el inicio y el final muchas veces no tienen batería. Si el ritmo cambia a mitad de canción, el número puede no valer para toda.' },
@@ -413,7 +413,7 @@ export const conversions = [
         'You want to set your metronome to a song\'s speed to practice.',
         'You\'re looking for music with a certain rhythm for running, dancing or editing a video.',
       ],
-      expect: 'It works best with music that has drums or a steady beat. It\'s an approximate calculation: sometimes it gives double or half the real BPM. If there\'s no clear rhythm, as with a voice on its own, no number is shown. Older browsers don\'t show it either.',
+      expect: 'It works best with music that has drums or a steady beat. It\'s an approximate calculation: sometimes it gives double or half the real BPM. If there\'s no clear rhythm, as with a voice on its own, no number is shown.',
       faq: [
         { question: 'Why do I get double or half?', answer: 'Because the same rhythm can be counted both ways: a 174 BPM song can also be counted at 87. If it doesn\'t match what you feel, multiply or divide it by two.' },
         { question: 'Which part of the song does it analyze?', answer: 'Up to 90 seconds from the middle, because the start and the end often have no drums. If the rhythm changes halfway through, the number may not apply to the whole song.' },
@@ -631,7 +631,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
-    updated: '2026-12-22',
+    updated: '2026-12-24',
     tool: 'video',
     format: 'mp4',
     task: 'trim',
@@ -642,13 +642,13 @@ export const conversions = [
       title: 'Recortar video gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP4, MOV o MKV en tu navegador. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Recortar video gratis, sin registro',
-      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves. Si quitas algo privado, elige calidad Alta, Media o Baja: con "Igual", lo anterior al corte puede quedar dentro del archivo.',
+      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves.',
       when: [
         'Quieres compartir solo un momento de un video largo.',
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'En MP4 con la calidad "Igual", el video no se recodifica (salvo si viene de WebM): es instantáneo y no pierde calidad, aunque el archivo puede conservar lo anterior al corte, que el reproductor salta. Con Alta, Media o Baja, el corte es exacto y el archivo solo contiene el fragmento.',
+      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo. Al quitar solo el final pueden quedar unos fotogramas después del corte: si es algo privado, elige calidad Alta, Media o Baja.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -659,13 +659,13 @@ export const conversions = [
       title: 'Trim video for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP4, MOV or MKV in your browser. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Trim video for free, with no sign-up',
-      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch. If you\'re removing something private, choose High, Medium or Low quality: with "Same", what comes before the cut can stay inside the file.',
+      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch.',
       when: [
         'You want to share just one moment of a long video.',
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'In MP4 with "Same" quality, the video isn\'t re-encoded (unless it comes from WebM): it\'s instant and loses no quality, although the file may keep what comes before the cut, which the player skips. With High, Medium or Low, the cut is exact and the file contains only the section.',
+      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device. When you remove only the end, a few frames after the cut may remain: if it\'s something private, choose High, Medium or Low quality.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
@@ -929,7 +929,7 @@ export const conversions = [
   },
   {
     id: 'merge-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'pdf',
     format: 'merge',
     slugs: { es: 'unir-pdf', en: 'merge-pdf' },
@@ -944,7 +944,7 @@ export const conversions = [
         'Quieres juntar facturas o comprobantes de un mismo trámite.',
         'Escaneaste un documento en partes y necesitas reunirlo.',
       ],
-      expect: 'Las páginas se copian tal como están, sin perder calidad. Los marcadores, los campos para rellenar y las capas no se conservan. Los PDF con contraseña no se pueden unir: verás cuál es para quitarlo o desbloquearlo primero.',
+      expect: 'Las páginas se copian tal como están, sin perder calidad. Los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan. Los PDF con contraseña no se pueden unir: verás cuál es para quitarlo o desbloquearlo primero.',
       faq: [
         { question: '¿Puedo elegir el orden?', answer: 'Sí. Usa el botón "Mover arriba" en la lista antes de unir.' },
         { question: '¿Se pierde calidad al unir?', answer: 'No. Las páginas se copian sin volver a procesar su contenido.' },
@@ -961,7 +961,7 @@ export const conversions = [
         'You want to group invoices or receipts for the same case.',
         'You scanned a document in parts and need to put it back together.',
       ],
-      expect: 'Pages are copied as they are, with no quality loss. Bookmarks, form fields and layers aren\'t kept. Password-protected PDFs can\'t be merged: you will see which one it is so you can remove or unlock it first.',
+      expect: 'Pages are copied as they are, with no quality loss. Bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept. Password-protected PDFs can\'t be merged: you will see which one it is so you can remove or unlock it first.',
       faq: [
         { question: 'Can I choose the order?', answer: 'Yes. Use the "Move up" button in the list before merging.' },
         { question: 'Do I lose quality when merging?', answer: 'No. Pages are copied without reprocessing their content.' },
@@ -970,7 +970,7 @@ export const conversions = [
   },
   {
     id: 'split-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'pdf',
     format: 'split',
     slugs: { es: 'dividir-pdf', en: 'split-pdf' },
@@ -985,7 +985,7 @@ export const conversions = [
         'Un PDF supera el tamaño que acepta un trámite o un correo.',
         'Quieres separar un archivo escaneado en varios documentos.',
       ],
-      expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad, pero los marcadores, los campos para rellenar y las capas no se conservan.',
+      expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad, pero los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan.',
       faq: [
         { question: '¿Cómo escribo los rangos?', answer: 'Sepáralos con comas: "1-3, 5, 8-10" crea tres archivos. Déjalo vacío para obtener un archivo por página.' },
         { question: '¿Se modifica mi PDF original?', answer: 'No. Se crean archivos nuevos y el original no cambia.' },
@@ -1002,7 +1002,7 @@ export const conversions = [
         'A PDF is over the size a form or email accepts.',
         'You want to separate a scanned file into several documents.',
       ],
-      expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss, but bookmarks, form fields and layers aren\'t kept.',
+      expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss, but bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept.',
       faq: [
         { question: 'How do I write the ranges?', answer: 'Separate them with commas: "1-3, 5, 8-10" creates three files. Leave it empty to get one file per page.' },
         { question: 'Is my original PDF changed?', answer: 'No. New files are created and the original stays the same.' },
@@ -1094,7 +1094,7 @@ export const conversions = [
   },
   {
     id: 'organize-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
     tool: 'pdf',
     format: 'organize',
     slugs: { es: 'ordenar-pdf', en: 'organize-pdf' },
@@ -1109,7 +1109,7 @@ export const conversions = [
         'Quieres quitar páginas en blanco o que sobran.',
         'Necesitas poner una portada o un anexo en otro lugar.',
       ],
-      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime. Si cambias el orden o quitas páginas, los marcadores, los campos para rellenar y las capas no se conservan.',
+      expect: 'Se crea un PDF nuevo con las páginas en el orden que dejes. Con varios PDF a la vez, cada uno guarda su propio orden. El contenido no se recomprime. Si cambias el orden o quitas páginas, los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan.',
       faq: [
         { question: '¿Cómo quito una página?', answer: 'Pulsa el botón de quitar en su miniatura. Si te equivocas, "Restablecer" devuelve todas las páginas.' },
         { question: '¿Puedo mover las páginas arrastrándolas?', answer: 'Sí, con el mouse. En el celular o con el teclado, usa los botones de mover de cada miniatura.' },
@@ -1126,7 +1126,7 @@ export const conversions = [
         'You want to remove blank or unneeded pages.',
         'You need to move a cover or an appendix.',
       ],
-      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed. If you reorder or remove pages, bookmarks, form fields and layers aren\'t kept.',
+      expect: 'A new PDF is created with the pages in the order you leave them. With several PDFs at once, each one keeps its own order. The content isn\'t recompressed. If you reorder or remove pages, bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept.',
       faq: [
         { question: 'How do I remove a page?', answer: 'Press the remove button on its thumbnail. If you make a mistake, "Reset" brings every page back.' },
         { question: 'Can I drag the pages to move them?', answer: 'Yes, with a mouse. On a phone or with the keyboard, use the move buttons on each thumbnail.' },

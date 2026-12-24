@@ -18,10 +18,11 @@ import {
 } from "./pdf.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
+import { toolLink } from "./handoff.js";
 import { hasMarks, marksOf, marksToStamp, showMarks, startMarks } from "./pdf-marks.js";
-import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
+import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, moveItemUp, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
-import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
+import { $, UserError, animateRowOut, bindFilePicker, resetControls, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
 
 const MAX_PDF_SIZE = 200 * 1024 * 1024;
 const STORE = "audiolocal-pdf";
@@ -148,7 +149,10 @@ function updateRow(item) {
   row.classList.toggle("is-done", item.status === STATUS.DONE);
   row.classList.toggle("is-error", isError);
   row.style.setProperty("--p", item.progress / 100);
-  row.querySelector('[data-field="meta"]').textContent = rowMeta(item);
+  const meta = row.querySelector('[data-field="meta"]');
+  meta.textContent = rowMeta(item);
+  const elsewhere = isError && toolLink(item.file);
+  if (elsewhere) meta.append(" ", elsewhere);
   row.querySelector('[data-field="eq"]').hidden = !(busy || item.status === STATUS.ANALYZING);
 
   const progress = row.querySelector('[data-field="progress"]');
@@ -227,12 +231,13 @@ function updateState() {
   setText($("pageGridLabel"), editing && items.length > 1 ? `${pagesLabel}: ${view.item.file.name}` : pagesLabel);
   // Con miniaturas, el orden se cambia ahí. La página de una tarea siempre muestra su título.
   const byThumbs = currentModeName === "organize" && Boolean(view) && hasThumbs(view.item);
-  $("optionsSection").hidden = state !== "queue" || running || (!preset && (byThumbs || ["from-images", "merge"].includes(currentModeName)));
+  // Las opciones salen con el editor: antes, este las empujaría justo cuando se van a tocar.
+  $("optionsSection").hidden = state !== "queue" || running || !items.some((item) => item.meta) || (!preset && (byThumbs || ["from-images", "merge"].includes(currentModeName)));
   $("imageOptions").hidden = currentModeName !== "to-images";
   for (const panel of OPTION_PANELS) $(`${panel}Options`).hidden = currentModeName !== panel;
   $("organizeOptions").hidden ||= byThumbs;
 
-  btnConvert.hidden = running || state === "done";
+  btnConvert.hidden = running || !hasWork;
   const needsTwo = currentModeName === "merge" && counts.pending === 1;
   let badRanges = null;
   for (const [mode, [input, hintId, hintText]] of Object.entries(PAGE_FIELDS)) {
@@ -254,10 +259,10 @@ function updateState() {
     (currentModeName === "protect" && (!password.value || password.value !== passwordRepeat.value)) ||
     (currentModeName === "number" && (!numberStart.value || !numberStart.checkValidity()));
   const unmarked = findUnmarked();
-  const waits = signing && counts.analyzing > 0; // Uno sin revisar todavía no tiene firma.
+  const waits = (signing || mode().ordered) && counts.analyzing > 0; // Uno sin revisar todavía no tiene firma, y quedaría fuera de la unión.
   btnConvert.disabled = counts.pending === 0 || waits || needsTwo || Boolean(badRanges) || badOptions;
   const action = currentModeName === "to-images" ? t.convertTo(1, imageFormatRadios.find((radio) => radio.checked).value.toUpperCase()) : t.pdfActions[shownMode()];
-  setText(btnConvert, needsTwo ? t.needTwo : waits ? t.analyzing : unmarked ? t.needMarks : signing && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
+  setText(btnConvert, waits ? t.analyzing : needsTwo ? t.needTwo : unmarked ? t.needMarks : signing && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
   if (preset) {
     setText($("taskTitle"), t.pdfActions[shownMode()]);
     setText($("taskLead"), `${t.pdfDrop[shownMode()].hint}.`);
@@ -332,6 +337,8 @@ function matchMode(files) {
 
 function addFiles(files, { focus = true } = {}) {
   const wasEmpty = items.length === 0;
+  if (converting && mode().ordered) return showToast(t.joinBusy, "warning"); // Se puede soltar uno aunque el botón no esté.
+  if (combined && !combined.downloaded && !confirm(t.confirmReconvert)) return;
   files = [...files];
   matchMode(files);
   dropCombined();
@@ -356,7 +363,7 @@ function removeItem(item) {
   items.splice(items.indexOf(item), 1);
   rows.delete(item.id);
   animateRowOut(row);
-  dropCombined();
+  if (item.status === STATUS.DONE) dropCombined(); // Uno con error no era parte del resultado
   updateAllRows();
   const waiting = parked; // Al quitar el último, vuelven los apartados: no deben perderse sin aviso.
   updateState();
@@ -371,11 +378,10 @@ function dropCombined() {
   for (const item of items) if (item.status === STATUS.DONE) requeue(item);
 }
 
-function moveUp(item) {
-  const index = items.indexOf(item);
-  if (index < 1) return;
-  items.splice(index - 1, 0, items.splice(index, 1)[0]);
-  rows.get(item.id).after(rows.get(items[index].id));
+function moveUp(touched) {
+  const item = moveItemUp(items, touched);
+  if (!item) return;
+  rows.get(item.id).after(rows.get(items[items.indexOf(item) + 1].id));
   updateAllRows();
   // Al llegar arriba, "Mover arriba" se oculta y el foco no debe perderse.
   const row = rows.get(item.id);
@@ -384,8 +390,14 @@ function moveUp(item) {
 }
 
 const hasUnsaved = () => hasUnsavedResults(items.filter((item) => item.result)) || Boolean(combined && !combined.downloaded);
-/** Firmas y textos que todavía no están en ningún PDF guardado. */
-const losesMarks = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && marksOf(item).length > 0);
+const arrangement = (item) => (editing && view.item === item ? thumbPages() : item.layout);
+/** Organizar: ¿se movió, giró o quitó alguna página? */
+function isArranged(item) {
+  const pages = arrangement(item);
+  return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
+}
+/** Firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
+const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && (marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages)));
 
 // ==================== PÁGINAS A LA VISTA ====================
 const viewable = (item) => Boolean(item.meta) && (kindOf(item.file) === "image" || item.meta.pages > 0);
@@ -784,7 +796,10 @@ async function combine(name, signal) {
   };
   try {
     const files = [];
-    for (const item of pending) files.push(await sourceOf(item));
+    for (const item of pending) {
+      currentIndex = files.length;
+      files.push(await sourceOf(item));
+    }
     const blob = name === "merge" ? await mergePdfs(files, report) : await imagesToPdf(files, report);
     pending.forEach((item) => Object.assign(item, { status: STATUS.DONE, progress: 100 }));
     combined = { blob, name: name === "merge" ? t.mergedName : t.imagesPdfName, downloaded: false };
@@ -827,8 +842,6 @@ async function start() {
   if (mode().ordered) {
     await combine(name, signal);
     if (combined) finished(1);
-    // Si llegó un archivo durante la ejecución (arrastrándolo), el resultado no lo incluye: no debe ofrecerse como completo.
-    if (items.some((item) => item.status === STATUS.PENDING || item.status === STATUS.ANALYZING)) dropCombined();
   } else finished(await perFile(name, signal));
   const focusLost = document.activeElement === btnCancel;
   converting = null;
@@ -836,7 +849,7 @@ async function start() {
   updateState();
   if (focusLost) {
     if (document.body.dataset.state === "done") btnZip.focus();
-    else (btnConvert.disabled && name === "unlock" ? unlockPassword : btnConvert).focus();
+    else (btnConvert.disabled && name === "unlock" ? unlockPassword : btnConvert.hidden ? $("filesTitle") : btnConvert).focus();
   }
   if (signal.aborted) {
     showToast(t.cancelled);
@@ -859,6 +872,7 @@ function syncDropText() {
 }
 
 function saveSettings() {
+  if (preset) return; // Lo elegido en la página de una tarea no es una preferencia para las demás.
   try {
     localStorage.setItem(STORE, JSON.stringify({ dpi: dpiSelect.value, imageFormat: imageFormatRadios.find((radio) => radio.checked).value }));
   } catch (err) {
@@ -867,6 +881,8 @@ function saveSettings() {
 }
 
 function loadSettings() {
+  resetControls([...imageFormatRadios, dpiSelect]);
+  if (preset) return; // "PDF a JPG" debe abrir con JPG.
   try {
     const stored = JSON.parse(localStorage.getItem(STORE));
     if (!stored) return;
@@ -880,7 +896,9 @@ function loadSettings() {
 
 /** Los archivos que no sirven para el nuevo modo se apartan, sin perderlos: un PDF no sirve para "imagen a PDF". */
 function changeMode() {
-  if (hasUnsaved() && !confirm(t.confirmRestart)) {
+  // Las firmas pasan a la otra herramienta; las páginas movidas o giradas, no.
+  const losesPages = changeMode.previous === "organize" && items.some((item) => item.status !== STATUS.DONE && isArranged(item));
+  if ((hasUnsaved() && !confirm(t.confirmRestart)) || (losesPages && !confirm(t.confirmEdits))) {
     modeRadios.find((radio) => radio.value === changeMode.previous).checked = true;
     return;
   }
@@ -938,16 +956,24 @@ queueList.addEventListener("click", (event) => {
     case "download":
       downloads.downloadItem(item);
       break;
-    case "retry":
+    case "retry": {
+      const optionsShown = document.body.dataset.state === "queue";
       requeue(item);
       item.retryable = false;
       updateRow(item);
       updateState();
       if (currentMode() === "unlock") unlockPassword.focus();
+      else {
+        btnConvert.focus({ preventScroll: true });
+        // Con otros en espera, convertirlos también sería una sorpresa. Y si las opciones no estaban a la vista, el error puede deberse a una de ellas.
+        const { pending, analyzing } = countByStatus(items);
+        if (optionsShown && !converting && !btnConvert.disabled && pending + analyzing === 1) start();
+      }
       break;
+    }
     case "remove": {
-      const losesResult = combined ? !combined.downloaded : hasUnsavedResults([item]);
-      if ((!losesResult || confirm(t.confirmRemove)) && (!losesMarks([item]) || confirm(t.confirmMarks))) removeItem(item);
+      const losesResult = item.status === STATUS.DONE && !(combined ?? item).downloaded;
+      if ((!losesResult || confirm(t.confirmRemove)) && (!losesEdits([item]) || confirm(t.confirmEdits))) removeItem(item);
       break;
     }
   }
@@ -1033,14 +1059,18 @@ btnZip.addEventListener("click", downloads.downloadAll);
 btnAgain.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmReconvert)) return;
   combined = null;
-  for (const item of items) if (item.status === STATUS.DONE) requeue(item);
+  for (const item of items) {
+    if (item.status !== STATUS.DONE) continue;
+    if (item.downloaded) item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
+    requeue(item);
+  }
   updateAllRows();
   updateState();
   if (preset) modesBox.open = true;
   (modesBox.hidden ? btnConvert : modeRadios.find((radio) => radio.checked)).focus();
 });
 btnClear.addEventListener("click", () => {
-  if ((hasUnsaved() && !confirm(t.confirmRestart)) || (losesMarks() && !confirm(t.confirmMarks))) return;
+  if ((hasUnsaved() && !confirm(t.confirmRestart)) || (losesEdits() && !confirm(t.confirmEdits))) return;
   combined = null;
   parked = [];
   [...items].forEach(removeItem);
@@ -1049,7 +1079,7 @@ btnClear.addEventListener("click", () => {
 });
 
 addEventListener("beforeunload", (event) => {
-  if (converting || hasUnsaved() || losesMarks()) event.preventDefault();
+  if (converting || hasUnsaved() || losesEdits()) event.preventDefault();
 });
 
 // ==================== INICIO ====================

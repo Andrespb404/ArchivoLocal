@@ -1,5 +1,6 @@
 // Estado de la cola por lotes. Sin DOM ni audio, para poder probarlo con node --test.
 import { t } from "./messages.js";
+import { UserError } from "./shared-ui.js";
 
 export const STATUS = {
   ANALYZING: "analyzing",
@@ -48,16 +49,32 @@ export async function runQueue(items, convert, { signal, ready = () => true, onC
         onChange(item);
         break;
       }
-      Object.assign(item, {
-        status: STATUS.ERROR,
-        progress: 0,
-        retryable: true,
-        error: err?.message || t.conversionFailed,
-      });
+      // El texto de los demás errores es del navegador: técnico y en inglés.
+      const known = err instanceof UserError;
+      if (!known) console.error(err);
+      const error = known ? err.message : err instanceof RangeError ? t.outOfMemory : t.conversionFailed;
+      Object.assign(item, { status: STATUS.ERROR, progress: 0, retryable: true, error });
     }
     onChange(item);
   }
   return done;
+}
+
+const REPEAT_MS = 1000;
+let lastMove = {}; // { item, under, at }
+/**
+ * Sube el archivo un puesto y lo devuelve, o null si ya es el primero.
+ * Al moverse, bajo el dedo queda el botón de la fila que bajó: otro toque seguido es para el mismo archivo.
+ */
+export function moveItemUp(items, item, now = performance.now()) {
+  const again = item === lastMove.under && now - lastMove.at < REPEAT_MS;
+  if (again) ({ item } = lastMove);
+  const index = items.indexOf(item);
+  if (index < 1) return null;
+  const under = again ? lastMove.under : items[index - 1];
+  items.splice(index - 1, 2, item, items[index - 1]);
+  lastMove = { item, under, at: now };
+  return item;
 }
 
 /** Devuelve el archivo a pendiente. El resultado anterior queda a cargo de quien llama. */

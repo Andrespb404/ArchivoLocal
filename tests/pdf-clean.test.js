@@ -12,7 +12,11 @@ test("quita el JavaScript de las anotaciones y conserva los enlaces", async () =
   const annotation = (action) => context.register(context.obj({ Type: "Annot", Subtype: "Link", Rect: [0, 0, 10, 10], A: action, AA: {} }));
   const script = annotation({ S: "JavaScript", JS: PDFString.of("app.alert(1)") });
   const link = annotation({ S: "URI", URI: PDFString.of("https://example.com") });
-  page.node.set(PDFName.of("Annots"), context.obj([script, link]));
+  const code = context.obj({ S: "JavaScript", JS: PDFString.of("app.alert(2)") });
+  const chained = annotation({ S: "URI", URI: PDFString.of("https://example.com"), Next: [{ S: "Named", N: "NextPage", Next: code }] });
+  const loop = context.obj({ S: "Named", N: "NextPage" });
+  loop.set(PDFName.of("Next"), context.register(loop));
+  page.node.set(PDFName.of("Annots"), context.obj([script, link, chained, annotation(loop)]));
 
   const output = await PDFDocument.create();
   const [copy] = await output.copyPages(await PDFDocument.load(await source.save()), [0]);
@@ -23,6 +27,8 @@ test("quita el JavaScript de las anotaciones y conserva los enlaces", async () =
   assert.equal(first.get(A), undefined);
   assert.equal(first.get(PDFName.of("AA")), undefined);
   assert.ok(second.get(A));
+  assert.equal(annotations.lookup(2).get(A), undefined); // El código venía encadenado a un enlace
+  assert.ok(annotations.lookup(3).get(A)); // Una cadena que se repite no debe colgar la página
 });
 
 test("una página sin anotaciones no falla", async () => {

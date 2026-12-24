@@ -7,11 +7,14 @@ import {
   createItem,
   errorSummary,
   hasUnsavedResults,
+  moveItemUp,
   outputName,
   requeue,
   runQueue,
   uniqueName,
 } from "../src/scripts/queue.js";
+import { t } from "../src/scripts/messages.js";
+import { UserError } from "../src/scripts/shared-ui.js";
 
 function pending(id) {
   const item = createItem(id, { name: `${id}.wav` });
@@ -37,7 +40,7 @@ test("convierte de a uno y en orden", async () => {
 test("un fallo no detiene la cola y se puede reintentar", async () => {
   const items = [pending(1), pending(2)];
   await runQueue(items, async (item) => {
-    if (item.id === 1) throw new Error("dañado");
+    if (item.id === 1) throw new UserError("dañado");
     return {};
   });
   assert.equal(items[0].status, STATUS.ERROR);
@@ -48,6 +51,31 @@ test("un fallo no detiene la cola y se puede reintentar", async () => {
   requeue(items[0]);
   assert.equal(items[0].status, STATUS.PENDING);
   assert.equal(items[0].error, null);
+});
+
+test("un error del navegador se explica en el idioma de la página", async () => {
+  const items = [pending(1), pending(2)];
+  await runQueue(items, async (item) => {
+    throw item.id === 1 ? new RangeError("Array buffer allocation failed") : new Error("EncodingError");
+  });
+  assert.deepEqual(items.map(({ error }) => error), [t.outOfMemory, t.conversionFailed]);
+});
+
+test("un segundo toque en Mover arriba sigue moviendo el mismo archivo", () => {
+  const items = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const [a, b, c, d] = items;
+  const order = () => items.map(({ id }) => id).join("");
+  assert.equal(moveItemUp(items, d, 0), d);
+  assert.equal(order(), "abdc");
+  assert.equal(moveItemUp(items, c, 300), d); // Bajo el dedo quedó el botón de c
+  assert.equal(moveItemUp(items, c, 600), d);
+  assert.equal(order(), "dabc");
+  assert.equal(moveItemUp(items, c, 900), null); // Ya es el primero
+  assert.equal(moveItemUp(items, c, 5000), c); // Pasado un rato, es otra decisión
+  assert.equal(order(), "dacb");
+  assert.equal(moveItemUp(items, b, 5100), c); // Y vuelve a empezar
+  assert.equal(moveItemUp(items, a, 5200), a);
+  assert.equal(order(), "dacb");
 });
 
 test("cancelar devuelve el archivo en curso a pendiente y no sigue", async () => {

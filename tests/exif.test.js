@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jpegOrientation, orientationMatrix, pngPixels } from "../src/scripts/exif.js";
+import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from "../src/scripts/exif.js";
 
 /** JPG mínimo: SOI, APP1 con una sola etiqueta Orientation y SOS. */
 function jpeg(orientation, little = true) {
@@ -23,6 +23,23 @@ test("mide un PNG por su encabezado", () => {
 test("lee la orientación en los dos órdenes de bytes", () => {
   assert.equal(jpegOrientation(jpeg(6)), 6);
   assert.equal(jpegOrientation(jpeg(8, false)), 8);
+});
+
+test("quita los datos ocultos de un JPG y conserva lo que se ve", () => {
+  const block = (marker, text) => [0xff, marker, 0, text.length + 2, ...Buffer.from(text)];
+  const start = [0xff, 0xd8];
+  const jfif = block(0xe0, "JFIF\0");
+  const icc = block(0xe2, "ICC_PROFILE\0");
+  const adobe = block(0xee, "Adobe");
+  const frame = block(0xc2, "marco");
+  const scan = [...block(0xda, "tramo"), 1, 0xff, 0, 2, 0xff, 0xd0, 3, 0xff, 0xff, 0xd1, 4]; // Con un FF de datos y marcas de reinicio, una con relleno
+  const second = [...block(0xc4, "tabla"), ...scan];
+  const end = [0xff, 0xd9];
+  const hidden = [block(0xe0, "JFXX"), block(0xe1, "Exif GPS"), block(0xe1, "http XMP"), block(0xe2, "MPF"), block(0xed, "Photoshop"), block(0xfe, "nota")].flat();
+  const photo = Uint8Array.from([...start, ...jfif, ...hidden, ...icc, ...adobe, 0xff, ...frame, ...scan, ...second, ...end, ...start, ...hidden, ...end]);
+  const clean = [...start, ...jfif, ...icc, ...adobe, ...frame, ...scan, ...second, ...end];
+  assert.deepEqual([...stripJpegMetadata(photo)], clean);
+  assert.deepEqual([...stripJpegMetadata(Uint8Array.from(clean))], clean);
 });
 
 test("un archivo sin etiqueta, ajeno o cortado se usa tal cual", () => {
