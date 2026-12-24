@@ -5,6 +5,9 @@ const PAGES = ["/", "/audio.html", "/about.html", "/privacy.html", "/terms.html"
 // La portada abre cualquier herramienta: sin guardarlas todas, "Listo sin conexión" sería mentira ahí.
 const HOME_TOOLS = { "/": ["/video.html", "/pdf.html"], "/en.html": ["/en/video.html", "/en/pdf.html"] };
 
+// pdf.js los pide al abrir un PDF con escaneos CCITT, JBIG2 o JPEG 2000: sin ellos, la página sale en blanco.
+const PDF_DECODERS = ["/pdfjs/wasm/jbig2_nowasm_fallback.js", "/pdfjs/wasm/openjpeg_nowasm_fallback.js"];
+
 // Los recursos de esta primera carga se pidieron antes de que existiera el service worker, y se
 // puede entrar por cualquier página: se guardan con sus assets para funcionar sin conexión.
 // Se siguen también las importaciones dinámicas y el worker de PDF: si no, la herramienta abierta
@@ -13,6 +16,7 @@ async function cacheSite() {
   const cache = await caches.open(CACHE_NAME);
   const pages = [...PAGES, ...(HOME_TOOLS[location.pathname] ?? [])];
   const urls = new Set([...pages, location.pathname, "/js/lame.min.js"]);
+  if (HOME_TOOLS[location.pathname] || document.querySelector('[data-tool="pdf"]')) for (const file of PDF_DECODERS) urls.add(file);
 
   for (const entry of performance.getEntriesByType("resource")) {
     const url = new URL(entry.name);

@@ -234,7 +234,7 @@ export const ui = {
         { question: '¿Qué archivos puedo usar?', answer: 'Audio en MP3, WAV, OGG, OPUS, AAC, M4A y FLAC; video en MP4, MOV, M4V, MKV, WebM y TS; documentos PDF, e imágenes JPG y PNG.' },
         { question: '¿Hay límites de tamaño?', answer: 'Hasta 2 GB por audio o video y 200 MB por PDF. En navegadores antiguos, el audio se limita a 150 MB y 20 minutos.' },
         { question: '¿Funciona en el celular?', answer: 'Sí, en Android e iOS a través del navegador. Con archivos grandes rinde mejor en una computadora.' },
-        { question: '¿Funciona sin internet?', answer: 'Sí. Espera a que el pie de esta página diga "Listo sin conexión": las tres herramientas quedan guardadas en tu navegador. Algunos PDF con fuentes o imágenes poco comunes pueden necesitar internet.' },
+        { question: '¿Funciona sin internet?', answer: 'Sí. Espera a que el pie de esta página diga "Listo sin conexión": las tres herramientas quedan guardadas en tu navegador. Algunos PDF con fuentes poco comunes pueden necesitar internet.' },
       ],
     },
     tools: {
@@ -263,7 +263,7 @@ export const ui = {
           { question: '¿Mis archivos se suben a algún servidor?', answer: 'No. Las herramientas de audio, video y PDF funcionan en tu navegador.' },
           { question: '¿Funciona en el celular?', answer: 'Sí, en Android e iOS a través del navegador. Con archivos grandes rinde mejor en una computadora.' },
           { question: '¿Hay límites de tamaño?', answer: 'Hasta 2 GB por archivo. En navegadores antiguos, el audio se limita a 150 MB y 20 minutos, y no se copian las etiquetas.' },
-          { question: '¿Funciona sin internet?', answer: 'Sí, en las herramientas que ya hayas abierto con conexión: quedan guardadas en tu navegador. Algunos PDF con fuentes o imágenes poco comunes pueden necesitar internet.' },
+          { question: '¿Funciona sin internet?', answer: 'Sí, en las herramientas que ya hayas abierto con conexión: quedan guardadas en tu navegador. Algunos PDF con fuentes poco comunes pueden necesitar internet.' },
         ],
       },
       video: {
@@ -556,7 +556,7 @@ export const ui = {
         { question: 'Which files can I use?', answer: 'Audio in MP3, WAV, OGG, OPUS, AAC, M4A and FLAC; video in MP4, MOV, M4V, MKV, WebM and TS; PDF documents, and JPG and PNG images.' },
         { question: 'Are there size limits?', answer: 'Up to 2 GB per audio or video file and 200 MB per PDF. In older browsers, audio is limited to 150 MB and 20 minutes.' },
         { question: 'Does it work on my phone?', answer: 'Yes, in the browser on Android and iOS. Large files work better on a computer.' },
-        { question: 'Does it work without internet?', answer: 'Yes. Wait for the footer of this page to say "Ready to work offline": all three tools stay saved in your browser. Some PDFs with unusual fonts or images may need internet.' },
+        { question: 'Does it work without internet?', answer: 'Yes. Wait for the footer of this page to say "Ready to work offline": all three tools stay saved in your browser. Some PDFs with unusual fonts may need internet.' },
       ],
     },
     tools: {
@@ -585,7 +585,7 @@ export const ui = {
           { question: 'Are my files uploaded to a server?', answer: 'No. The audio, video and PDF tools run in your browser.' },
           { question: 'Does it work on my phone?', answer: 'Yes, in the browser on Android and iOS. Large files work better on a computer.' },
           { question: 'Are there size limits?', answer: 'Up to 2 GB per file. In older browsers, audio is limited to 150 MB and 20 minutes, and tags aren\'t copied.' },
-          { question: 'Does it work without internet?', answer: 'Yes, for the tools you have already opened while online: they stay saved in your browser. Some PDFs with unusual fonts or images may need internet.' },
+          { question: 'Does it work without internet?', answer: 'Yes, for the tools you have already opened while online: they stay saved in your browser. Some PDFs with unusual fonts may need internet.' },
         ],
       },
       video: {
