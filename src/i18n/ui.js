@@ -29,6 +29,14 @@ export const ui = {
       { href: '/terms.html', label: 'Términos' },
       { href: '/licenses.html', label: 'Licencias' },
     ],
+    consent: {
+      title: '¿Podemos medir tu visita?',
+      text: 'Google Analytics usa cookies. Tus archivos nunca se incluyen.',
+      link: 'Privacidad',
+      href: '/privacy.html#google',
+      reject: 'Rechazar',
+      accept: 'Aceptar',
+    },
     licenses: {
       path: '/licenses.html',
       title: 'ArchivoLocal | Licencias',
@@ -351,6 +359,14 @@ export const ui = {
       { href: '/en/terms.html', label: 'Terms' },
       { href: '/en/licenses.html', label: 'Licenses' },
     ],
+    consent: {
+      title: 'Can we measure your visit?',
+      text: 'Google Analytics uses cookies. Your files are never included.',
+      link: 'Privacy',
+      href: '/en/privacy.html#google',
+      reject: 'Decline',
+      accept: 'Accept',
+    },
     licenses: {
       path: '/en/licenses.html',
       title: 'ArchivoLocal | Licenses',

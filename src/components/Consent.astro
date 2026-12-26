@@ -1,0 +1,77 @@
+---
+// Aviso de cookies. Sale oculto: src/scripts/consent.js lo muestra si falta la respuesta.
+import { ui } from '../i18n/ui.js';
+
+const { lang = 'es' } = Astro.props;
+const text = ui[lang].consent;
+---
+
+<section class="consent" id="consent" aria-labelledby="consentTitle" hidden>
+  <p><strong id="consentTitle">{text.title}</strong> {text.text} <a href={text.href}>{text.link}</a></p>
+  <div class="consent-actions">
+    <button type="button" class="btn" data-consent="no">{text.reject}</button>
+    <button type="button" class="btn" data-consent="yes">{text.accept}</button>
+  </div>
+</section>
+<script src="../scripts/consent.js"></script>
+
+<style>
+  /* Pegado abajo, no fijo: al final de la página queda debajo del pie, sin taparlo. */
+  .consent {
+    position: sticky;
+    bottom: 0;
+    z-index: 15; /* Sobre la barra de acciones (10) y bajo el menú (20) */
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 12px max(32px, calc((100% - 1208px) / 2 + 32px)); /* Alineado con .page */
+    border-top: 1px solid var(--line-strong);
+    background: var(--surface);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  /* Con un archivo abierto no estorba, salvo que la persona lo abra desde el pie. */
+  :global(body:is([data-state='queue'], [data-state='done'])) .consent:not(:global(.reopened)) {
+    display: none;
+  }
+
+  /* Que el aviso no tape lo que recibe el foco con el teclado. */
+  :global(html:has(.consent:not([hidden]))) {
+    scroll-padding-block-end: 130px;
+  }
+
+  p {
+    flex: 1 1 340px;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  .consent-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  @media (max-width: 719px) {
+    .consent {
+      padding: 10px 16px;
+    }
+  }
+
+  @media (max-width: 559px) {
+    .consent-actions,
+    .btn {
+      flex: 1;
+    }
+  }
+</style>

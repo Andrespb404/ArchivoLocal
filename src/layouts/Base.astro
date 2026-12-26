@@ -2,6 +2,7 @@
 import '@fontsource-variable/instrument-sans';
 import Analytics from '@vercel/analytics/astro';
 import '../styles/global.css';
+import Consent from '../components/Consent.astro';
 import Header from '../components/Header.astro';
 import { ui } from '../i18n/ui.js';
 
@@ -92,10 +93,12 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png?v=2' : '
       </main>
       <footer class="site-footer">
         {text.footerNav.map((link) => <a href={link.href}>{link.label}</a>)}
+        <button type="button" id="consentOpen">Cookies</button>
         <a data-donate="footer" href="https://ko-fi.com/archivolocal" target="_blank" rel="noopener">{text.coffee}</a>
         <p>© 2026 ArchivoLocal · <span id="offlineStatus" role="status">{text.processedHere}</span></p>
       </footer>
     </div>
+    <Consent lang={lang} />
     <script src="../scripts/pwa.js"></script>
     <script src="../scripts/support.js"></script>
   </body>
@@ -118,15 +121,18 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png?v=2' : '
     margin-left: auto;
   }
 
-  .site-footer a {
+  .site-footer :is(a, button) {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
     color: inherit;
     text-decoration: none;
   }
 
-  .site-footer a:hover {
+  .site-footer :is(a, button):hover {
     color: var(--text);
     text-decoration: underline;
   }

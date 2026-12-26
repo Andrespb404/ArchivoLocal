@@ -32,5 +32,7 @@ Requiere Node 26.
 ## Uso del sitio
 `npm run uso` muestra los pasos que dio la gente en los últimos 7 días (`npm run uso -- 30` para 30). Necesita `KV_REST_API_URL` y `KV_REST_API_READ_ONLY_TOKEN` en `.env.local`. Los pasos que se cuentan están en `src/data/steps.js`; si cambian, actualiza la página de Privacidad.
 
+Google Analytics solo se carga si la persona acepta el aviso de cookies (`src/scripts/consent.js`, con el ID de medición).
+
 ## Deploy
 Vercel. `vercel.json` define el framework y los headers de seguridad, incluida la CSP.
