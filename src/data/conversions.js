@@ -426,6 +426,7 @@ export const conversions = [
     updated: '2026-12-26',
     tool: 'audio',
     format: 'mp3',
+    quality: 128,
     slugs: { es: 'audio-de-whatsapp-a-mp3', en: 'whatsapp-audio-to-mp3' },
     es: {
       name: 'Audio de WhatsApp a MP3',
@@ -446,7 +447,7 @@ export const conversions = [
       expect: 'El MP3 suena como la nota original: convertirla no mejora la grabación. Puedes recortarla antes y quedarte solo con la parte que necesitas. El audio no sale de tu dispositivo.',
       faq: [
         { question: '¿En qué formato guarda WhatsApp las notas de voz?', answer: 'Casi siempre en OPUS, con extensión .opus u .ogg. Algunos audios compartidos llegan en M4A. Puedes agregar los tres; si tu teléfono no puede leer uno, prueba con Chrome, Edge o Firefox en tu computadora.' },
-        { question: '¿Qué calidad de MP3 elijo para una nota de voz?', answer: 'Para una voz, 128 kbps suele ser suficiente y el archivo pesa menos.' },
+        { question: '¿Qué calidad de MP3 elijo para una nota de voz?', answer: 'La página ya abre con 128 kbps: para una voz suele ser suficiente y el archivo pesa menos.' },
         { question: '¿Puedo convertir varias notas de voz a la vez?', answer: 'Sí. Agrégalas todas y descárgalas juntas en un ZIP.' },
         { question: '¿Alguien más puede escuchar mis audios?', answer: 'No. La conversión ocurre en tu navegador y los audios nunca se suben a ningún servidor.' },
       ],
@@ -470,7 +471,7 @@ export const conversions = [
       expect: 'The MP3 sounds like the original voice note: converting it doesn\'t improve the recording. You can trim it first and keep only the part you need. The audio never leaves your device.',
       faq: [
         { question: 'What format does WhatsApp use for voice messages?', answer: 'Almost always OPUS, with an .opus or .ogg extension. Some shared audio arrives as M4A. You can add all three; if your phone can\'t read one, try Chrome, Edge or Firefox on a computer.' },
-        { question: 'Which MP3 quality should I pick for a voice message?', answer: 'For a voice, 128 kbps is usually enough and the file is smaller.' },
+        { question: 'Which MP3 quality should I pick for a voice message?', answer: 'The page already opens at 128 kbps: for a voice it is usually enough and the file is smaller.' },
         { question: 'Can I convert several voice notes at once?', answer: 'Yes. Add them all and download them together in a ZIP.' },
         { question: 'Can anyone else hear my audio?', answer: 'No. Conversion happens in your browser and your audio is never uploaded to a server.' },
       ],
@@ -688,18 +689,19 @@ export const conversions = [
   },
   {
     id: 'whatsapp-video',
-    updated: '2026-11-10',
+    updated: '2026-12-26',
     tool: 'video',
     format: 'mp4',
     task: 'compress',
     quality: 'medium',
+    height: 720,
     slugs: { es: 'comprimir-video-para-whatsapp', en: 'compress-video-for-whatsapp' },
     es: {
       name: 'Comprimir video para WhatsApp',
       title: 'Comprimir video para WhatsApp gratis | ArchivoLocal',
       description: 'Reduce el peso de un video para enviarlo por WhatsApp sin que pierda tanta calidad. Gratis, en tu navegador y sin marcas de agua.',
       h1: 'Comprimir video para WhatsApp',
-      intro: 'Si WhatsApp no deja enviar un video o lo comprime demasiado, redúcelo antes: elige 720p y calidad Media, y envía un MP4 más liviano.',
+      intro: 'Si WhatsApp no deja enviar un video o lo comprime demasiado, redúcelo antes. La página abre con 720p y calidad Media: agrega el video y envía un MP4 más liviano.',
       when: [
         'WhatsApp dice que el video es demasiado grande o demasiado largo.',
         'Quieres controlar tú cómo se reduce, en lugar de dejarlo a la app.',
@@ -707,7 +709,7 @@ export const conversions = [
       ],
       expect: 'El límite de WhatsApp depende de la versión y del dispositivo. Si después de comprimir aún no entra, baja a 480p, recorta el video o envíalo como documento. MP4 con H.264 se reproduce en casi cualquier teléfono.',
       faq: [
-        { question: '¿Qué ajustes elijo?', answer: 'Empieza con 720p y calidad Media. Si sigue siendo pesado, prueba 480p o calidad Baja.' },
+        { question: '¿Qué ajustes elijo?', answer: 'La página ya abre con 720p y calidad Media, y te dice cuánto pesará antes de convertir. Si sigue siendo pesado, prueba 480p o calidad Baja.' },
         { question: '¿Agrega una marca de agua?', answer: 'No. El video resultante no lleva marcas de agua.' },
       ],
     },
@@ -716,7 +718,7 @@ export const conversions = [
       title: 'Compress video for WhatsApp for free | ArchivoLocal',
       description: 'Shrink a video to send it on WhatsApp without losing as much quality. Free, in your browser and with no watermarks.',
       h1: 'Compress video for WhatsApp',
-      intro: 'If WhatsApp won\'t send a video or compresses it too much, shrink it first: choose 720p and Medium quality, and send a lighter MP4.',
+      intro: 'If WhatsApp won\'t send a video or compresses it too much, shrink it first. The page opens with 720p and Medium quality: add the video and send a lighter MP4.',
       when: [
         'WhatsApp says the video is too large or too long.',
         'You want to control how it is reduced instead of leaving it to the app.',
@@ -724,25 +726,26 @@ export const conversions = [
       ],
       expect: 'WhatsApp\'s limit depends on the version and the device. If it still doesn\'t fit after compressing, go down to 480p, trim the video or send it as a document. MP4 with H.264 plays on almost any phone.',
       faq: [
-        { question: 'Which settings should I choose?', answer: 'Start with 720p and Medium quality. If it is still too large, try 480p or Low quality.' },
+        { question: 'Which settings should I choose?', answer: 'The page already opens with 720p and Medium quality, and tells you the new size before converting. If it is still too large, try 480p or Low quality.' },
         { question: 'Does it add a watermark?', answer: 'No. The resulting video has no watermark.' },
       ],
     },
   },
   {
     id: 'email-video',
-    updated: '2026-11-10',
+    updated: '2026-12-26',
     tool: 'video',
     format: 'mp4',
     task: 'compress',
     quality: 'low',
+    height: 480,
     slugs: { es: 'comprimir-video-para-correo', en: 'compress-video-for-email' },
     es: {
       name: 'Comprimir video para correo',
       title: 'Comprimir video para enviarlo por correo | ArchivoLocal',
       description: 'Reduce un video para adjuntarlo a un correo, por ejemplo en Gmail. Gratis, en tu navegador, sin subir el archivo y sin anuncios.',
       h1: 'Comprimir video para enviarlo por correo',
-      intro: 'Los correos limitan el tamaño de los adjuntos. Baja la resolución y la calidad para que el video entre, o recorta solo la parte que necesitas.',
+      intro: 'Los correos limitan el tamaño de los adjuntos. La página abre con 480p y calidad Baja para que el video entre. También puedes recortar solo la parte que necesitas.',
       when: [
         'El correo rechaza el video por ser demasiado grande.',
         'No quieres compartir el video con un enlace a la nube.',
@@ -759,7 +762,7 @@ export const conversions = [
       title: 'Compress video to send by email | ArchivoLocal',
       description: 'Shrink a video to attach it to an email, for example in Gmail. Free, in your browser, with no file uploads and no ads.',
       h1: 'Compress video to send by email',
-      intro: 'Email services limit attachment size. Lower the resolution and quality so the video fits, or trim just the part you need.',
+      intro: 'Email services limit attachment size. The page opens with 480p and Low quality so the video fits. You can also trim just the part you need.',
       when: [
         'Your email rejects the video because it is too large.',
         'You don\'t want to share the video through a cloud link.',

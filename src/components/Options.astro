@@ -2,7 +2,7 @@
 import TaskPanel from './TaskPanel.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', name, task, preset } = Astro.props;
+const { lang = 'es', name, task, preset, quality: presetQuality } = Astro.props;
 const text = ui[lang].options;
 const initialFormat = preset ?? 'mp3';
 const formats = ['wav', 'mp3', 'ogg', 'aac'].map((value) => ({
@@ -20,7 +20,7 @@ const main = { trim: ['format'], pitch: ['tempo', 'format'], join: ['join', 'for
 const more = [...['tempo', 'join', 'notes'].filter((part) => !main.includes(part)), 'advanced'];
 ---
 
-<TaskPanel title={task ? name : text.convertTo} task={task} preset={preset} main={main} more={more} moreLabel={text.more}>
+<TaskPanel title={task ? name : text.convertTo} task={task} preset={preset} quality={presetQuality} main={main} more={more} moreLabel={text.more}>
   <Fragment slot="format">
     {task && <span class="field-label save-as" id="formatLabel">{text.saveAs}</span>}
     <div class="seg seg-four formats" role="radiogroup" aria-labelledby={task ? 'formatLabel' : 'formatTitle'}>
@@ -45,7 +45,7 @@ const more = [...['tempo', 'join', 'notes'].filter((part) => !main.includes(part
         {
           qualities.map((quality) => (
             <label>
-              <input class="sr-only" type="radio" name="quality" value={quality} checked={quality === 256} />
+              <input class="sr-only" type="radio" name="quality" value={quality} checked={quality === (presetQuality ?? 256)} />
               <span class="option-box">{quality} kbps</span>
             </label>
           ))

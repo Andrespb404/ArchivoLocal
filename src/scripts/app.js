@@ -57,10 +57,11 @@ const loadVideoModule = () =>
     throw new UserError(t.reloadNeeded);
   });
 /** MP3 y WAV no dependen del navegador; OGG y AAC necesitan su codificador. */
-const canStream = (item, current) => {
-  const { type } = FORMAT_MAP[current.format];
-  return item.streamed && (type === "mp3" || type === "wav" || current.encoders[type]);
+const canEncode = ({ format, encoders }) => {
+  const { type } = FORMAT_MAP[format];
+  return type === "mp3" || type === "wav" || encoders[type];
 };
+const canStream = (item, current) => item.streamed && canEncode(current);
 
 const queueList = $("queueList");
 const rowTemplate = $("queueRowTemplate");
@@ -210,7 +211,7 @@ function taskLead(current) {
   const after = formatBytes(estimate.bytes);
   if (!shrinks(estimate.bytes, item.file.size)) return t.notSmaller(after);
   const result = t.estimated(formatBytes(item.file.size), after, Math.round((1 - estimate.bytes / item.file.size) * 100));
-  return item.lowered && current.quality === "low" ? `${t.loweredQuality} ${result}` : result;
+  return settings.isLowered() ? `${t.loweredQuality} ${result}` : result;
 }
 
 /** Dice, antes de convertir, qué va a pasar con el archivo que está en el editor. */
@@ -244,7 +245,7 @@ async function estimateSize(item, current) {
     return;
   }
   // Quien entra a comprimir espera un archivo más liviano: si Media no lo logra, se prueba Baja. Con varios, decide el usuario.
-  if (items.length === 1 && estimate.bytes && !shrinks(estimate.bytes, item.file.size) && settings.lowerQuality()) item.lowered = true;
+  if (items.length === 1 && estimate.bytes && !shrinks(estimate.bytes, item.file.size)) settings.lowerQuality();
   if (rows.has(item.id)) updateRow(item);
   updateState();
 }
@@ -287,21 +288,29 @@ function updateState() {
   const needsTwo = join && counts.pending === 1;
   // Unir ahora dejaría fuera los que se están analizando.
   const waits = counts.analyzing > 0 && (join || counts.pending === 0);
-  btnConvert.disabled = counts.pending === 0 || needsTwo || waits;
+  const pending = items.filter((item) => item.status === STATUS.PENDING);
+  // Se avisa antes de pulsar: si no, el usuario se entera cuando ya eligió todo.
+  let blocked = "";
+  if (join && !running && pending.length > 1) {
+    if (!canEncode(settings.get())) blocked = t.joinNeedsFormat;
+    else if (pending.filter((item) => item.streamed).length < 2) blocked = t.joinUnreadable;
+  }
+  btnConvert.disabled = counts.pending === 0 || needsTwo || waits || Boolean(blocked);
   let convertLabel = t.convert;
   if (waits) convertLabel = t.analyzing;
   else if (needsTwo) convertLabel = t.joinNeedTwo;
-  else if (join && counts.pending > 1) convertLabel = t.joinMany(counts.pending);
+  else if (join && counts.pending > 1) convertLabel = t.joinMany(counts.pending, counts.pending + counts.error);
   else if (counts.pending > 0) {
     const current = settings.get();
     const format = TOOL === "video" ? { mp4: "MP4", webm: "WebM" }[current.container] : formatLabel(FORMAT_MAP[current.format]);
-    convertLabel = actionLabel(TASK, TOOL, items.filter((item) => item.status === STATUS.PENDING), current, format, (item) => estimateOf(item, current)?.bytes);
+    convertLabel = actionLabel(TASK, TOOL, pending, current, format, (item) => estimateOf(item, current)?.bytes);
   }
   setText(btnConvert, convertLabel);
-  // En la página de una tarea, eso ya lo dice #taskLead.
-  const pending = items.filter((item) => item.status === STATUS.PENDING);
-  $("actionNote").hidden = TASK || TOOL !== "video" || running || !pending.length || !pending.every((item) => staysSame(item, settings.get()));
-  setText($("actionNote"), $("actionNote").hidden ? "" : t.staysSame);
+  // En la página de una tarea, que el video sale igual ya lo dice #taskLead.
+  const same = !TASK && TOOL === "video" && !running && pending.length > 0 && pending.every((item) => staysSame(item, settings.get()));
+  const note = same ? t.staysSame : blocked;
+  $("actionNote").hidden = !note;
+  setText($("actionNote"), note);
 
   btnCancel.hidden = !running;
   btnZip.hidden = counts.done === 0 || running;
@@ -315,7 +324,7 @@ function updateState() {
   setText($("queueHint"), t.severalHint);
 
   let title = t.files;
-  if (state === "done") title = counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
+  if (state === "done") title = combined && counts.error ? t.partReady(counts.error) : counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
   setText($("filesTitle"), title);
 
   const parts = [];
@@ -389,7 +398,6 @@ function addFiles(files) {
   if (keepsCombined()) return;
   dropCombined();
   settings.restoreQuality?.();
-  for (const item of items) item.lowered = false;
   [...files].forEach((file, order) => {
     const rejection = validateFile(file, TOOL);
     const item = createItem(nextId++, file, rejection);
@@ -517,11 +525,6 @@ function finished(count) {
 
 /** Une los pendientes en un solo audio, en el orden de la lista. Si un archivo falla, solo esa fila queda en error. */
 async function joinPending(current, signal) {
-  const { type } = FORMAT_MAP[current.format];
-  if (!(type === "mp3" || type === "wav" || current.encoders[type])) {
-    countError("fail", t.joinNeedsFormat);
-    return showToast(t.joinNeedsFormat, "error");
-  }
   // Sin lectura por partes (navegadores sin WebCodecs) no se puede unir: esas filas quedan en error y se pueden quitar.
   for (const item of items) {
     if (item.status !== STATUS.PENDING || item.streamed) continue;
@@ -1095,6 +1098,7 @@ settings.load();
 settings.prepare().catch(console.warn).finally(() => {
   settings.sync();
   updateAllRows();
+  updateState();
 });
 settings.sync();
 updateState();

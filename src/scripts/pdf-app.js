@@ -261,7 +261,10 @@ function updateState() {
   const unmarked = findUnmarked();
   const waits = (signing || mode().ordered) && counts.analyzing > 0; // Uno sin revisar todavía no tiene firma, y quedaría fuera de la unión.
   btnConvert.disabled = counts.pending === 0 || waits || needsTwo || Boolean(badRanges) || badOptions;
-  const action = currentModeName === "to-images" ? t.convertTo(1, imageFormatRadios.find((radio) => radio.checked).value.toUpperCase()) : t.pdfActions[shownMode()];
+  let action = t.pdfActions[shownMode()];
+  if (currentModeName === "to-images") action = t.convertTo(1, imageFormatRadios.find((radio) => radio.checked).value.toUpperCase());
+  // Uno con contraseña o dañado no entra: el botón lo dice antes de crear el archivo.
+  else if (mode().ordered && counts.error) action = (currentModeName === "merge" ? t.joinMany : t.imagesSome)(counts.pending, counts.pending + counts.error);
   setText(btnConvert, waits ? t.analyzing : needsTwo ? t.needTwo : unmarked ? t.needMarks : signing && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
   if (preset) {
     setText($("taskTitle"), t.pdfActions[shownMode()]);
@@ -282,7 +285,7 @@ function updateState() {
   setText($("queueHint"), unmarked ? t.marksMissing(unmarked.file.name) : currentModeName === "organize" ? t.pdfOrganizeHint : t.pdfSeveralHint);
 
   let title = t.files;
-  if (state === "done") title = counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
+  if (state === "done") title = combined && counts.error ? t.partReady(counts.error) : counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
   setText($("filesTitle"), title);
 
   const parts = [];

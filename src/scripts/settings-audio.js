@@ -4,7 +4,7 @@ import { t } from "./messages.js";
 import { $, resetControls } from "./shared-ui.js";
 
 const STORE = "audiolocal-settings";
-const { preset, task } = $("optionsSection").dataset; // Vacíos en la página general
+const { preset, task, quality: presetQuality } = $("optionsSection").dataset; // Vacíos en la página general
 const typeRadios = [...document.querySelectorAll('input[name="format"]')];
 const qualityRadios = [...document.querySelectorAll('input[name="quality"]')];
 const channelsSelect = $("channels");
@@ -88,7 +88,9 @@ export const audioSettings = {
     } catch (err) {
       console.warn("No se pudieron cargar las preferencias guardadas:", err);
     }
-    checkRadio(typeRadios, preset); // El destino de la página gana a la preferencia
+    // Lo que elige la página gana a la preferencia
+    checkRadio(typeRadios, preset);
+    checkRadio(qualityRadios, presetQuality);
   },
 
   async prepare() {

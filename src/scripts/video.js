@@ -12,12 +12,14 @@ import {
   Input,
   MatroskaInputFormat,
   Mp3OutputFormat,
+  Mp4InputFormat,
   Mp4OutputFormat,
   OggOutputFormat,
   Output,
   QUALITY_HIGH,
   QUALITY_LOW,
   QUALITY_MEDIUM,
+  Quality,
   StreamTarget,
   WavOutputFormat,
   WebMOutputFormat,
@@ -257,6 +259,10 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
+// Cuánto subir la tasa de bits del original al recodificar, para que no se note la segunda pérdida.
+const SAME_CODEC = 1.2;
+const NEWER_CODEC = 1.8; // De HEVC, VP9 o AV1 a H.264, que necesita más para verse igual
+
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
 
 export async function convertVideo(file, settings, { onProgress = () => {}, onWarning = () => {}, signal } = {}) {
@@ -329,6 +335,12 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const height = copy ? sourceHeight : even(sourceHeight * scale);
     if (width !== sourceWidth || height !== sourceHeight) Object.assign(video, { width, height, fit: "fill" });
     if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
+    else if (cutsStart && !copy) {
+      // Se recodifica solo para quitar el inicio: con la tasa que elige Mediabunny, el fragmento podía pesar más que el video entero.
+      const { averageBitrate } = await track.computePacketStats();
+      const quality = new Quality({ bitrate: Math.ceil(averageBitrate * (videoCodec === bestVideo ? SAME_CODEC : NEWER_CODEC)) });
+      if (averageBitrate > 0 && (await canEncodeVideo(bestVideo, { width, height, quality }))) video.quality = quality;
+    }
 
     const format = container.format(file.size);
     const soundtrack = soundInput && { input: soundInput, trim: soundTrim };
@@ -340,6 +352,8 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     }
     if (audioTracks.length > 1) onWarning(t.extraTracksDropped);
     if (copy && cutsStart) onWarning(t.cutKept);
+    // Pasar un MOV a MP4 suele ser para que abra en otro equipo, y copiado sigue en el códec del iPhone.
+    if (copy && videoCodec === "hevc" && container.ext === "mp4" && bestVideo === "avc" && !((await input.getFormat()) instanceof Mp4InputFormat) && (await track.canDecode())) onWarning(t.stillHevc);
     return { blob, ext: container.ext, format: container.label, width, height };
   } catch (err) {
     if (signal?.aborted) throw err;

@@ -3,14 +3,14 @@
  * Panel de opciones de audio y video. Cada opción llega como un slot; `main` y `more` dicen cuáles van a la vista y cuáles
  * bajo "Más opciones", en orden. Una lista dentro de `main` o `more` pone sus campos lado a lado.
  */
-const { title, task, preset, main, more = [], moreLabel } = Astro.props;
+const { title, task, preset, quality, main, more = [], moreLabel } = Astro.props;
 const render = async (names) => {
   const parts = names.map(async (name) => (Array.isArray(name) ? `<div class="field-pair">${await render(name)}</div>` : Astro.slots.render(name)));
   return (await Promise.all(parts)).join('');
 };
 ---
 
-<section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" data-preset={preset} data-task={task} hidden>
+<section class="options card enter enter-1" id="optionsSection" aria-labelledby="formatTitle" data-preset={preset} data-task={task} data-quality={quality} hidden>
   <h2 class="section-title" id="formatTitle" tabindex="-1">{title}</h2>
   {task && <p class="task-lead" id="taskLead" role="status" />}
   <Fragment set:html={await render(main)} />
