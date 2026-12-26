@@ -34,7 +34,7 @@ import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { toolLink } from "./handoff.js";
 import { t } from "./messages.js";
-import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
+import { applyTrimPoint, dragTrimPoint, formatTime, parseTime, trimmedDuration } from "./trim.js";
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
@@ -57,10 +57,11 @@ const loadVideoModule = () =>
     throw new UserError(t.reloadNeeded);
   });
 /** MP3 y WAV no dependen del navegador; OGG y AAC necesitan su codificador. */
-const canStream = (item, current) => {
-  const { type } = FORMAT_MAP[current.format];
-  return item.streamed && (type === "mp3" || type === "wav" || current.encoders[type]);
+const canEncode = ({ format, encoders }) => {
+  const { type } = FORMAT_MAP[format];
+  return type === "mp3" || type === "wav" || encoders[type];
 };
+const canStream = (item, current) => item.streamed && canEncode(current);
 
 const queueList = $("queueList");
 const rowTemplate = $("queueRowTemplate");
@@ -74,6 +75,7 @@ const audio = $("playerAudio");
 const seek = $("playerSeek");
 const timeline = $("timeline");
 const trimHandles = { start: $("trimHandleStart"), end: $("trimHandleEnd") };
+const trimInputs = { start: $("trimStart"), end: $("trimEnd") };
 const sourceRadios = [...document.querySelectorAll('input[name="playerSource"]')];
 
 const items = [];
@@ -210,7 +212,7 @@ function taskLead(current) {
   const after = formatBytes(estimate.bytes);
   if (!shrinks(estimate.bytes, item.file.size)) return t.notSmaller(after);
   const result = t.estimated(formatBytes(item.file.size), after, Math.round((1 - estimate.bytes / item.file.size) * 100));
-  return item.lowered && current.quality === "low" ? `${t.loweredQuality} ${result}` : result;
+  return settings.isLowered() ? `${t.loweredQuality} ${result}` : result;
 }
 
 /** Dice, antes de convertir, qué va a pasar con el archivo que está en el editor. */
@@ -244,7 +246,7 @@ async function estimateSize(item, current) {
     return;
   }
   // Quien entra a comprimir espera un archivo más liviano: si Media no lo logra, se prueba Baja. Con varios, decide el usuario.
-  if (items.length === 1 && estimate.bytes && !shrinks(estimate.bytes, item.file.size) && settings.lowerQuality()) item.lowered = true;
+  if (items.length === 1 && estimate.bytes && !shrinks(estimate.bytes, item.file.size)) settings.lowerQuality();
   if (rows.has(item.id)) updateRow(item);
   updateState();
 }
@@ -287,21 +289,29 @@ function updateState() {
   const needsTwo = join && counts.pending === 1;
   // Unir ahora dejaría fuera los que se están analizando.
   const waits = counts.analyzing > 0 && (join || counts.pending === 0);
-  btnConvert.disabled = counts.pending === 0 || needsTwo || waits;
+  const pending = items.filter((item) => item.status === STATUS.PENDING);
+  // Se avisa antes de pulsar: si no, el usuario se entera cuando ya eligió todo.
+  let blocked = "";
+  if (join && !running && pending.length > 1) {
+    if (!canEncode(settings.get())) blocked = t.joinNeedsFormat;
+    else if (pending.filter((item) => item.streamed).length < 2) blocked = t.joinUnreadable;
+  }
+  btnConvert.disabled = counts.pending === 0 || needsTwo || waits || Boolean(blocked);
   let convertLabel = t.convert;
   if (waits) convertLabel = t.analyzing;
   else if (needsTwo) convertLabel = t.joinNeedTwo;
-  else if (join && counts.pending > 1) convertLabel = t.joinMany(counts.pending);
+  else if (join && counts.pending > 1) convertLabel = t.joinMany(counts.pending, counts.pending + counts.error);
   else if (counts.pending > 0) {
     const current = settings.get();
     const format = TOOL === "video" ? { mp4: "MP4", webm: "WebM" }[current.container] : formatLabel(FORMAT_MAP[current.format]);
-    convertLabel = actionLabel(TASK, TOOL, items.filter((item) => item.status === STATUS.PENDING), current, format, (item) => estimateOf(item, current)?.bytes);
+    convertLabel = actionLabel(TASK, TOOL, pending, current, format, (item) => estimateOf(item, current)?.bytes);
   }
   setText(btnConvert, convertLabel);
-  // En la página de una tarea, eso ya lo dice #taskLead.
-  const pending = items.filter((item) => item.status === STATUS.PENDING);
-  $("actionNote").hidden = TASK || TOOL !== "video" || running || !pending.length || !pending.every((item) => staysSame(item, settings.get()));
-  setText($("actionNote"), $("actionNote").hidden ? "" : t.staysSame);
+  // En la página de una tarea, que el video sale igual ya lo dice #taskLead.
+  const same = !TASK && TOOL === "video" && !running && pending.length > 0 && pending.every((item) => staysSame(item, settings.get()));
+  const note = same ? t.staysSame : blocked;
+  $("actionNote").hidden = !note;
+  setText($("actionNote"), note);
 
   btnCancel.hidden = !running;
   btnZip.hidden = counts.done === 0 || running;
@@ -309,13 +319,14 @@ function updateState() {
   btnZip.classList.toggle("btn-wide", state === "done");
   setText($("zipLabel"), downloads.label() ?? (counts.done === 1 || combined ? t.download : t.downloadAll));
   btnAgain.hidden = state !== "done";
+  downloads.syncShare(state === "done");
   btnClear.hidden = running;
 
   $("queueHint").hidden = items.length < 2 || running || !items.some(canEdit);
   setText($("queueHint"), t.severalHint);
 
   let title = t.files;
-  if (state === "done") title = counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
+  if (state === "done") title = combined && counts.error ? t.partReady(counts.error) : counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
   setText($("filesTitle"), title);
 
   const parts = [];
@@ -389,7 +400,6 @@ function addFiles(files) {
   if (keepsCombined()) return;
   dropCombined();
   settings.restoreQuality?.();
-  for (const item of items) item.lowered = false;
   [...files].forEach((file, order) => {
     const rejection = validateFile(file, TOOL);
     const item = createItem(nextId++, file, rejection);
@@ -428,7 +438,10 @@ function removeItem(item) {
 
 // ==================== CONVERTIR ====================
 async function startConversion() {
-  const hadFocus = document.activeElement === btnConvert;
+  btnConvert.focus({ preventScroll: true }); // Al salir del campo se aplica el tiempo que se estaba escribiendo.
+  // Un tiempo mal escrito no se aplicó: convertir así daría el archivo entero.
+  const unread = Object.values(trimInputs).find((input) => input.getAttribute("aria-invalid") === "true");
+  if (unread) return unread.focus();
   converting = new AbortController();
   earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
   const { signal } = converting;
@@ -438,7 +451,7 @@ async function startConversion() {
   countStep("convert");
   for (const feature of usedFeatures(items.filter((item) => item.status === STATUS.PENDING), current)) countStep("use", feature);
   updateState();
-  if (hadFocus) btnCancel.focus({ preventScroll: true });
+  btnCancel.focus({ preventScroll: true });
   // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
   $("actions").scrollIntoView({ block: "nearest" });
   // Debe pedirse durante el clic; sin await porque solo OGG y AAC necesitan el contexto en marcha.
@@ -517,11 +530,6 @@ function finished(count) {
 
 /** Une los pendientes en un solo audio, en el orden de la lista. Si un archivo falla, solo esa fila queda en error. */
 async function joinPending(current, signal) {
-  const { type } = FORMAT_MAP[current.format];
-  if (!(type === "mp3" || type === "wav" || current.encoders[type])) {
-    countError("fail", t.joinNeedsFormat);
-    return showToast(t.joinNeedsFormat, "error");
-  }
   // Sin lectura por partes (navegadores sin WebCodecs) no se puede unir: esas filas quedan en error y se pueden quitar.
   for (const item of items) {
     if (item.status !== STATUS.PENDING || item.streamed) continue;
@@ -767,7 +775,7 @@ function renderPlayer() {
   $("playerTrim").hidden = !canTrim;
   timeline.classList.toggle("can-trim", canTrim);
   const busy = item.status === STATUS.CONVERTING;
-  for (const control of [$("btnTrimStart"), $("btnTrimEnd"), $("btnTrimClear"), ...Object.values(trimHandles)]) control.disabled = busy;
+  for (const control of [$("btnTrimStart"), $("btnTrimEnd"), $("btnTrimClear"), ...Object.values(trimHandles), ...Object.values(trimInputs)]) control.disabled = busy;
   for (const handle of Object.values(trimHandles)) handle.hidden = !canTrim;
   renderTrim(original ? item.trim : null);
 
@@ -799,6 +807,10 @@ function renderTrim(trim, dragging = null) {
     handle.max = seekSteps(duration);
     if (which !== dragging) handle.value = (time / duration) * handle.max;
     handle.setAttribute("aria-valuetext", formatTime(time));
+    const input = trimInputs[which];
+    if (input === document.activeElement) continue; // No se borra lo que se está escribiendo.
+    input.value = formatTime(time);
+    input.removeAttribute("aria-invalid");
   }
   timeline.classList.toggle("is-trimmed", Boolean(trim));
   $("btnTrimClear").hidden = !trim;
@@ -831,6 +843,18 @@ function setTrim(trim) {
   updateRow(item);
   updateState();
   renderPlayer();
+}
+
+/** Al salir del campo o pulsar Enter. Si no se entiende, lo escrito se queda para poder corregirlo. */
+function typeTrim(which) {
+  const input = trimInputs[which];
+  const { duration } = selected.meta;
+  const time = parseTime(input.value);
+  input.setAttribute("aria-invalid", String(time === null));
+  if (time === null) return setText($("trimStatus"), t.trimInvalid);
+  setTrim(applyTrimPoint(selected.trim, which, time, duration));
+  // Pudo ajustarse, o el usuario no quiso reemplazar el resultado. La reproducción no se mueve: al salir del campo se puede estar pulsando "Fin aquí".
+  input.value = formatTime((selected.trim ?? { start: 0, end: duration })[which]);
 }
 
 function markTrim(which) {
@@ -967,6 +991,8 @@ queueList.addEventListener("click", (event) => {
   }
 });
 
+// Sin esto, el campo de tiempo perdería el foco al pulsar: el recorte cambia los textos, el botón se mueve y el clic se pierde.
+btnConvert.addEventListener("mousedown", (event) => event.preventDefault());
 btnConvert.addEventListener("click", startConversion);
 // Cancelar aparece bajo el cursor al convertir: el segundo clic de un doble clic no debe cancelar.
 btnCancel.addEventListener("click", (event) => {
@@ -988,6 +1014,14 @@ $("btnTrimClear").addEventListener("click", () => {
   setTrim(null);
   $("btnTrimStart").focus(); // "Quitar recorte" se oculta al usarlo
 });
+for (const [which, input] of Object.entries(trimInputs)) {
+  input.addEventListener("change", () => typeTrim(which));
+  input.addEventListener("input", () => {
+    if (input.getAttribute("aria-invalid") !== "true") return;
+    input.removeAttribute("aria-invalid"); // El error se quita al empezar a corregirlo.
+    renderTrim(selected.trim);
+  });
+}
 for (const [which, handle] of Object.entries(trimHandles)) {
   // Mientras se arrastra solo se muestra; se aplica al soltar, porque puede pedir confirmación.
   handle.addEventListener("input", () => {
@@ -1095,6 +1129,7 @@ settings.load();
 settings.prepare().catch(console.warn).finally(() => {
   settings.sync();
   updateAllRows();
+  updateState();
 });
 settings.sync();
 updateState();

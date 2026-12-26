@@ -14,7 +14,7 @@ import PdfOptions from './PdfOptions.astro';
 import PdfPages from './PdfPages.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Astro.props;
+const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate } = Astro.props;
 ---
 
 <script is:inline src="/js/load-check.js"></script>
@@ -26,8 +26,8 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
   {tool !== 'pdf' && <Player lang={lang} tool={tool} />}
   <div class="side">
     {tool === 'pdf' && !preset && <PdfModes lang={lang} />}
-    {tool === 'audio' && <Options lang={lang} name={name} task={task} preset={preset} />}
-    {tool === 'video' && <VideoOptions lang={lang} name={name} task={task} preset={preset} quality={quality} rotate={rotate} />}
+    {tool === 'audio' && <Options lang={lang} name={name} task={task} preset={preset} quality={quality} />}
+    {tool === 'video' && <VideoOptions lang={lang} name={name} task={task} preset={preset} quality={quality} height={height} rotate={rotate} />}
     {tool === 'pdf' && <PdfOptions lang={lang} task={task} preset={preset} />}
     {
       tool === 'pdf' && preset && (
@@ -38,7 +38,8 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
       )
     }
     <Actions lang={lang}>
-      <button type="button" class="btn" id="btnAgain" hidden>{tool === 'pdf' ? ui[lang].pdfOptions.again : ui[lang].options.again}</button>
+      {tool === 'pdf' && <button type="button" class="btn" id="btnNext" hidden>{ui[lang].pdfOptions.next}</button>}
+      <button type="button" class="btn" id="btnAgain" hidden>{ui[lang].options.again}</button>
     </Actions>
     {
       tool !== 'pdf' && (

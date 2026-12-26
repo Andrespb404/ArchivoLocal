@@ -24,7 +24,7 @@ const path = conversionPath(conversion, lang);
   ogImageAlt={page.name}
   jsonLd={appJsonLd(lang, new URL(path, Astro.site).href, page.description)}
 >
-  <ConverterTool lang={lang} tool={conversion.tool} title={page.h1} name={page.name} task={conversion.task} preset={conversion.format} quality={conversion.quality} rotate={conversion.rotate} />
+  <ConverterTool lang={lang} tool={conversion.tool} title={page.h1} name={page.name} task={conversion.task} preset={conversion.format} quality={conversion.quality} height={conversion.height} rotate={conversion.rotate} />
   <Coffee lang={lang} />
 
   <section class="info reveal">

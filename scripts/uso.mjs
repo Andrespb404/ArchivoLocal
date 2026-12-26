@@ -24,13 +24,14 @@ export function summarize(days) {
       }
     }
   }
-  const row = ({ add = 0, bpm = 0, convert = 0, done = 0, cancel = 0, download = 0 }) => ({
+  const row = ({ add = 0, bpm = 0, convert = 0, done = 0, cancel = 0, download = 0, share = 0 }) => ({
     "Agregó archivo": add,
     "Vio BPM": bpm,
     "Pulsó convertir": convert,
     "Terminó": done,
     "Canceló": cancel,
     "Descargó": download,
+    "Compartió": share,
     "Descargó de cada 100": add ? Math.round((download / add) * 100) : "",
   });
   const total = {};

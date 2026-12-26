@@ -42,7 +42,7 @@ export const FORMAT_MAP = {
   aac: {
     ext: "m4a",
     type: "aac",
-    bitrate: 128,
+    bitrate: 192, // Lo que usa Mediabunny si no se le pide otra cosa
     realtime: true,
     mimeCandidates: ["audio/mp4; codecs=mp4a.40.2", "audio/x-m4a", "audio/aac"],
   },

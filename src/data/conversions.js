@@ -291,7 +291,7 @@ export const conversions = [
   },
   {
     id: 'trim-audio',
-    updated: '2026-12-19',
+    updated: '2026-12-26',
     tool: 'audio',
     format: 'mp3',
     task: 'trim',
@@ -301,7 +301,7 @@ export const conversions = [
       title: 'Recortar audio gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP3, WAV, M4A o nota de voz en tu navegador. Gratis, sin subir el archivo y sin anuncios.',
       h1: 'Recortar audio gratis, sin registro',
-      intro: 'Agrega el archivo y arrastra los extremos de la forma de onda, o marca "Inicio aquí" y "Fin aquí" mientras lo escuchas. Solo se convierte ese fragmento.',
+      intro: 'Agrega el archivo y arrastra los extremos de la forma de onda, escribe el inicio y el fin exactos o marca "Inicio aquí" y "Fin aquí" mientras lo escuchas. Solo se convierte ese fragmento.',
       when: [
         'Quieres quedarte con una parte de una grabación, una entrevista o una canción.',
         'Necesitas un clip corto para compartir o usar como tono.',
@@ -319,7 +319,7 @@ export const conversions = [
       title: 'Trim audio for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP3, WAV, M4A or voice note in your browser. Free, with no file uploads and no ads.',
       h1: 'Trim audio for free, with no sign-up',
-      intro: 'Add the file and drag the ends of the waveform, or mark "Start here" and "End here" while you listen. Only that section is converted.',
+      intro: 'Add the file and drag the ends of the waveform, type the exact start and end, or mark "Start here" and "End here" while you listen. Only that section is converted.',
       when: [
         'You want to keep one part of a recording, an interview or a song.',
         'You need a short clip to share or use as a ringtone.',
@@ -426,6 +426,7 @@ export const conversions = [
     updated: '2026-12-26',
     tool: 'audio',
     format: 'mp3',
+    quality: 128,
     slugs: { es: 'audio-de-whatsapp-a-mp3', en: 'whatsapp-audio-to-mp3' },
     es: {
       name: 'Audio de WhatsApp a MP3',
@@ -446,7 +447,7 @@ export const conversions = [
       expect: 'El MP3 suena como la nota original: convertirla no mejora la grabación. Puedes recortarla antes y quedarte solo con la parte que necesitas. El audio no sale de tu dispositivo.',
       faq: [
         { question: '¿En qué formato guarda WhatsApp las notas de voz?', answer: 'Casi siempre en OPUS, con extensión .opus u .ogg. Algunos audios compartidos llegan en M4A. Puedes agregar los tres; si tu teléfono no puede leer uno, prueba con Chrome, Edge o Firefox en tu computadora.' },
-        { question: '¿Qué calidad de MP3 elijo para una nota de voz?', answer: 'Para una voz, 128 kbps suele ser suficiente y el archivo pesa menos.' },
+        { question: '¿Qué calidad de MP3 elijo para una nota de voz?', answer: 'La página ya abre con 128 kbps: para una voz suele ser suficiente y el archivo pesa menos.' },
         { question: '¿Puedo convertir varias notas de voz a la vez?', answer: 'Sí. Agrégalas todas y descárgalas juntas en un ZIP.' },
         { question: '¿Alguien más puede escuchar mis audios?', answer: 'No. La conversión ocurre en tu navegador y los audios nunca se suben a ningún servidor.' },
       ],
@@ -470,7 +471,7 @@ export const conversions = [
       expect: 'The MP3 sounds like the original voice note: converting it doesn\'t improve the recording. You can trim it first and keep only the part you need. The audio never leaves your device.',
       faq: [
         { question: 'What format does WhatsApp use for voice messages?', answer: 'Almost always OPUS, with an .opus or .ogg extension. Some shared audio arrives as M4A. You can add all three; if your phone can\'t read one, try Chrome, Edge or Firefox on a computer.' },
-        { question: 'Which MP3 quality should I pick for a voice message?', answer: 'For a voice, 128 kbps is usually enough and the file is smaller.' },
+        { question: 'Which MP3 quality should I pick for a voice message?', answer: 'The page already opens at 128 kbps: for a voice it is usually enough and the file is smaller.' },
         { question: 'Can I convert several voice notes at once?', answer: 'Yes. Add them all and download them together in a ZIP.' },
         { question: 'Can anyone else hear my audio?', answer: 'No. Conversion happens in your browser and your audio is never uploaded to a server.' },
       ],
@@ -645,7 +646,7 @@ export const conversions = [
   },
   {
     id: 'trim-video',
-    updated: '2026-12-24',
+    updated: '2026-12-26',
     tool: 'video',
     format: 'mp4',
     task: 'trim',
@@ -656,13 +657,13 @@ export const conversions = [
       title: 'Recortar video gratis y sin registro | ArchivoLocal',
       description: 'Corta un fragmento de un MP4, MOV o MKV en tu navegador. Gratis, sin subir el archivo, sin anuncios ni marcas de agua.',
       h1: 'Recortar video gratis, sin registro',
-      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, o marca "Inicio aquí" y "Fin aquí" mientras lo ves.',
+      intro: 'Agrega el video y arrastra los extremos de la línea de tiempo, escribe el inicio y el fin exactos o marca "Inicio aquí" y "Fin aquí" mientras lo ves.',
       when: [
         'Quieres compartir solo un momento de un video largo.',
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo. Al quitar solo el final pueden quedar unos fotogramas después del corte: si es algo privado, elige calidad Alta, Media o Baja.',
+      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo. El fragmento suele pesar casi lo mismo que esa parte en el original. Pesa cerca de la mitad más si venía en HEVC, el formato del iPhone, y puede pesar varias veces más si ya venía muy comprimido, como una grabación de pantalla. Al quitar solo el final pueden quedar unos fotogramas después del corte: si es algo privado, elige calidad Alta, Media o Baja.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -673,13 +674,13 @@ export const conversions = [
       title: 'Trim video for free, with no sign-up | ArchivoLocal',
       description: 'Cut a section of an MP4, MOV or MKV in your browser. Free, with no file uploads, no ads and no watermarks.',
       h1: 'Trim video for free, with no sign-up',
-      intro: 'Add the video and drag the ends of the timeline, or mark "Start here" and "End here" while you watch.',
+      intro: 'Add the video and drag the ends of the timeline, type the exact start and end, or mark "Start here" and "End here" while you watch.',
       when: [
         'You want to share just one moment of a long video.',
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device. When you remove only the end, a few frames after the cut may remain: if it\'s something private, choose High, Medium or Low quality.',
+      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device. The section usually weighs about the same as that part of the original. It weighs around half more if it was HEVC, the iPhone format, and can weigh several times more if it was already heavily compressed, like a screen recording. When you remove only the end, a few frames after the cut may remain: if it\'s something private, choose High, Medium or Low quality.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
@@ -688,18 +689,19 @@ export const conversions = [
   },
   {
     id: 'whatsapp-video',
-    updated: '2026-11-10',
+    updated: '2026-12-26',
     tool: 'video',
     format: 'mp4',
     task: 'compress',
     quality: 'medium',
+    height: 720,
     slugs: { es: 'comprimir-video-para-whatsapp', en: 'compress-video-for-whatsapp' },
     es: {
       name: 'Comprimir video para WhatsApp',
       title: 'Comprimir video para WhatsApp gratis | ArchivoLocal',
       description: 'Reduce el peso de un video para enviarlo por WhatsApp sin que pierda tanta calidad. Gratis, en tu navegador y sin marcas de agua.',
       h1: 'Comprimir video para WhatsApp',
-      intro: 'Si WhatsApp no deja enviar un video o lo comprime demasiado, redúcelo antes: elige 720p y calidad Media, y envía un MP4 más liviano.',
+      intro: 'Si WhatsApp no deja enviar un video o lo comprime demasiado, redúcelo antes. La página abre con 720p y calidad Media: agrega el video y envía un MP4 más liviano.',
       when: [
         'WhatsApp dice que el video es demasiado grande o demasiado largo.',
         'Quieres controlar tú cómo se reduce, en lugar de dejarlo a la app.',
@@ -707,7 +709,7 @@ export const conversions = [
       ],
       expect: 'El límite de WhatsApp depende de la versión y del dispositivo. Si después de comprimir aún no entra, baja a 480p, recorta el video o envíalo como documento. MP4 con H.264 se reproduce en casi cualquier teléfono.',
       faq: [
-        { question: '¿Qué ajustes elijo?', answer: 'Empieza con 720p y calidad Media. Si sigue siendo pesado, prueba 480p o calidad Baja.' },
+        { question: '¿Qué ajustes elijo?', answer: 'La página ya abre con 720p y calidad Media, y te dice cuánto pesará antes de convertir. Si sigue siendo pesado, prueba 480p o calidad Baja.' },
         { question: '¿Agrega una marca de agua?', answer: 'No. El video resultante no lleva marcas de agua.' },
       ],
     },
@@ -716,7 +718,7 @@ export const conversions = [
       title: 'Compress video for WhatsApp for free | ArchivoLocal',
       description: 'Shrink a video to send it on WhatsApp without losing as much quality. Free, in your browser and with no watermarks.',
       h1: 'Compress video for WhatsApp',
-      intro: 'If WhatsApp won\'t send a video or compresses it too much, shrink it first: choose 720p and Medium quality, and send a lighter MP4.',
+      intro: 'If WhatsApp won\'t send a video or compresses it too much, shrink it first. The page opens with 720p and Medium quality: add the video and send a lighter MP4.',
       when: [
         'WhatsApp says the video is too large or too long.',
         'You want to control how it is reduced instead of leaving it to the app.',
@@ -724,25 +726,26 @@ export const conversions = [
       ],
       expect: 'WhatsApp\'s limit depends on the version and the device. If it still doesn\'t fit after compressing, go down to 480p, trim the video or send it as a document. MP4 with H.264 plays on almost any phone.',
       faq: [
-        { question: 'Which settings should I choose?', answer: 'Start with 720p and Medium quality. If it is still too large, try 480p or Low quality.' },
+        { question: 'Which settings should I choose?', answer: 'The page already opens with 720p and Medium quality, and tells you the new size before converting. If it is still too large, try 480p or Low quality.' },
         { question: 'Does it add a watermark?', answer: 'No. The resulting video has no watermark.' },
       ],
     },
   },
   {
     id: 'email-video',
-    updated: '2026-11-10',
+    updated: '2026-12-26',
     tool: 'video',
     format: 'mp4',
     task: 'compress',
     quality: 'low',
+    height: 480,
     slugs: { es: 'comprimir-video-para-correo', en: 'compress-video-for-email' },
     es: {
       name: 'Comprimir video para correo',
       title: 'Comprimir video para enviarlo por correo | ArchivoLocal',
       description: 'Reduce un video para adjuntarlo a un correo, por ejemplo en Gmail. Gratis, en tu navegador, sin subir el archivo y sin anuncios.',
       h1: 'Comprimir video para enviarlo por correo',
-      intro: 'Los correos limitan el tamaño de los adjuntos. Baja la resolución y la calidad para que el video entre, o recorta solo la parte que necesitas.',
+      intro: 'Los correos limitan el tamaño de los adjuntos. La página abre con 480p y calidad Baja para que el video entre. También puedes recortar solo la parte que necesitas.',
       when: [
         'El correo rechaza el video por ser demasiado grande.',
         'No quieres compartir el video con un enlace a la nube.',
@@ -759,7 +762,7 @@ export const conversions = [
       title: 'Compress video to send by email | ArchivoLocal',
       description: 'Shrink a video to attach it to an email, for example in Gmail. Free, in your browser, with no file uploads and no ads.',
       h1: 'Compress video to send by email',
-      intro: 'Email services limit attachment size. Lower the resolution and quality so the video fits, or trim just the part you need.',
+      intro: 'Email services limit attachment size. The page opens with 480p and Low quality so the video fits. You can also trim just the part you need.',
       when: [
         'Your email rejects the video because it is too large.',
         'You don\'t want to share the video through a cloud link.',
@@ -861,14 +864,14 @@ export const conversions = [
   },
   {
     id: 'pdf-jpg',
-    updated: '2026-12-21',
+    updated: '2026-12-26',
     tool: 'pdf',
     format: 'to-images',
     slugs: { es: 'pdf-a-jpg', en: 'pdf-to-jpg' },
     es: {
       name: 'PDF a JPG',
       title: 'Convertir PDF a JPG gratis y sin registro | ArchivoLocal',
-      description: 'Convierte cada página de un PDF en una imagen JPG o PNG, con la resolución que elijas. Gratis, por lotes, en tu navegador y sin anuncios.',
+      description: 'Convierte un PDF en imágenes JPG o PNG: todas las páginas o solo las que elijas. Gratis, por lotes, en tu navegador y sin anuncios.',
       h1: 'Convertir PDF a JPG gratis, sin registro',
       intro: 'Saca cada página de un PDF como imagen para compartirla, insertarla en una presentación o publicarla. Si el PDF tiene varias páginas, las descargas en un ZIP.',
       when: [
@@ -878,6 +881,7 @@ export const conversions = [
       ],
       expect: '150 ppp suele alcanzar para pantalla, y 300 ppp conviene para imprimir, aunque genera archivos más pesados. JPG ocupa menos; PNG conserva mejor el texto y las líneas finas.',
       faq: [
+        { question: '¿Puedo convertir solo algunas páginas?', answer: 'Sí. Escríbelas en "Páginas": "1, 4-6" convierte cuatro y "8-" va desde la 8 hasta la última. Déjalo vacío para todas.' },
         { question: '¿Cómo descargo todas las páginas?', answer: 'Si el PDF tiene varias páginas, se descargan juntas en un ZIP, con un archivo numerado por página.' },
         { question: '¿Funciona con PDF con contraseña?', answer: 'No. Si pide contraseña para abrirse verás un aviso: quítala primero con la herramienta Desbloquear. Si solo tiene restricciones, como no poder imprimir, se convierte igual.' },
       ],
@@ -885,7 +889,7 @@ export const conversions = [
     en: {
       name: 'PDF to JPG',
       title: 'Convert PDF to JPG for free, with no sign-up | ArchivoLocal',
-      description: 'Turn every page of a PDF into a JPG or PNG image, at the resolution you choose. Free, in batches, in your browser, and with no ads.',
+      description: 'Turn a PDF into JPG or PNG images: every page or only the ones you choose. Free, in batches, in your browser, and with no ads.',
       h1: 'Convert PDF to JPG for free, with no sign-up',
       intro: 'Save each page of a PDF as an image to share it, add it to a presentation or post it online. If the PDF has several pages, you download them in a ZIP.',
       when: [
@@ -895,6 +899,7 @@ export const conversions = [
       ],
       expect: '150 DPI is usually enough for screens, and 300 DPI is better for printing, though files get heavier. JPG is smaller; PNG keeps text and thin lines sharper.',
       faq: [
+        { question: 'Can I convert only some pages?', answer: 'Yes. Type them under "Pages": "1, 4-6" converts four, and "8-" goes from page 8 to the last one. Leave it empty for all of them.' },
         { question: 'How do I download all the pages?', answer: 'If the PDF has several pages, they download together in a ZIP, with one numbered file per page.' },
         { question: 'Does it work with password-protected PDFs?', answer: 'No. If it asks for a password to open, you will see a notice: remove it first with the Unlock tool. If it only has restrictions, such as no printing, it converts just the same.' },
       ],
@@ -902,7 +907,7 @@ export const conversions = [
   },
   {
     id: 'jpg-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-26',
     tool: 'pdf',
     format: 'from-images',
     slugs: { es: 'jpg-a-pdf', en: 'jpg-to-pdf' },
@@ -917,7 +922,7 @@ export const conversions = [
         'Un trámite pide un solo archivo con varias páginas.',
         'Quieres juntar capturas de pantalla en un documento.',
       ],
-      expect: 'Cada imagen ocupa una página A4 según su orientación, sin agrandarse ni deformarse. El tamaño del PDF depende de tus imágenes, porque se incluyen sin recomprimir.',
+      expect: 'Cada imagen ocupa una página, sin agrandarse ni deformarse. Elige A4, Carta o una página del mismo tamaño que la imagen, sin márgenes. El tamaño del PDF depende de tus imágenes, porque se incluyen sin recomprimir.',
       faq: [
         { question: '¿Puedo cambiar el orden de las imágenes?', answer: 'Sí. Usa el botón "Mover arriba" en la lista antes de crear el PDF.' },
         { question: '¿Qué formatos de imagen admite?', answer: 'JPG y PNG.' },
@@ -934,7 +939,7 @@ export const conversions = [
         'A form asks for a single file with several pages.',
         'You want to combine screenshots into one document.',
       ],
-      expect: 'Each image takes one A4 page based on its orientation, without being enlarged or distorted. The PDF size depends on your images, since they are included without recompressing.',
+      expect: 'Each image takes one page, without being enlarged or distorted. Choose A4, Letter or a page the same size as the image, with no margins. The PDF size depends on your images, since they are included without recompressing.',
       faq: [
         { question: 'Can I change the order of the images?', answer: 'Yes. Use the "Move up" button in the list before creating the PDF.' },
         { question: 'Which image formats are supported?', answer: 'JPG and PNG.' },
@@ -984,7 +989,7 @@ export const conversions = [
   },
   {
     id: 'split-pdf',
-    updated: '2026-12-24',
+    updated: '2026-12-26',
     tool: 'pdf',
     format: 'split',
     slugs: { es: 'dividir-pdf', en: 'split-pdf' },
@@ -1001,7 +1006,8 @@ export const conversions = [
       ],
       expect: 'Cada rango genera un PDF: "1-3, 5" crea dos archivos. Con varios archivos, los descargas en un ZIP. Las páginas se copian sin perder calidad, pero los marcadores, los enlaces a otras páginas del PDF, los campos para rellenar y las capas no se conservan.',
       faq: [
-        { question: '¿Cómo escribo los rangos?', answer: 'Sepáralos con comas: "1-3, 5, 8-10" crea tres archivos. Déjalo vacío para obtener un archivo por página.' },
+        { question: '¿Cómo escribo los rangos?', answer: 'Sepáralos con comas: "1-3, 5, 8-" crea tres archivos, y el último va de la página 8 al final. Déjalo vacío para obtener un archivo por página.' },
+        { question: '¿Puedo sacar varias páginas en un solo PDF?', answer: 'Sí. Escribe los rangos y marca "Juntar esas páginas en un solo PDF": "1-3, 5" crea un archivo con esas cuatro páginas.' },
         { question: '¿Se modifica mi PDF original?', answer: 'No. Se crean archivos nuevos y el original no cambia.' },
       ],
     },
@@ -1018,14 +1024,15 @@ export const conversions = [
       ],
       expect: 'Each range creates a PDF: "1-3, 5" makes two files. With several files, you download them in a ZIP. Pages are copied with no quality loss, but bookmarks, links to other pages of the PDF, form fields and layers aren\'t kept.',
       faq: [
-        { question: 'How do I write the ranges?', answer: 'Separate them with commas: "1-3, 5, 8-10" creates three files. Leave it empty to get one file per page.' },
+        { question: 'How do I write the ranges?', answer: 'Separate them with commas: "1-3, 5, 8-" creates three files, and the last one runs from page 8 to the end. Leave it empty to get one file per page.' },
+        { question: 'Can I get several pages in a single PDF?', answer: 'Yes. Type the ranges and check "Put those pages in a single PDF": "1-3, 5" creates one file with those four pages.' },
         { question: 'Is my original PDF changed?', answer: 'No. New files are created and the original stays the same.' },
       ],
     },
   },
   {
     id: 'compress-pdf',
-    updated: '2026-11-10',
+    updated: '2026-12-26',
     tool: 'pdf',
     format: 'compress',
     slugs: { es: 'comprimir-pdf', en: 'compress-pdf' },
@@ -1040,7 +1047,7 @@ export const conversions = [
         'El documento es un escaneo o lleva muchas fotos.',
         'Quieres guardar documentos ocupando menos espacio.',
       ],
-      expect: 'Reduce sobre todo los PDF con fotos o escaneos. Un PDF de solo texto casi no cambia: en ese caso verás un aviso y se entregará sin cambios. El texto sigue siendo seleccionable.',
+      expect: 'Reduce sobre todo los PDF con fotos o escaneos. Los dibujos y las capturas que perderían nitidez a cambio de poco ahorro se quedan como están. Un PDF de solo texto casi no cambia: en ese caso verás un aviso y se entregará sin cambios. El texto sigue siendo seleccionable.',
       faq: [
         { question: '¿Qué nivel de compresión elijo?', answer: 'Media funciona bien para la mayoría. Usa Fuerte si necesitas el menor peso, aunque las fotos pierden nitidez, y Ligera si quieres conservar más calidad.' },
         { question: '¿Mis documentos se suben a algún servidor?', answer: 'No. La compresión ocurre en tu navegador y el documento nunca sale de tu dispositivo.' },
@@ -1057,7 +1064,7 @@ export const conversions = [
         'The document is a scan or has many photos.',
         'You want to store documents in less space.',
       ],
-      expect: 'It mainly shrinks PDFs with photos or scans. A text-only PDF barely changes: in that case you will see a notice and get it unchanged. The text stays selectable.',
+      expect: 'It mainly shrinks PDFs with photos or scans. Drawings and screenshots that would lose sharpness for little gain stay as they are. A text-only PDF barely changes: in that case you will see a notice and get it unchanged. The text stays selectable.',
       faq: [
         { question: 'Which compression level should I choose?', answer: 'Medium works well for most files. Use Strong if you need the smallest size, though photos lose sharpness, and Light to keep more quality.' },
         { question: 'Are my documents uploaded to a server?', answer: 'No. Compression happens in your browser and the document never leaves your device.' },
@@ -1149,7 +1156,7 @@ export const conversions = [
   },
   {
     id: 'sign-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-26',
     tool: 'pdf',
     format: 'sign',
     slugs: { es: 'firmar-pdf', en: 'sign-pdf' },
@@ -1164,7 +1171,7 @@ export const conversions = [
         'Tienes que firmar en varias páginas del mismo PDF.',
         'El documento es delicado y prefieres no subirlo a ningún sitio.',
       ],
-      expect: 'La firma queda como una imagen sobre la página y el resto del documento no cambia. Con varios PDF a la vez, cada uno guarda sus propias firmas.',
+      expect: 'La firma queda como una imagen sobre la página y el resto del documento no cambia. Si subes una foto de tu firma, el papel blanco no tapa lo que hay debajo. Con varios PDF a la vez, cada uno guarda sus propias firmas.',
       faq: [
         { question: '¿Es una firma digital con certificado?', answer: 'No. Es la imagen de tu firma, como si firmaras en papel y lo escanearas. Si un trámite exige una firma con certificado, necesitas la de un proveedor autorizado.' },
         { question: '¿Alguien más ve mi firma?', answer: 'No. La firma y el documento se quedan en tu dispositivo, y la firma se borra al cerrar la página.' },
@@ -1182,7 +1189,7 @@ export const conversions = [
         'You have to sign several pages of the same PDF.',
         'The document is sensitive and you would rather not upload it anywhere.',
       ],
-      expect: 'The signature is saved as an image on the page and the rest of the document stays the same. With several PDFs at once, each one keeps its own signatures.',
+      expect: 'The signature is saved as an image on the page and the rest of the document stays the same. If you upload a photo of your signature, the white paper doesn\'t cover what is underneath. With several PDFs at once, each one keeps its own signatures.',
       faq: [
         { question: 'Is it a certificate-based digital signature?', answer: 'No. It is an image of your signature, as if you had signed on paper and scanned it. If a procedure requires a certificate-based signature, you need one from an authorized provider.' },
         { question: 'Does anyone else see my signature?', answer: 'No. The signature and the document stay on your device, and the signature is gone when you close the page.' },

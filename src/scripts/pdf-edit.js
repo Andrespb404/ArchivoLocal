@@ -1,6 +1,7 @@
 // Operaciones de pdf-lib. Corren dentro de un worker (pdf-worker.js) para no congelar la página con PDF pesados;
 // no tocan el DOM, así que también se pueden probar con node --test.
 import {
+  BlendMode,
   PDFArray,
   PDFDict,
   PDFDocument,
@@ -16,6 +17,7 @@ import {
   pushGraphicsState,
   rgb,
 } from "@cantoo/pdf-lib";
+import { unzlibSync } from "fflate";
 import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from "./exif.js";
 import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
 import { t } from "./messages.js";
@@ -23,9 +25,11 @@ import { hideOtherPages, stripScripts } from "./pdf-clean.js";
 import { baseName } from "./ranges.js";
 import { UserError } from "./shared-ui.js";
 
-const A4 = [595.28, 841.89];
+const PAPER = { a4: [595.28, 841.89], letter: [612, 792] };
 // pdf-lib descomprime los PNG en memoria: uno de 0,2 MB puede ocupar gigas. Los JPG se incrustan sin decodificar.
 const MAX_PNG_PIXELS = 64_000_000;
+// Una imagen sin pérdida se abre entera en memoria, a 4 bytes por píxel: alcanza para una A4 a 600 ppp.
+const MAX_RAW_PIXELS = 40_000_000;
 export const COMPRESSION = {
   low: { maxSide: 2400, quality: 0.8 },
   medium: { maxSide: 1600, quality: 0.65 },
@@ -97,8 +101,8 @@ export async function mergePdfs(files, { onItem = () => {} } = {}) {
   return pdfBlob(await output.save());
 }
 
-/** Una página A4 por imagen, según su orientación, sin agrandarla ni deformarla. */
-export async function imagesToPdf(files, { onItem = () => {} } = {}) {
+/** Una página por imagen, sin agrandarla ni deformarla. `size` es "a4" o "letter", según la orientación de la imagen, o "image": la página mide lo mismo que ella. */
+export async function imagesToPdf(files, { size = "a4" } = {}, { onItem = () => {} } = {}) {
   const output = await PDFDocument.create();
   for (const [index, file] of files.entries()) {
     onItem(index);
@@ -115,13 +119,16 @@ export async function imagesToPdf(files, { onItem = () => {} } = {}) {
       console.error(err);
       throw new UserError(t.imageUnreadable);
     }
-    const [short, long] = A4;
     const shownWidth = orientation >= 5 ? image.height : image.width;
     const shownHeight = orientation >= 5 ? image.width : image.height;
-    const landscape = shownWidth > shownHeight;
-    const pageWidth = landscape ? long : short;
-    const pageHeight = landscape ? short : long;
-    const fit = Math.min(pageWidth / shownWidth, pageHeight / shownHeight, 1);
+    let paper = PAPER[size] ?? PAPER.a4;
+    if (shownWidth > shownHeight) paper = paper.toReversed();
+    let fit = Math.min(paper[0] / shownWidth, paper[1] / shownHeight, 1);
+    if (size === "image") {
+      fit = Math.min(1, PAPER.a4[1] / Math.max(shownWidth, shownHeight)); // A un punto por píxel, una foto mediría más de un metro.
+      paper = [shownWidth * fit, shownHeight * fit];
+    }
+    const [pageWidth, pageHeight] = paper;
     const x = (pageWidth - shownWidth * fit) / 2;
     const y = (pageHeight - shownHeight * fit) / 2;
     const [a, b, c, d, e, f] = orientationMatrix(orientation, image.width, image.height);
@@ -277,7 +284,7 @@ export async function stampPdf(file, { marks }) {
     const note = hasDigitalSignature(doc) ? t.signatureLost : undefined;
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const images = new Map(); // La misma firma en varias páginas se guarda una vez.
-    for (const { page: number, x, y, width: share, png, text, size, color } of marks) {
+    for (const { page: number, photo, x, y, width: share, png, text, size, color } of marks) {
       const page = doc.getPage(number - 1);
       const { box, turn } = shownPage(page);
       const { width, height } = shownSize(box, turn);
@@ -290,7 +297,9 @@ export async function stampPdf(file, { marks }) {
         const imageWidth = share * width;
         const imageHeight = (imageWidth * image.height) / image.width;
         clear(imageWidth, imageHeight);
-        page.drawImage(image, { ...place(imageHeight), width: imageWidth, height: imageHeight });
+        // La foto de una firma trae el papel: multiplicada, el blanco no tapa lo que hay debajo.
+        const blendMode = photo ? BlendMode.Multiply : undefined;
+        page.drawImage(image, { ...place(imageHeight), width: imageWidth, height: imageHeight, blendMode });
       } else {
         const points = size * Math.min(width, height);
         const [r, g, b] = COLORS[color].match(/\w\w/g).map((hex) => parseInt(hex, 16) / 255);
@@ -348,7 +357,7 @@ export async function unlockPdf(file, { password = "" }) {
 }
 
 /**
- * Datos de una imagen del PDF para decidir si se puede recomprimir. Solo JPEG de 8 bits en RGB o gris:
+ * Datos de una imagen del PDF para decidir si se puede recomprimir. Solo de 8 bits en RGB o gris, en JPEG o sin pérdida (Flate):
  * CMYK, paletas, máscaras o arreglos de color (Decode) se verían mal al pasar por un lienzo del navegador.
  */
 export function describeImage(dict) {
@@ -361,20 +370,28 @@ export function describeImage(dict) {
     components = colorSpace.lookup(1)?.dict?.lookup(PDFName.of("N"))?.asNumber?.();
     colorSpace = "/ICCBased";
   }
+  const parms = dict.lookup(PDFName.of("DecodeParms"));
+  const parm = parms instanceof PDFArray ? parms.lookup(0) : parms;
   return {
     filters,
+    hasPredictor: parm instanceof PDFDict && (parm.lookup(PDFName.of("Predictor"))?.asNumber?.() ?? 1) > 1,
     components,
     bits: dict.lookup(PDFName.of("BitsPerComponent"))?.asNumber?.(),
     width: dict.lookup(PDFName.of("Width"))?.asNumber?.(),
     height: dict.lookup(PDFName.of("Height"))?.asNumber?.(),
     hasDecode: Boolean(dict.get(PDFName.of("Decode"))),
     hasMask: Boolean(dict.get(PDFName.of("Mask"))),
+    hasSoftMask: Boolean(dict.lookup(PDFName.of("SMask"))),
     isMask: dict.lookup(PDFName.of("ImageMask"))?.toString() === "true",
   };
 }
 
+// shortcut: las Flate con predictor (el filtro por fila de los PNG) se quedan como están; deshacerlo aquí si aparecen muchos PDF así.
+// Con transparencia tampoco: lo que oculta la máscara suele ser negro, y al reducirla se vería como un borde.
+const isRaw = ({ filters, hasPredictor, hasSoftMask, width, height }) => filters[0] === "/FlateDecode" && !hasPredictor && !hasSoftMask && width * height <= MAX_RAW_PIXELS;
+
 export const canRecompress = (info) =>
-  Boolean(info) && info.filters.length === 1 && info.filters[0] === "/DCTDecode" && (info.components === 3 || info.components === 1) && info.bits === 8 && !info.hasDecode && !info.hasMask && !info.isMask;
+  Boolean(info) && info.filters.length === 1 && (info.filters[0] === "/DCTDecode" || isRaw(info)) && (info.components === 3 || info.components === 1) && info.bits === 8 && !info.hasDecode && !info.hasMask && !info.isMask;
 
 /** Tamaño reducido para que el lado mayor no pase de `maxSide`, sin agrandar nunca. */
 export function targetSize(width, height, maxSide) {
@@ -384,25 +401,44 @@ export function targetSize(width, height, maxSide) {
 
 const KEEP_KEYS = ["SMask", "Intent", "Interpolate", "Metadata", "OC"];
 
+/** Píxeles de una imagen sin pérdida, como los pide el lienzo. */
+function rawPixels(contents, { width, height, components }) {
+  const size = width * height * components;
+  const raw = unzlibSync(contents, { out: new Uint8Array(size) });
+  if (raw.length !== size) throw new Error("La imagen no trae los píxeles que dice el PDF");
+  const pixels = new Uint8ClampedArray(width * height * 4).fill(255);
+  const [green, blue] = components === 3 ? [1, 2] : [0, 0];
+  for (let from = 0, to = 0; from < size; from += components, to += 4) {
+    pixels[to] = raw[from];
+    pixels[to + 1] = raw[from + green];
+    pixels[to + 2] = raw[from + blue];
+  }
+  return new ImageData(pixels, width, height);
+}
+
 async function recompressImage(context, ref, stream, info, { maxSide, quality }) {
+  const lossless = isRaw(info);
+  const source = lossless ? rawPixels(stream.contents, info) : new Blob([stream.contents], { type: "image/jpeg" });
   // "none": el PDF ya coloca la imagen; aplicar la orientación EXIF del JPEG la giraría dos veces.
-  const bitmap = await createImageBitmap(new Blob([stream.contents], { type: "image/jpeg" }), { imageOrientation: "none" });
+  const bitmap = await createImageBitmap(source, { imageOrientation: "none" });
   const { width, height } = targetSize(bitmap.width, bitmap.height, maxSide);
   const canvas = new OffscreenCanvas(width, height);
   canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
   const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality })).arrayBuffer());
-  if (bytes.length >= stream.contents.length) return 0;
-  const replacement = context.stream(bytes, { Type: "XObject", Subtype: "Image", Width: width, Height: height, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "DCTDecode" });
+  // Un dibujo o una captura sin pérdida se vería peor en JPEG: solo se cambia si el ahorro es grande, como en una foto o un escaneo.
+  if (bytes.length >= stream.contents.length * (lossless ? 0.6 : 1)) return;
+  // Los píxeles sin pérdida pasaron sin convertir: siguen necesitando su perfil de color. El lienzo siempre guarda en RGB, aunque la imagen fuera gris.
+  const ColorSpace = lossless && info.components === 3 ? stream.dict.get(PDFName.of("ColorSpace")) : "DeviceRGB";
+  const replacement = context.stream(bytes, { Type: "XObject", Subtype: "Image", Width: width, Height: height, ColorSpace, BitsPerComponent: 8, Filter: "DCTDecode" });
   for (const key of KEEP_KEYS) {
     const value = stream.dict.get(PDFName.of(key));
     if (value) replacement.dict.set(PDFName.of(key), value);
   }
   context.assign(ref, replacement);
-  return stream.contents.length - bytes.length;
 }
 
-/** Recomprime las fotos JPEG del PDF. El texto y los vectores no cambian. Si no se gana nada, devuelve el original. */
+/** Recomprime las fotos y los escaneos del PDF. El texto y los vectores no cambian. Si no se gana nada, devuelve el original. */
 export async function compressPdf(file, { level = "medium" }, { onProgress = () => {} } = {}) {
   const doc = await openWithPdfLib(file);
   const settings = COMPRESSION[level] ?? COMPRESSION.medium;
@@ -411,7 +447,9 @@ export async function compressPdf(file, { level = "medium" }, { onProgress = () 
     const objects = doc.context.enumerateIndirectObjects();
     // La transparencia de otra imagen debe seguir en gris: recomprimida sale en RGB, y el visor deja de dibujar la imagen.
     const masks = new Set(objects.map(([, object]) => object instanceof PDFRawStream && object.dict.get(PDFName.of("SMask"))));
-    const images = objects.filter(([ref, object]) => object instanceof PDFRawStream && !masks.has(ref) && canRecompress(describeImage(object.dict)));
+    const all = objects.filter(([ref, object]) => object instanceof PDFRawStream && !masks.has(ref) && describeImage(object.dict));
+    const images = all.filter(([, { dict }]) => canRecompress(describeImage(dict)));
+    const kept = all.filter((entry) => !images.includes(entry)).reduce((sum, [, { contents }]) => sum + contents.length, 0);
     for (const [index, [ref, stream]] of images.entries()) {
       onProgress(Math.round((index / images.length) * 90), t.compressingImage(index + 1, images.length));
       try {
@@ -422,7 +460,11 @@ export async function compressPdf(file, { level = "medium" }, { onProgress = () 
     }
     onProgress(95, t.processing);
     const bytes = await doc.save(COMPACT);
-    if (bytes.length >= file.size) return { name, blob: new Blob([file], { type: "application/pdf" }), before: file.size, note: t.pdfAlreadyOptimized };
+    if (bytes.length > file.size * 0.97) {
+      // Ordenar el archivo por dentro siempre ahorra un poco: no es lo que se pidió, y sin aviso parecería que no funcionó.
+      const note = kept > file.size / 4 ? t.pdfImagesKept : t.pdfAlreadyOptimized;
+      return { name, blob: new Blob([file], { type: "application/pdf" }), before: file.size, note };
+    }
     return { name, blob: pdfBlob(bytes), before: file.size };
   } catch (err) {
     throw friendlyPdfError(err);

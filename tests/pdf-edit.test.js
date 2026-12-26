@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { zlibSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
@@ -160,7 +161,50 @@ test("proteger exige contraseña y avisa si el PDF ya tiene una", async () => {
   await assert.rejects(protectPdf(await lockedPdf({ userPassword: "a", ownerPassword: "a" }), { password: "b" }), /Desbloquear/);
 });
 
-test("solo se recomprimen JPEG de 8 bits en RGB o gris, sin máscaras ni Decode", async () => {
+test("comprimir abre los escaneos sin pérdida y deja como están los que ganan poco", async (context) => {
+  const doc = await PDFDocument.create();
+  const raw = (length) => Uint8Array.from({ length }, (_, index) => (index * 2654435761) >>> 24);
+  const flate = (pixels, ColorSpace, extra) => doc.context.register(PDFRawStream.of(doc.context.obj({ Type: "XObject", Subtype: "Image", Width: 100, Height: 80, BitsPerComponent: 8, Filter: "FlateDecode", ColorSpace, ...extra }), zlibSync(pixels)));
+  const color = raw(100 * 80 * 3);
+  const images = {
+    color: flate(color, "DeviceRGB"),
+    gris: flate(raw(100 * 80), "DeviceGray"),
+    incompleta: flate(raw(100), "DeviceGray"),
+    predictor: flate(color, "DeviceRGB", { DecodeParms: { Predictor: 15, Colors: 3, Columns: 100 } }),
+    dibujo: flate(new Uint8Array(100 * 80 * 3), "DeviceRGB"),
+    transparente: flate(color, "DeviceRGB", { SMask: flate(raw(100), "DeviceGray") }),
+    perfil: flate(color, [PDFName.of("ICCBased"), doc.context.register(doc.context.stream(raw(100), { N: 3 }))]),
+  };
+  const page = doc.addPage();
+  for (const [name, ref] of Object.entries(images)) page.node.newXObject(name, ref);
+  const seen = [];
+  globalThis.ImageData = class {
+    constructor(data, width, height) {
+      Object.assign(this, { data, width, height });
+    }
+  };
+  globalThis.createImageBitmap = async (source) => (seen.push(source), { width: 100, height: 80, close() {} });
+  globalThis.OffscreenCanvas = class {
+    getContext = () => ({ drawImage() {} });
+    convertToBlob = async () => new Blob([new Uint8Array(300)]);
+  };
+  context.after(() => {
+    for (const name of ["ImageData", "createImageBitmap", "OffscreenCanvas"]) delete globalThis[name];
+  });
+  const { blob } = await compressPdf(new File([await doc.save()], "escaneo.pdf"), {});
+  const { context: saved } = await PDFDocument.load(await blob.arrayBuffer());
+  const filters = Object.fromEntries(Object.entries(images).map(([name, ref]) => [name, String(saved.lookup(ref).dict.get(PDFName.of("Filter")))]));
+  assert.deepEqual(filters, { color: "/DCTDecode", gris: "/DCTDecode", incompleta: "/FlateDecode", predictor: "/FlateDecode", dibujo: "/FlateDecode", transparente: "/FlateDecode", perfil: "/DCTDecode" });
+  const colorSpace = (name) => String(saved.lookup(images[name]).dict.get(PDFName.of("ColorSpace")));
+  assert.match(colorSpace("perfil"), /ICCBased/, "sin su perfil, los colores se verían apagados");
+  assert.equal(colorSpace("gris"), "/DeviceRGB", "el lienzo guarda en RGB");
+  assert.deepEqual([...seen[0].data.slice(0, 8)], [color[0], color[1], color[2], 255, color[3], color[4], color[5], 255]);
+  assert.deepEqual([(await compressPdf(new File([blob], "otra-vez.pdf"), {})).note, (await compressPdf(await samplePdf(2), {})).note], [t.pdfImagesKept, t.pdfAlreadyOptimized]);
+  const [gray] = raw(1);
+  assert.deepEqual([...seen[1].data.slice(0, 4)], [gray, gray, gray, 255]);
+});
+
+test("solo se recomprimen imágenes de 8 bits en RGB o gris, sin máscaras ni Decode", async () => {
   const { context } = await PDFDocument.create();
   const image = (entries) => context.stream(new Uint8Array(4), { Type: "XObject", Subtype: "Image", Width: 800, Height: 600, BitsPerComponent: 8, ...entries }).dict;
 
@@ -168,7 +212,11 @@ test("solo se recomprimen JPEG de 8 bits en RGB o gris, sin máscaras ni Decode"
   assert.equal(canRecompress(describeImage(image({ Filter: "DCTDecode", ColorSpace: "DeviceGray" }))), true);
   assert.equal(canRecompress(describeImage(image({ Filter: ["DCTDecode"], ColorSpace: "DeviceRGB" }))), true);
   assert.equal(canRecompress(describeImage(image({ Filter: "DCTDecode", ColorSpace: "DeviceCMYK" }))), false);
-  assert.equal(canRecompress(describeImage(image({ Filter: "FlateDecode", ColorSpace: "DeviceRGB" }))), false);
+  assert.equal(canRecompress(describeImage(image({ Filter: "FlateDecode", ColorSpace: "DeviceRGB" }))), true);
+  assert.equal(canRecompress(describeImage(image({ Filter: "FlateDecode", ColorSpace: "DeviceRGB", DecodeParms: { Predictor: 1 } }))), true);
+  assert.equal(canRecompress(describeImage(image({ Filter: "FlateDecode", ColorSpace: "DeviceRGB", DecodeParms: { Predictor: 15 } }))), false);
+  assert.equal(canRecompress(describeImage(image({ Filter: ["FlateDecode"], ColorSpace: "DeviceRGB", DecodeParms: [{ Predictor: 2 }] }))), false);
+  assert.equal(canRecompress(describeImage(image({ Filter: "FlateDecode", ColorSpace: "DeviceRGB", Width: 9000, Height: 9000 }))), false);
   assert.equal(canRecompress(describeImage(image({ Filter: ["FlateDecode", "DCTDecode"], ColorSpace: "DeviceRGB" }))), false);
   assert.equal(canRecompress(describeImage(image({ Filter: "DCTDecode", ColorSpace: "DeviceRGB", Decode: [1, 0, 1, 0, 1, 0] }))), false);
 
@@ -278,6 +326,16 @@ test("una foto de celular guardada de lado sale en una página vertical", async 
   const doc = await PDFDocument.load(await (await imagesToPdf([photo])).arrayBuffer());
   const { width, height } = doc.getPage(0).getSize();
   assert.ok(height > width, `${width} × ${height}`);
+});
+
+test("cada imagen ocupa la hoja elegida o una de su mismo tamaño", async () => {
+  const pageOf = async (...settings) => {
+    const { width, height } = (await PDFDocument.load(await (await imagesToPdf([new File([PNG], "a.png", { type: "image/png" })], ...settings)).arrayBuffer())).getPage(0).getSize();
+    return [width, height];
+  };
+  assert.deepEqual(await pageOf(), [841.89, 595.28]); // Es más ancha que alta.
+  assert.deepEqual(await pageOf({ size: "letter" }), [792, 612]);
+  assert.deepEqual(await pageOf({ size: "image" }), [2, 1]);
 });
 
 // PNG de 2 × 1.
@@ -391,4 +449,17 @@ test("un campo que queda debajo de una firma pasa a la página; los demás se pu
     assert.ok(value >= 0, "lo que decía el campo se sigue viendo");
     assert.ok(fnArray.indexOf(OPS.paintImageXObject) > value, "la firma queda encima");
   }
+});
+
+test("solo la foto de una firma se multiplica con la página", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  const file = new File([await doc.save()], "a.pdf");
+  const mark = { page: 1, kind: "sign", png: PNG, x: 0.3, y: 0.6, width: 0.2 };
+  const blends = async (extra) => {
+    const { blob } = await stampPdf(file, { marks: [{ ...mark, ...extra }] });
+    const { context } = await PDFDocument.load(await blob.arrayBuffer());
+    return context.enumerateIndirectObjects().some(([, object]) => String(object).includes("/BM /Multiply"));
+  };
+  assert.deepEqual([await blends({ photo: true }), await blends({ photo: false })], [true, false]);
 });

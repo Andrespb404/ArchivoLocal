@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ALL_FORMATS, BufferSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Output, WebMOutputFormat } from "mediabunny";
-import { convertVideo, opaqueVideoTrack } from "../src/scripts/video.js";
+import { convertVideo, opaqueVideoTrack, trimBitrate } from "../src/scripts/video.js";
 
 test("un WebM transparente se lee sin su transparencia", async () => {
   const source = new EncodedVideoPacketSource("vp8");
@@ -51,4 +51,19 @@ test("el audio nuevo reemplaza al del video, desde el inicio y sin alargarlo", a
   const short = await convert(await sound(50));
   assert.ok(Math.abs(short.seconds - 1) < 0.05 && Math.abs(short.total - 2) < 0.05, JSON.stringify(short));
   assert.equal(short.warnings, 1);
+});
+
+test("la tasa del recorte es la de ese fragmento, no la del video entero", async () => {
+  const source = new EncodedVideoPacketSource("vp8");
+  const output = new Output({ format: new WebMOutputFormat(), target: new BufferTarget() });
+  output.addVideoTrack(source);
+  await output.start();
+  // Cinco segundos muy comprimidos, cinco con poco movimiento y diez con mucho, con un fotograma completo cada cinco.
+  for (let i = 0; i < 200; i++) await source.add(new EncodedPacket(new Uint8Array(i < 50 ? 5 : i < 100 ? 30 : 1000), i % 50 ? "delta" : "key", i / 10, 0.1), { decoderConfig: { codec: "vp8", codedWidth: 64, codedHeight: 64 } });
+  await output.finalize();
+  const track = await new Input({ source: new BufferSource(output.target.buffer), formats: ALL_FORMATS }).getPrimaryVideoTrack();
+  const rate = async (start, end) => Math.round((await trimBitrate(track, { start, end })) / 800);
+  // El que empieza entre dos fotogramas completos cuenta también el anterior, que es el que tendrá que volver a crear.
+  assert.deepEqual([await rate(0, 5), await rate(5, 10), await rate(10, 20), await rate(15, 60), await rate(12, 14), await rate(30, 40)], [2, 3, 100, 100, 105, 0]);
+  await assert.rejects(trimBitrate(track, { start: 2, end: 8 }, AbortSignal.abort()), { name: "AbortError" });
 });

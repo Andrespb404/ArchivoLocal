@@ -77,6 +77,8 @@ function checkRadio(radios, value) {
 let qualityChosen = false;
 let lowered = false;
 for (const radio of qualityRadios) radio.addEventListener("change", () => (qualityChosen = true));
+// Baja se eligió con la resolución anterior: con otra, Media puede bastar. "?." por la página de audio.
+heightSelect?.addEventListener("change", () => videoSettings.restoreQuality());
 
 export const videoSettings = {
   controls: [...containerRadios, ...qualityRadios, heightSelect, rotateSelect, muteCheckbox, ...soundEdits],
@@ -102,6 +104,9 @@ export const videoSettings = {
     lowered = true;
     return true;
   },
+
+  /** ¿Baja la puso la página, y no el usuario? */
+  isLowered: () => lowered && !qualityChosen,
 
   /** Baja se eligió por un video concreto: con otros archivos se vuelve a Media. */
   restoreQuality() {

@@ -12,12 +12,14 @@ import {
   Input,
   MatroskaInputFormat,
   Mp3OutputFormat,
+  Mp4InputFormat,
   Mp4OutputFormat,
   OggOutputFormat,
   Output,
   QUALITY_HIGH,
   QUALITY_LOW,
   QUALITY_MEDIUM,
+  Quality,
   StreamTarget,
   WavOutputFormat,
   WebMOutputFormat,
@@ -257,6 +259,34 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
+const MIN_BITS_PER_PIXEL = 0.04; // Medido: con menos se nota la pérdida.
+
+/**
+ * Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo.
+ * No baja de un mínimo: el navegador comprime peor que muchos programas y agrega fotogramas completos.
+ */
+export async function trimBitrate(track, { start, end }, signal) {
+  const sink = new EncodedPacketSink(track);
+  const options = { metadataOnly: true };
+  const key = (await sink.getKeyPacket(start, options)) ?? undefined;
+  // El fragmento necesita su propio fotograma completo: en una pantalla quieta, casi todo el peso es ese.
+  let bytes = key?.timestamp < start ? key.byteLength : 0;
+  let frames = 0;
+  let from = Infinity;
+  let until = 0;
+  for await (const { timestamp, duration, byteLength } of sink.packets(key, undefined, options)) {
+    signal?.throwIfAborted();
+    if (timestamp > end + 1) break; // No vienen en orden: uno posterior al corte puede llegar antes que los últimos del fragmento.
+    if (timestamp < start || timestamp >= end) continue;
+    bytes += byteLength;
+    frames++;
+    from = Math.min(from, timestamp);
+    until = Math.max(until, timestamp + duration);
+  }
+  const least = MIN_BITS_PER_PIXEL * frames * track.codedWidth * track.codedHeight;
+  return until > from ? Math.max(bytes * 8, least) / (until - from) : 0;
+}
+
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
 
 export async function convertVideo(file, settings, { onProgress = () => {}, onWarning = () => {}, signal } = {}) {
@@ -329,6 +359,13 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const height = copy ? sourceHeight : even(sourceHeight * scale);
     if (width !== sourceWidth || height !== sourceHeight) Object.assign(video, { width, height, fit: "fill" });
     if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
+    else if (cutsStart && !copy) {
+      // Se recodifica solo para quitar el inicio: con la tasa que elige Mediabunny, el fragmento podía pesar más que el video entero.
+      const bitrate = await trimBitrate(track, settings.trim, signal);
+      // Con la misma tasa se ve casi igual que con la más alta (SSIM medido). H.264 necesita más que HEVC, VP9 o AV1.
+      const quality = bitrate > 0 && new Quality({ bitrate: Math.ceil(bitrate * (bestVideo === "avc" && videoCodec !== "avc" ? 1.5 : 1)) });
+      if (quality && (await canEncodeVideo(bestVideo, { width, height, quality }))) video.quality = quality;
+    }
 
     const format = container.format(file.size);
     const soundtrack = soundInput && { input: soundInput, trim: soundTrim };
@@ -340,6 +377,8 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     }
     if (audioTracks.length > 1) onWarning(t.extraTracksDropped);
     if (copy && cutsStart) onWarning(t.cutKept);
+    // Pasar un MOV a MP4 suele ser para que abra en otro equipo, y copiado sigue en el códec del iPhone.
+    if (copy && videoCodec === "hevc" && container.ext === "mp4" && bestVideo === "avc" && !((await input.getFormat()) instanceof Mp4InputFormat) && (await track.canDecode())) onWarning(t.stillHevc);
     return { blob, ext: container.ext, format: container.label, width, height };
   } catch (err) {
     if (signal?.aborted) throw err;

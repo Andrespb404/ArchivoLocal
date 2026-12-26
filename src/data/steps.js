@@ -15,6 +15,7 @@ export const STEPS = {
   cancel: null,
   fail: errors,
   download: null,
+  share: null,
   donate: ["header", "footer", "side", "card", "dialog", "about"],
 };
 

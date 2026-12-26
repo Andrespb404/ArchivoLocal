@@ -55,16 +55,16 @@ export async function inspectPdf(file) {
   }
 }
 
-/** Cada página a JPG o PNG. Devuelve [{ name, blob }]. */
-export async function pdfToImages(file, { format, dpi }, { onProgress = () => {}, signal } = {}) {
+/** Las páginas pedidas, a JPG o PNG. Devuelve [{ name, blob }]. */
+export async function pdfToImages(file, { format, dpi, pages }, { onProgress = () => {}, signal } = {}) {
   const pdf = await openWithPdfJs(file);
   const base = baseName(file.name);
   const mime = format === "png" ? "image/png" : "image/jpeg";
   const images = [];
   try {
-    for (let number = 1; number <= pdf.numPages; number++) {
+    for (const [index, number] of pages.entries()) {
       signal?.throwIfAborted();
-      onProgress(Math.round(((number - 1) / pdf.numPages) * 100), t.renderingPage(number, pdf.numPages));
+      onProgress(Math.round((index / pages.length) * 100), t.renderingPage(index + 1, pages.length));
       const page = await pdf.getPage(number);
       const natural = page.getViewport({ scale: 1 });
       // El tope evita agotar la memoria con páginas enormes, como planos.
@@ -126,8 +126,8 @@ function inWorker(op, args, report = {}) {
 export const splitPdf = (file, ranges, report) => inWorker("splitPdf", [file, ranges], report);
 /** Une los PDF en el orden recibido. `onItem` indica cuál se procesa, para señalarlo si falla. */
 export const mergePdfs = (files, report) => inWorker("mergePdfs", [files], report);
-/** Una página A4 por imagen, según su orientación, sin agrandarla ni deformarla. */
-export const imagesToPdf = (files, report) => inWorker("imagesToPdf", [files], report);
+/** Una página por imagen, sin agrandarla ni deformarla. `settings.size`: "a4", "letter" o "image". */
+export const imagesToPdf = (files, settings, report) => inWorker("imagesToPdf", [files, settings], report);
 /** Reordena, quita o gira páginas. Devuelve { name, blob }. */
 export const organizePdf = (file, settings, report) => inWorker("organizePdf", [file, settings], report);
 /** Recomprime las fotos del PDF. Devuelve { name, blob, before, note? }. */
