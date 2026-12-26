@@ -5,7 +5,8 @@ import { ui } from '../i18n/ui.js';
 
 const { lang = 'es', name, task, preset, quality: presetQuality = 'medium' } = Astro.props;
 const text = ui[lang].imageOptions;
-const formats = ['auto', 'jpg', 'png', 'webp'];
+const auto = task === 'resize' ? 'same' : 'auto'; // Quien cambia el tamaño no espera otro formato
+const formats = [auto, 'jpg', 'png', 'webp'];
 const qualities = ['high', 'medium', 'low'];
 // Lo que hace la página va primero; el resto queda a un clic. Sin tarea (o solo con un formato), todo a la vista.
 const layouts = {
@@ -23,9 +24,9 @@ const { main, more } = layouts[task] ?? { main: ['format', 'quality', 'size', 'n
       {
         formats.map((format) => (
           <label>
-            <input class="sr-only" type="radio" name="imageFormat" value={format} checked={format === (preset ?? 'auto')} />
+            <input class="sr-only" type="radio" name="imageFormat" value={format} checked={format === (preset ?? auto)} />
             <span class="choice-box">
-              <span class="choice-name">{format === 'auto' ? 'Auto' : format.toUpperCase()}</span>
+              <span class="choice-name">{format === auto ? 'Auto' : format.toUpperCase()}</span>
               <span class="choice-detail" data-detail>{text.formats[format]}</span>
             </span>
           </label>
@@ -70,7 +71,7 @@ const { main, more } = layouts[task] ?? { main: ['format', 'quality', 'size', 'n
   </Fragment>
 
   <Fragment slot="notes">
-    <p class="note">{text.autoNote}</p>
+    <p class="note" id="autoNote">{text[`${auto}Note`]}</p>
     <a class="to-pdf" id="imagesToPdf" href={conversionPath(conversions.find(({ id }) => id === 'jpg-pdf'), lang)} hidden>{text.toPdf}</a>
   </Fragment>
 </TaskPanel>

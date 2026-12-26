@@ -4,7 +4,7 @@ import { UserError } from "./shared-ui.js";
 
 export const LABELS = { jpg: "JPG", png: "PNG", webp: "WEBP", avif: "AVIF" };
 export const HEAD_BYTES = 65536;
-export const MAX_PIXELS = 64_000_000;
+export const MAX_PIXELS = 65_000_000; // Las cámaras de 64 megapíxeles pasan un poco de 64 millones
 const WEBP_MAX_SIDE = 16383; // Límite del formato: Chrome recorta lo que pase de ahí, sin avisar
 const TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 const QUALITY = { high: 0.9, medium: 0.75, low: 0.5 };
@@ -33,13 +33,6 @@ function pngIsAnimated(head) {
   return false;
 }
 
-/** Formato de salida. "auto" deja los JPG en JPG y pasa lo demás a WEBP, que pesa menos y admite transparencia. */
-export function outputKind(kind, format, canWebp = true) {
-  if (format !== "auto") return format;
-  if (kind === "jpg") return "jpg";
-  if (canWebp) return "webp";
-  return kind === "png" ? "png" : "jpg";
-}
 
 /** Medidas para que quepa en ese ancho y ese alto (0: sin límite), sin deformarse ni agrandarse. */
 export function fitSize({ width, height }, { width: maxWidth, height: maxHeight }) {
@@ -49,14 +42,28 @@ export function fitSize({ width, height }, { width: maxWidth, height: maxHeight 
 
 export const isResized = (meta, settings) => fitSize(meta, settings).width !== meta.width || fitSize(meta, settings).height !== meta.height;
 
+/** Formato de salida. "auto" deja los JPG en JPG y pasa lo demás a WEBP, que pesa menos y admite transparencia; "same" también deja los PNG en PNG. */
+export function outputKind(meta, settings, canWebp = true) {
+  const { format } = settings;
+  if (TYPES[format]) return format;
+  if (meta.kind === "jpg" || (format === "same" && meta.kind === "png")) return meta.kind;
+  const { width, height } = fitSize(meta, settings);
+  if (canWebp && Math.max(width, height) <= WEBP_MAX_SIDE) return "webp";
+  return meta.kind === "png" ? "png" : "jpg";
+}
+
+/** En la página de cambiar el tamaño, sin medidas ni otro formato no hay nada que hacer. */
+export const needsSize = ({ format, width, height }) => format === "same" && !width && !height;
+
 /** Texto del botón: lo que se hará de verdad con estas imágenes. */
 export function imageAction(task, metas, settings, canWebp) {
-  const kinds = metas.map(({ kind }) => outputKind(kind, settings.format, canWebp));
-  const same = settings.format === "auto" || metas.every(({ kind }, index) => kind === kinds[index]); // Nadie pidió cambiar el formato
+  const kinds = metas.map((meta) => outputKind(meta, settings, canWebp));
+  const implicit = !TYPES[settings.format]; // Nadie pidió un formato
+  const same = implicit || metas.every(({ kind }, index) => kind === kinds[index]);
   const shrinks = kinds.some((kind) => kind !== "png"); // PNG no pierde calidad: casi no comprime
   if (task === "compress" && shrinks) return t.imageAction.compress(metas.length);
-  if ((task === "resize" || same) && metas.some((meta) => isResized(meta, settings))) return t.imageAction.resize(metas.length);
-  if (same && shrinks) return t.imageAction.compress(metas.length);
+  if (needsSize(settings) || ((task === "resize" || same) && metas.some((meta) => isResized(meta, settings)))) return t.imageAction.resize(metas.length);
+  if (implicit || (same && shrinks)) return t.imageAction.compress(metas.length);
   return t.convertTo(metas.length, LABELS[kinds[0]]);
 }
 
@@ -71,9 +78,11 @@ function hasTransparency(context, width, height) {
 
 /** Guarda la imagen en el formato `to`. Si no cambia de tamaño ni de formato pedido y no baja de peso, devuelve la original. */
 export async function encodeImage({ file, kind, format, to, quality, width, height }) {
+  if (typeof OffscreenCanvas === "undefined") throw new UserError(t.imageCannotCreate(LABELS[to])); // Safari anterior a 16.4
   if (to === "webp" && Math.max(width, height) > WEBP_MAX_SIDE) throw new UserError(t.webpTooLong);
   const bitmap = await createImageBitmap(file); // Ya sale derecha: aplica la orientación de las fotos de celular
   const resized = bitmap.width !== width || bitmap.height !== height;
+  const originalSize = (file.size * width * height) / (bitmap.width * bitmap.height); // Lo que pesaría a este tamaño
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d");
   // Si el lienzo pasa el límite del navegador, dibujar no hace nada y saldría una imagen vacía.
@@ -84,7 +93,9 @@ export async function encodeImage({ file, kind, format, to, quality, width, heig
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
-  const flattened = to === "jpg" && kind !== "jpg" && hasTransparency(context, width, height);
+  const transparent = to === "jpg" && kind !== "jpg" && hasTransparency(context, width, height);
+  if (transparent && !TYPES[format]) to = "png"; // Nadie pidió JPG: es lo que queda en un navegador que no crea WEBP
+  const flattened = transparent && to === "jpg";
   if (flattened) {
     context.globalCompositeOperation = "destination-over"; // Blanco detrás: JPG no guarda transparencia
     context.fillStyle = "#fff";
@@ -97,10 +108,11 @@ export async function encodeImage({ file, kind, format, to, quality, width, heig
     return blob;
   };
   let blob = await save(QUALITY[quality]);
-  if (to === "webp" && kind === "png") {
-    const exact = await save(1); // Sin pérdida: en capturas y logos suele pesar menos que con pérdida
+  // Sin pérdida, las capturas suelen pesar menos. Una foto no, y probarlo tarda segundos: se nota en que ya bajó a menos de un cuarto.
+  if (to === "webp" && kind === "png" && blob.size > originalSize / 4) {
+    const exact = await save(1);
     if (exact.size < blob.size) blob = exact;
   }
-  const kept = !resized && (format === "auto" || to === kind) && blob.size >= file.size;
+  const kept = !resized && (!TYPES[format] || to === kind) && blob.size >= file.size;
   return kept ? { blob: file.slice(0, file.size, `image/${kind === "jpg" ? "jpeg" : kind}`), kind, width, height, kept } : { blob, kind: to, width, height, flattened };
 }

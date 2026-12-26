@@ -26,9 +26,13 @@ test("reconoce cada imagen por su contenido y si es animada", () => {
 });
 
 test("el formato automático conserva JPG y pasa lo demás a WEBP, si el navegador sabe crearlo", () => {
-  assert.deepEqual(["jpg", "png", "webp", "avif"].map((kind) => outputKind(kind, "auto")), ["jpg", "webp", "webp", "webp"]);
-  assert.deepEqual(["jpg", "png", "webp", "avif"].map((kind) => outputKind(kind, "auto", false)), ["jpg", "png", "jpg", "jpg"]);
-  assert.equal(outputKind("jpg", "png"), "png");
+  const outputs = (format, canWebp, height = 100) => ["jpg", "png", "webp", "avif"].map((kind) => outputKind({ kind, width: 100, height }, { format, width: 0, height: 0 }, canWebp));
+  assert.deepEqual(outputs("auto"), ["jpg", "webp", "webp", "webp"]);
+  assert.deepEqual(outputs("auto", false), ["jpg", "png", "jpg", "jpg"]);
+  assert.deepEqual(outputs("auto", true, 17000), ["jpg", "png", "jpg", "jpg"]); // WEBP no llega a esa medida
+  assert.deepEqual(outputs("same"), ["jpg", "png", "webp", "webp"]);
+  assert.deepEqual(outputs("png"), ["png", "png", "png", "png"]);
+  assert.equal(outputKind({ kind: "png", width: 100, height: 17000 }, { format: "auto", width: 0, height: 1000 }), "webp");
 });
 
 test("cabe en las medidas pedidas sin deformarse ni agrandarse", () => {
@@ -49,7 +53,9 @@ test("el botón dice lo que se hará", () => {
   const label = (metas, settings, task) => imageAction(task, metas, { format: "auto", width: 0, height: 0, ...settings }, true);
   assert.equal(label([jpg], {}), "Comprimir imagen");
   assert.equal(label([jpg], { width: 800 }), "Cambiar tamaño");
-  assert.equal(label([jpg], { width: 9000 }, "resize"), "Comprimir imagen"); // No se agranda
+  assert.equal(label([jpg], { format: "same", width: 9000 }, "resize"), "Comprimir imagen"); // No se agranda
+  assert.equal(label([png], { format: "same" }, "resize"), "Cambiar tamaño"); // Al pulsarlo pide la medida
+  assert.equal(label([jpg], { format: "png" }, "resize"), "Convertir a PNG");
   assert.equal(label([png], {}), "Comprimir imagen"); // Auto busca que pese menos, sea cual sea el formato
   assert.equal(label([png], { width: 800 }), "Cambiar tamaño");
   assert.equal(label([png], { format: "webp" }), "Convertir a WEBP");

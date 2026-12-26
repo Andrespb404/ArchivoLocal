@@ -25,12 +25,14 @@ export const imageSettings = {
     return { format: checked(formatRadios), quality: checked(qualityRadios), width: pixels(sizeInputs[0]), height: pixels(sizeInputs[1]) };
   },
 
-  /** Marca las medidas mal escritas y devuelve la primera. */
-  invalidSize() {
-    for (const input of sizeInputs) input.toggleAttribute("aria-invalid", false);
+  /** Marca las medidas mal escritas, o la que falta si `required`, y devuelve el primer campo por corregir. */
+  invalidSize(required = false) {
+    for (const input of sizeInputs) input.removeAttribute("aria-invalid");
     const wrong = sizeInputs.filter((input) => !input.checkValidity());
+    const missing = required && !wrong.length;
+    if (missing) wrong.push(sizeInputs[0]);
     for (const input of wrong) input.setAttribute("aria-invalid", "true");
-    setText($("sizeError"), wrong.length ? t.imageSizeInvalid : "");
+    setText($("sizeError"), missing ? t.imageNoSize : wrong.length ? t.imageSizeInvalid : "");
     return wrong[0];
   },
 
@@ -63,6 +65,7 @@ export const imageSettings = {
     canvas.getContext("2d");
     this.canWebp = (await canvas.convertToBlob({ type: "image/webp" })).type === "image/webp";
     if (this.canWebp) return;
+    setText($("autoNote"), t.imageAutoNoWebp);
     const radio = formatRadios.find(({ value }) => value === "webp");
     if (radio.checked) check(formatRadios, "auto");
     radio.disabled = true;

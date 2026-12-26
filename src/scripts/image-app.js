@@ -3,7 +3,7 @@ import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { pngPixels } from "./exif.js";
 import { openWith, toolLink } from "./handoff.js";
-import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isResized, outputKind, readImage } from "./image.js";
+import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isResized, needsSize, outputKind, readImage } from "./image.js";
 import { t } from "./messages.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, outputName, requeue, runQueue, stageLabel } from "./queue.js";
 import { imageSettings as settings } from "./settings-image.js";
@@ -11,6 +11,7 @@ import { $, UserError, animateRowOut, bindFilePicker, runWorker, setRowButton, s
 
 const { task: TASK, preset: PRESET } = $("optionsSection").dataset; // Lo que promete la página: "compress" o "resize", o un formato. Vacíos en la general
 const TYPING_MS = 300;
+const UNFOLD_MS = 300; // Lo que tarda en abrirse «Más opciones»: antes, sus campos no aceptan el foco
 const PREVIEW = { width: 2000, height: 2000 }; // Más grande no se nota en pantalla
 
 const queueList = $("queueList");
@@ -48,7 +49,7 @@ function produce(item, current, signal) {
   const ready = readyFor(item, current)?.result;
   if (ready) return ready;
   const { kind } = item.meta;
-  const job = { file: item.file, kind, format: current.format, to: outputKind(kind, current.format, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
+  const job = { file: item.file, kind, format: current.format, to: outputKind(item.meta, current, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
   // El nombre lleva el idioma: el worker no tiene documento del que leerlo.
   return runWorker(new Worker(new URL("./image-worker.js", import.meta.url), { type: "module", name: t.locale }), job, { signal }, t.conversionFailed);
 }
@@ -59,7 +60,7 @@ async function measure() {
   const current = settings.get();
   measuring?.abort();
   measuring = null;
-  if (converting || item?.status !== STATUS.PENDING || readyFor(item, current)) return;
+  if (converting || item?.status !== STATUS.PENDING || needsSize(current) || readyFor(item, current)) return;
   const { signal } = (measuring = new AbortController());
   const ready = { key: keyOf(current) };
   try {
@@ -79,14 +80,19 @@ async function measure() {
 /** Dice, antes de convertir, qué va a pasar con la imagen que está a la vista. */
 function leadText(current) {
   if (!selected) return "";
-  const { meta, file } = selected;
-  const sized = current.width > 0 || current.height > 0;
-  if (TASK === "resize" && !sized) return t.imageNoSize;
+  const { meta, file, result, status, error } = selected;
   const about = items.length > 1 ? `${file.name} · ` : "";
-  const size = fitSize(meta, current);
-  const parts = sized ? [isResized(meta, current) ? t.imageSize(size.width, size.height) : t.imageNotEnlarged(meta.width, meta.height)] : [];
-  if (!settings.canWebp && current.format === "auto" && (meta.kind !== "jpg" || PRESET === "webp")) parts.push(t.imageCannotCreate(LABELS.webp));
-  const ready = readyFor(selected, current);
+  if (status === STATUS.ERROR) return about + error;
+  const parts = [];
+  if (!result) { // La que ya está lista no cambia con las opciones de ahora
+    if (needsSize(current)) return t.imageNoSize;
+    const size = fitSize(meta, current);
+    if (isResized(meta, current)) parts.push(t.imageSize(size.width, size.height));
+    else if (current.width || current.height) parts.push(t.imageNotEnlarged(meta.width, meta.height));
+    const wantsWebp = outputKind(meta, current) === "webp" || (PRESET === "webp" && current.format === "auto");
+    if (wantsWebp && !settings.canWebp) parts.push(t.imageCannotCreate(LABELS.webp));
+  }
+  const ready = result ? { result } : readyFor(selected, current);
   if (!ready) parts.push(t.estimating);
   else if (ready.error) parts.push(ready.error);
   else if (ready.result.kept) parts.push(t.imageKept);
@@ -100,7 +106,7 @@ function leadText(current) {
 
 // ==================== FILAS DE LA COLA ====================
 /** Lo que se pierde al convertir y quien la envía debe saber. */
-const losses = ({ meta, result, ready }) => [meta?.animated && !(result ?? ready?.result)?.kept && t.imageAnimated, result?.flattened && t.imageFlattened].filter(Boolean);
+const losses = ({ meta, result }, ready) => [meta?.animated && !(result ?? ready)?.kept && t.imageAnimated, result?.flattened && t.imageFlattened].filter(Boolean);
 
 function rowMeta(item, current) {
   if (item.status === STATUS.ERROR) return item.error;
@@ -112,8 +118,8 @@ function rowMeta(item, current) {
     return [LABELS[result.kind], dimensions(result), result.kept ? size : `${size} (${t.before(formatBytes(file.size))})`, result.kept && t.imageKept, ...losses(item)].filter(Boolean).join(" · ");
   }
   const ready = readyFor(item, current)?.result;
-  const after = [LABELS[ready?.kind ?? outputKind(meta.kind, current.format, settings.canWebp)], isResized(meta, current) && dimensions(fitSize(meta, current)), ready && formatBytes(ready.blob.size)];
-  return [`${LABELS[meta.kind]} · ${dimensions(meta)} · ${formatBytes(file.size)} → ${after.filter(Boolean).join(" · ")}`, ...losses(item)].join(" · ");
+  const after = [LABELS[ready?.kind ?? outputKind(meta, current, settings.canWebp)], isResized(meta, current) && dimensions(fitSize(meta, current)), ready && formatBytes(ready.blob.size)];
+  return [`${LABELS[meta.kind]} · ${dimensions(meta)} · ${formatBytes(file.size)} → ${after.filter(Boolean).join(" · ")}`, ...losses(item, ready)].join(" · ");
 }
 
 function createRow(item, order = 0) {
@@ -144,7 +150,7 @@ function updateRow(item, current = settings.get()) {
   row.classList.toggle("is-done", isDone);
   row.classList.toggle("is-error", isError);
   row.classList.toggle("is-selected", several && item === selected);
-  row.classList.toggle("is-warned", !isError && losses(item).length > 0);
+  row.classList.toggle("is-warned", !isError && losses(item, readyFor(item, current)?.result).length > 0);
   const meta = row.querySelector('[data-field="meta"]');
   meta.textContent = rowMeta(item, current);
   const elsewhere = isError && !item.retryable && toolLink(item.file);
@@ -274,6 +280,8 @@ function ensureSelected() {
 
 function applySettings() {
   settings.save();
+  // El error pudo deberse a una opción: al cambiarla, se vuelve a intentar.
+  for (const item of items) if (item.status === STATUS.ERROR && item.retryable) requeueFailed(item);
   updateAllRows();
   updateState();
   renderView();
@@ -310,7 +318,7 @@ async function analyze(item) {
   if (!items.includes(item)) return;
   updateRow(item);
   updateState();
-  ensureSelected();
+  if (item.meta && (!selected || selected.result)) selectItem(item); // La recién agregada, si la que se ve ya está lista
 }
 
 function addFiles(files) {
@@ -341,8 +349,12 @@ function removeItem(item) {
 
 // ==================== CONVERTIR ====================
 async function startConversion() {
-  const wrong = settings.invalidSize();
-  if (wrong) return wrong.focus();
+  const wrong = settings.invalidSize(needsSize(settings.get()));
+  if (wrong) {
+    const more = wrong.closest("details:not([open])");
+    if (more) more.open = true;
+    return void setTimeout(() => wrong.focus(), more ? UNFOLD_MS : 0);
+  }
   measuring?.abort();
   converting = new AbortController();
   earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
@@ -367,6 +379,7 @@ async function startConversion() {
         if (item.status === STATUS.ERROR) countError("fail", item.error);
         updateRow(item);
         updateState();
+        if (item === selected && item.result) renderView();
       },
     },
   );
@@ -384,6 +397,11 @@ async function startConversion() {
     showToast(t.cancelled);
     countStep("cancel");
   }
+}
+
+function requeueFailed(item) {
+  requeue(item);
+  Object.assign(item, { retryable: false, ready: null });
 }
 
 function convertAgain() {
@@ -422,14 +440,14 @@ queueList.addEventListener("click", (event) => {
       break;
     case "retry": {
       const optionsShown = document.body.dataset.state === "queue";
-      requeue(item);
-      Object.assign(item, { retryable: false, ready: null });
+      requeueFailed(item);
       updateRow(item);
       updateState();
       btnConvert.focus({ preventScroll: true });
       // Con otras en espera, convertirlas también sería una sorpresa. Y si las opciones no estaban a la vista, el error puede deberse a una de ellas.
       const { pending, analyzing } = countByStatus(items);
       if (optionsShown && !converting && pending + analyzing === 1) startConversion();
+      else measure();
       break;
     }
     case "remove":

@@ -1376,7 +1376,7 @@ export const conversions = [
       title: 'Comprimir imágenes JPG, PNG y WEBP gratis | ArchivoLocal',
       description: 'Reduce el peso de tus fotos y capturas y mira el resultado antes de descargarlo. Gratis, en tu navegador, sin registro y sin subir nada.',
       h1: 'Comprimir imágenes',
-      intro: 'Agrega una foto o una captura y verás al momento cuánto pesará y cómo queda. Los JPG siguen en JPG; los PNG se guardan en WEBP, que pesa menos y conserva la transparencia.',
+      intro: 'Agrega una foto o una captura y verás al momento cuánto pesará y cómo queda. Los JPG siguen en JPG; los PNG se guardan en WEBP, que pesa menos y conserva la transparencia (en Safari siguen en PNG).',
       when: [
         'Un formulario o un correo rechaza la foto por su peso.',
         'Tu página web carga lento por imágenes pesadas.',
@@ -1394,7 +1394,7 @@ export const conversions = [
       title: 'Compress JPG, PNG and WEBP images for free | ArchivoLocal',
       description: 'Make your photos and screenshots smaller and see the result before you download it. Free, in your browser, with no sign-up and no uploads.',
       h1: 'Compress images',
-      intro: 'Add a photo or a screenshot and see right away how big it will be and how it looks. JPG stays JPG; PNG is saved as WEBP, which is smaller and keeps transparency.',
+      intro: 'Add a photo or a screenshot and see right away how big it will be and how it looks. JPG stays JPG; PNG is saved as WEBP, which is smaller and keeps transparency (in Safari it stays PNG).',
       when: [
         'A form or an email rejects the photo because of its size.',
         'Your website loads slowly because of heavy images.',
@@ -1420,7 +1420,7 @@ export const conversions = [
       title: 'Cambiar el tamaño de una imagen en píxeles gratis | ArchivoLocal',
       description: 'Escribe el ancho o el alto en píxeles y la imagen se ajusta sin deformarse. Gratis, para una o varias fotos, en tu navegador y sin subirlas.',
       h1: 'Cambiar el tamaño de una imagen',
-      intro: 'Escribe el ancho, el alto o los dos. Con una sola medida, la otra se calcula para mantener la proporción, y ves el resultado antes de guardarlo.',
+      intro: 'Escribe el ancho, el alto o los dos. Con una sola medida, la otra se calcula para mantener la proporción, y ves el resultado antes de guardarlo. El formato no cambia, salvo que elijas otro.',
       when: [
         'Un sitio pide una foto de un ancho o un alto máximo.',
         'Quieres que varias fotos queden con el mismo ancho.',
@@ -1438,7 +1438,7 @@ export const conversions = [
       title: 'Resize an image in pixels for free | ArchivoLocal',
       description: 'Type the width or height in pixels and the image adjusts without distortion. Free, for one or many photos, in your browser and with no uploads.',
       h1: 'Resize an image',
-      intro: 'Type the width, the height or both. With a single measure, the other is worked out to keep the proportions, and you see the result before saving it.',
+      intro: 'Type the width, the height or both. With a single measure, the other is worked out to keep the proportions, and you see the result before saving it. The format stays the same unless you choose another.',
       when: [
         'A site asks for a photo with a maximum width or height.',
         'You want several photos to have the same width.',
@@ -1672,7 +1672,7 @@ export const conversions = [
       title: 'Convertir JPG y PNG a WEBP gratis | ArchivoLocal',
       description: 'Convierte JPG, PNG y AVIF a WEBP para que tu página web cargue más rápido. Gratis, varias a la vez, con vista previa y en tu navegador.',
       h1: 'Convertir imágenes a WEBP',
-      intro: 'Pasa las imágenes de tu página o tu tienda a WEBP. Con los PNG probamos con pérdida y sin pérdida, y te entregamos la versión más liviana.',
+      intro: 'Pasa las imágenes de tu página o tu tienda a WEBP. Los PNG se guardan con o sin pérdida, según lo que pese menos.',
       when: [
         'Una prueba de velocidad te pide imágenes en formatos modernos.',
         'Tienes logos en PNG y quieres que pesen menos sin perder la transparencia.',
@@ -1680,7 +1680,7 @@ export const conversions = [
       ],
       expect: 'WEBP suele pesar menos que JPG y PNG, y lo abren todos los navegadores actuales. Algunos programas antiguos no lo reconocen: guarda la imagen original por si la necesitas.',
       faq: [
-        { question: '¿Funciona en Safari?', answer: 'Safari abre WEBP, pero no lo crea. Para convertir usa Chrome, Edge o Firefox.' },
+        { question: '¿Funciona en Safari?', answer: 'Safari abre WEBP, pero no lo crea. Para convertir usa Chrome, Edge o Firefox en una computadora.' },
         { question: '¿Qué tamaño máximo admite WEBP?', answer: 'El formato llega a 16.383 píxeles por lado. Si una captura muy larga lo supera, escribe un alto menor o elige JPG.' },
       ],
     },
@@ -1689,7 +1689,7 @@ export const conversions = [
       title: 'Convert JPG and PNG to WEBP for free | ArchivoLocal',
       description: 'Convert JPG, PNG and AVIF to WEBP so your website loads faster. Free, several at once, with a preview and in your browser.',
       h1: 'Convert images to WEBP',
-      intro: 'Turn the images on your website or store into WEBP. For PNG we try both lossy and lossless, and give you the lightest version.',
+      intro: 'Turn the images on your website or store into WEBP. PNG is saved as lossy or lossless, whichever is smaller.',
       when: [
         'A speed test asks you for images in modern formats.',
         'You have PNG logos and want them smaller without losing transparency.',
@@ -1697,7 +1697,7 @@ export const conversions = [
       ],
       expect: 'WEBP is usually smaller than JPG and PNG, and every current browser opens it. Some older programs don\'t recognize it: keep the original image in case you need it.',
       faq: [
-        { question: 'Does it work in Safari?', answer: 'Safari opens WEBP but doesn\'t create it. To convert, use Chrome, Edge or Firefox.' },
+        { question: 'Does it work in Safari?', answer: 'Safari opens WEBP but doesn\'t create it. To convert, use Chrome, Edge or Firefox on a computer.' },
         { question: 'What is the largest size WEBP allows?', answer: 'The format goes up to 16,383 pixels per side. If a very long screenshot goes over that, type a smaller height or choose JPG.' },
       ],
     },
