@@ -50,7 +50,7 @@ function applySaved() {
 }
 
 addEventListener("pageshow", applySaved); // También al volver con Atrás, que trae la página como estaba.
-addEventListener("storage", applySaved); // Otra pestaña cambió la respuesta.
+addEventListener("storage", ({ key }) => (key === STORE || key === null) && applySaved()); // Otra pestaña cambió la respuesta, o borró todo.
 
 bar.addEventListener("click", ({ target }) => {
   const answer = target.closest("[data-consent]")?.dataset.consent;

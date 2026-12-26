@@ -30,8 +30,8 @@ export const ui = {
       { href: '/licenses.html', label: 'Licencias' },
     ],
     consent: {
-      title: '¿Podemos medir tu visita?',
-      text: 'Google Analytics usa cookies. Tus archivos nunca se incluyen.',
+      title: '¿Podemos medir tu visita con Google Analytics?',
+      text: 'Usa cookies. Tus archivos nunca se incluyen.',
       link: 'Privacidad',
       href: '/privacy.html#google',
       reject: 'Rechazar',
@@ -360,8 +360,8 @@ export const ui = {
       { href: '/en/licenses.html', label: 'Licenses' },
     ],
     consent: {
-      title: 'Can we measure your visit?',
-      text: 'Google Analytics uses cookies. Your files are never included.',
+      title: 'Can we measure your visit with Google Analytics?',
+      text: 'It uses cookies. Your files are never included.',
       link: 'Privacy',
       href: '/en/privacy.html#google',
       reject: 'Decline',

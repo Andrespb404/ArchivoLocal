@@ -16,11 +16,7 @@ const text = ui[lang].consent;
 <script src="../scripts/consent.js"></script>
 
 <style>
-  /* Pegado abajo, no fijo: al final de la página queda debajo del pie, sin taparlo. */
   .consent {
-    position: sticky;
-    bottom: 0;
-    z-index: 15; /* Sobre la barra de acciones (10) y bajo el menú (20) */
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -37,9 +33,19 @@ const text = ui[lang].consent;
     display: none;
   }
 
-  /* Que el aviso no tape lo que recibe el foco con el teclado. */
-  :global(html:has(.consent:not([hidden]))) {
-    scroll-padding-block-end: 130px;
+  /* En una pantalla baja, como un celular acostado, taparía el botón principal: ahí se queda al final de la página. */
+  @media (min-height: 481px) {
+    /* Pegado abajo, no fijo: al final de la página queda debajo del pie, sin taparlo. */
+    .consent {
+      position: sticky;
+      bottom: 0;
+      z-index: 15; /* Sobre la barra de acciones (10) y bajo el menú (20) */
+    }
+
+    /* Que no tape lo que recibe el foco. Con :where, las herramientas que reservan más espacio siguen mandando. */
+    :global(:where(html:has(.consent:not([hidden])))) {
+      scroll-padding-block-end: 140px;
+    }
   }
 
   p {
