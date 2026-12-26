@@ -1,7 +1,7 @@
 // Utilidades de interfaz comunes a todas las herramientas.
 import { Zip, ZipPassThrough } from "fflate";
 import { countError, countStep } from "./counter.js";
-import { takeFiles } from "./handoff.js";
+import { openWith, takeFiles, toolFor } from "./handoff.js";
 import { t } from "./messages.js";
 
 export const ZIP_MAX_BYTES = 4 * 1024 ** 3;
@@ -203,6 +203,9 @@ export function bindFilePicker(onFiles, dropText) {
   });
 
   takeFiles().then((files) => {
+    const [pdf, image] = ["pdf", "image"].map((tool) => document.querySelector(`nav a[data-nav="${tool}"]`).pathname);
+    // Una portada abierta desde antes de existir la herramienta de imágenes las sigue mandando a la de PDF.
+    if (files && location.pathname === pdf && toolFor(files) === "image") return openWith(files, image);
     document.documentElement.classList.remove("is-opening"); // Ya no se está abriendo nada: vuelve el botón
     if (files) receive(files);
     else if (files === undefined) {
