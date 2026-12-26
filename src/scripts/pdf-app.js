@@ -386,11 +386,18 @@ function removeItem(item) {
   if (hadFocus) (items.length ? $("filesTitle") : $("btnBrowse")).focus();
 }
 
+/** Vuelve a dejar pendiente uno ya convertido. `joined` es el PDF combinado del que hacía parte. */
+function reopen(item, joined) {
+  if (joined?.downloaded || (item.downloaded && !item.result.partial)) undelivered.delete(item.file); // Lo descargado ya lo contiene entero
+  requeue(item);
+}
+
 /** Cambiar la lista invalida el PDF combinado: los archivos vuelven a estar pendientes. */
 function dropCombined() {
   if (!combined) return;
+  const joined = combined;
   combined = null;
-  for (const item of items) if (item.status === STATUS.DONE) requeue(item);
+  for (const item of items) if (item.status === STATUS.DONE) reopen(item, joined);
 }
 
 function moveUp(touched) {
@@ -420,12 +427,10 @@ function isArranged(item) {
   const pages = arrangement(item);
   return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
 }
-/** ¿El resultado puede traer solo una parte del PDF? Descargarlo no guarda el documento. */
-const isPartial = () => ["split", "to-images"].includes(currentMode());
 /** Resultados con los que se siguió, firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
 const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => {
   const done = item.status === STATUS.DONE;
-  if (undelivered.has(item.file) && (!done || isPartial())) return true;
+  if (undelivered.has(item.file) && (!done || item.result?.partial)) return true;
   return !done && (marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
 });
 
@@ -793,9 +798,12 @@ async function perFile(name, signal) {
       };
       let outputs;
       const file = name === "sign" ? item.file : await sourceOf(item);
-      if (name === "organize" && organizePages(item, settings).some(({ rotate }) => rotate)) countStep("use", "rotate");
+      const arranged = name === "organize" && organizePages(item, settings);
+      if (arranged && arranged.some(({ rotate }) => rotate)) countStep("use", "rotate");
+      // Con solo una parte de las páginas, descargar el resultado no guarda el documento.
+      const partial = arranged ? new Set(arranged.map(({ page }) => page)).size < item.meta.pages : name === "split" || name === "to-images";
       if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
-      else if (name === "organize") outputs = [await organizePdf(file, { pages: organizePages(item, settings) }, report)];
+      else if (name === "organize") outputs = [await organizePdf(file, { pages: arranged }, report)];
       else if (name === "sign") outputs = [await stampPdf(file, { marks: await stampsOf(item) }, report)];
       else if (SINGLE_OUTPUT[name]) outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
       else {
@@ -803,10 +811,10 @@ async function perFile(name, signal) {
         outputs = await splitPdf(file, settings.join ? [ranges.flat()] : ranges, report);
         if (settings.join) outputs[0].name = `${baseName(item.file.name)}-${t.pagesSuffix}.pdf`; // "1-5" no diría que son la 1 y la 5
       }
-      if (outputs.length === 1) return { ...outputs[0], count: 1 };
+      if (outputs.length === 1) return { ...outputs[0], count: 1, partial };
       const taken = new Set();
       const entries = outputs.map((output) => ({ ...output, name: uniqueName(output.name, taken) }));
-      return { name: `${baseName(item.file.name)}.zip`, blob: await zipBlobs(entries), count: outputs.length };
+      return { name: `${baseName(item.file.name)}.zip`, blob: await zipBlobs(entries), count: outputs.length, partial };
     },
     {
       signal,
@@ -947,12 +955,13 @@ function changeMode() {
   }
   if (changeMode.previous === "sign" && mode().kind === "pdf" && items.some(hasMarks)) showToast(t.marksKept);
   changeMode.previous = currentMode();
+  const joined = combined;
   combined = null;
   let newlyParked = 0;
   [...items].forEach((item) => {
     const invalid = validate(item.file);
     if (!invalid && item.meta?.encrypted) {
-      if (item.status === STATUS.DONE) requeue(item);
+      if (item.status === STATUS.DONE) reopen(item, joined);
       applyLock(item);
     } else if (invalid || item.status === STATUS.ERROR) {
       // Uno en error se vuelve a agregar: lo que no servía antes puede servir ahora.
@@ -963,7 +972,7 @@ function changeMode() {
       rows.delete(item.id);
       row.remove();
     } else if (item.status === STATUS.DONE) {
-      requeue(item);
+      reopen(item, joined);
     } else if (item.status === STATUS.PENDING && mode().kind === "pdf" && !item.meta?.pages) {
       item.status = STATUS.ANALYZING;
       analysis = analysis.then(() => analyze(item));
@@ -1100,13 +1109,12 @@ btnCancel.addEventListener("click", (event) => {
 btnZip.addEventListener("click", downloads.downloadAll);
 btnAgain.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmReconvert)) return;
-  const joined = combined?.downloaded;
+  const joined = combined;
   combined = null;
   for (const item of items) {
     if (item.status !== STATUS.DONE) continue;
     if (item.downloaded) item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
-    if ((item.downloaded || joined) && !isPartial()) undelivered.delete(item.file);
-    requeue(item);
+    reopen(item, joined);
   }
   updateAllRows();
   updateState();

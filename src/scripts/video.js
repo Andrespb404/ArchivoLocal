@@ -259,11 +259,11 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
-const LOW_BITS_PER_PIXEL = 0.04; // Medido: por debajo, la misma tasa se nota al volver a codificar.
+const MIN_BITS_PER_PIXEL = 0.04; // Medido: con menos se nota la pérdida.
 
 /**
  * Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo.
- * Da 0 si viene muy comprimido, como una grabación de pantalla quieta: el navegador comprime peor y agrega fotogramas completos, y con tan pocos bits se vería mal.
+ * No baja de un mínimo: el navegador comprime peor que muchos programas y agrega fotogramas completos.
  */
 export async function trimBitrate(track, { start, end }, signal) {
   const sink = new EncodedPacketSink(track);
@@ -283,8 +283,8 @@ export async function trimBitrate(track, { start, end }, signal) {
     from = Math.min(from, timestamp);
     until = Math.max(until, timestamp + duration);
   }
-  const low = bytes * 8 < LOW_BITS_PER_PIXEL * frames * track.codedWidth * track.codedHeight;
-  return until > from && !low ? (bytes * 8) / (until - from) : 0;
+  const least = MIN_BITS_PER_PIXEL * frames * track.codedWidth * track.codedHeight;
+  return until > from ? Math.max(bytes * 8, least) / (until - from) : 0;
 }
 
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);

@@ -64,6 +64,6 @@ test("la tasa del recorte es la de ese fragmento, no la del video entero", async
   const track = await new Input({ source: new BufferSource(output.target.buffer), formats: ALL_FORMATS }).getPrimaryVideoTrack();
   const rate = async (start, end) => Math.round((await trimBitrate(track, { start, end })) / 800);
   // El que empieza entre dos fotogramas completos cuenta también el anterior, que es el que tendrá que volver a crear.
-  assert.deepEqual([await rate(0, 5), await rate(5, 10), await rate(10, 20), await rate(15, 60), await rate(12, 14), await rate(30, 40)], [0, 3, 100, 100, 105, 0]);
+  assert.deepEqual([await rate(0, 5), await rate(5, 10), await rate(10, 20), await rate(15, 60), await rate(12, 14), await rate(30, 40)], [2, 3, 100, 100, 105, 0]);
   await assert.rejects(trimBitrate(track, { start: 2, end: 8 }, AbortSignal.abort()), { name: "AbortError" });
 });

@@ -663,7 +663,7 @@ export const conversions = [
         'Necesitas quitar el inicio o el final de una grabación.',
         'El video completo pesa demasiado para enviarlo.',
       ],
-      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo. El fragmento suele pesar casi lo mismo que esa parte en el original. Pesa más si el video ya venía muy comprimido, como una grabación de pantalla, y hasta la mitad más si venía en HEVC, el formato del iPhone. Al quitar solo el final pueden quedar unos fotogramas después del corte: si es algo privado, elige calidad Alta, Media o Baja.',
+      expect: 'En MP4 con la calidad "Igual", quitar solo el final es casi instantáneo y no pierde calidad (salvo si viene de WebM). Si recortas el inicio, el video se recodifica para que lo que quitaste no quede dentro del archivo: tarda más y depende de tu equipo. El fragmento suele pesar casi lo mismo que esa parte en el original. Pesa cerca de la mitad más si venía en HEVC, el formato del iPhone, y puede pesar varias veces más si ya venía muy comprimido, como una grabación de pantalla. Al quitar solo el final pueden quedar unos fotogramas después del corte: si es algo privado, elige calidad Alta, Media o Baja.',
       faq: [
         { question: '¿Agrega una marca de agua?', answer: 'No. El fragmento resultante no lleva marcas de agua.' },
         { question: '¿Puedo recortar y comprimir a la vez?', answer: 'Sí. Marca el recorte y elige una calidad o una resolución más baja antes de convertir.' },
@@ -680,7 +680,7 @@ export const conversions = [
         'You need to remove the start or end of a recording.',
         'The full video is too large to send.',
       ],
-      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device. The section usually weighs about the same as that part of the original. It weighs more if the video was already heavily compressed, like a screen recording, and up to half more if it was HEVC, the iPhone format. When you remove only the end, a few frames after the cut may remain: if it\'s something private, choose High, Medium or Low quality.',
+      expect: 'In MP4 with "Same" quality, removing only the end is nearly instant and loses no quality (unless it comes from WebM). If you trim the start, the video is re-encoded so what you removed doesn\'t stay inside the file: it takes longer and depends on your device. The section usually weighs about the same as that part of the original. It weighs around half more if it was HEVC, the iPhone format, and can weigh several times more if it was already heavily compressed, like a screen recording. When you remove only the end, a few frames after the cut may remain: if it\'s something private, choose High, Medium or Low quality.',
       faq: [
         { question: 'Does it add a watermark?', answer: 'No. The resulting section has no watermark.' },
         { question: 'Can I trim and compress at the same time?', answer: 'Yes. Mark the trim and choose a lower quality or resolution before converting.' },
