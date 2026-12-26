@@ -101,7 +101,7 @@ export async function encodeImage({ file, kind, format, to, quality, width, heig
   bitmap.close();
 
   const transparent = to === "jpg" && kind !== "jpg" && hasTransparency(context, width, height);
-  if (transparent && !TYPES[format]) to = "png"; // Nadie pidió JPG: es lo que queda en un navegador que no crea WEBP
+  if (transparent && !TYPES[format]) to = "png"; // Nadie pidió JPG: es una HEIC, o un navegador que no crea WEBP
   const flattened = transparent && to === "jpg";
   if (flattened) {
     context.globalCompositeOperation = "destination-over"; // Blanco detrás: JPG no guarda transparencia

@@ -19,6 +19,18 @@ function p3ToSrgb(data) {
   }
 }
 
+/** Una foto a medio descargar se abriría con la parte que falta en verde. */
+function isCut(buffer) {
+  const view = new DataView(buffer);
+  for (let at = 0; at + 16 <= buffer.byteLength; ) {
+    const size = view.getUint32(at) === 1 ? Number(view.getBigUint64(at + 8)) : view.getUint32(at) || buffer.byteLength - at; // 0: llega hasta el final
+    // "mdat", los datos de la foto. Lo que sigue no importa: algunos celulares agregan cosas suyas.
+    if (view.getUint32(at + 4) === 0x6d646174 && at + size > buffer.byteLength) return true;
+    at += size;
+  }
+  return false;
+}
+
 self.onmessage = async ({ data: { file, script, wasm, displayP3, maxPixels, texts } }) => {
   const fail = (message = null) => postMessage({ type: "error", message });
   // Se prueba aquí y no en la página porque la conversión también corre en un worker.
@@ -34,11 +46,13 @@ self.onmessage = async ({ data: { file, script, wasm, displayP3, maxPixels, text
     lib = self.libheif({ wasmBinary: await (await fetch(wasm)).arrayBuffer() });
   } catch (err) {
     console.error(err);
-    return fail(texts.notLoaded);
+    return fail(navigator.onLine ? texts.reloadNeeded : texts.notLoaded);
   }
 
   try {
-    const images = new lib.HeifDecoder().decode(await file.arrayBuffer());
+    const buffer = await file.arrayBuffer();
+    if (isCut(buffer)) return fail();
+    const images = new lib.HeifDecoder().decode(buffer);
     const image = images.find((candidate) => candidate.is_primary()) ?? images[0];
     if (!image) return fail();
     const width = image.get_width(); // Ya con el giro aplicado

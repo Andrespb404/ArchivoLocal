@@ -1382,7 +1382,7 @@ export const conversions = [
         'Tu página web carga lento por imágenes pesadas.',
         'Quieres enviar muchas fotos sin gastar tantos datos.',
       ],
-      expect: 'Una foto recién salida de la cámara suele bajar mucho con calidad Media. Si ya venía comprimida, puede no bajar: en ese caso te entregamos la original. Compara las dos versiones con los botones Original y Resultado.',
+      expect: 'Una foto recién salida de la cámara suele bajar mucho con calidad Media. Si ya venía comprimida, puede no bajar: en ese caso te entregamos la original. Las fotos HEIC se guardan en JPG y pueden pesar más. Compara las dos versiones con los botones Original y Resultado.',
       faq: [
         { question: '¿Por qué mi PNG se guarda en WEBP?', answer: 'Porque PNG no pierde calidad y casi no deja margen para comprimir. Si necesitas PNG, elígelo en «Guardar como» y baja el tamaño en «Más opciones».' },
         { question: '¿Cuánta calidad se pierde?', answer: 'Con Alta y Media cuesta notarlo a simple vista. Con Baja pueden verse manchas en cielos y degradados, así que conviene mirar el resultado.' },
@@ -1400,7 +1400,7 @@ export const conversions = [
         'Your website loads slowly because of heavy images.',
         'You want to send many photos without using as much data.',
       ],
-      expect: 'A photo straight from the camera usually shrinks a lot at Medium quality. If it was already compressed, it may not shrink: in that case you get the original. Compare both versions with the Original and Result buttons.',
+      expect: 'A photo straight from the camera usually shrinks a lot at Medium quality. If it was already compressed, it may not shrink: in that case you get the original. HEIC photos are saved as JPG and may end up larger. Compare both versions with the Original and Result buttons.',
       faq: [
         { question: 'Why is my PNG saved as WEBP?', answer: 'Because PNG loses no quality and leaves little room to compress. If you need PNG, choose it under “Save as” and lower the size in “More options”.' },
         { question: 'How much quality is lost?', answer: 'At High and Medium it is hard to notice with the naked eye. At Low you may see blotches in skies and gradients, so check the result.' },
@@ -1420,7 +1420,7 @@ export const conversions = [
       title: 'Cambiar el tamaño de una imagen en píxeles gratis | ArchivoLocal',
       description: 'Escribe el ancho o el alto en píxeles y la imagen se ajusta sin deformarse. Gratis, para una o varias fotos, en tu navegador y sin subirlas.',
       h1: 'Cambiar el tamaño de una imagen',
-      intro: 'Escribe el ancho, el alto o los dos. Con una sola medida, la otra se calcula para mantener la proporción, y ves el resultado antes de guardarlo. El formato no cambia, salvo que elijas otro.',
+      intro: 'Escribe el ancho, el alto o los dos. Con una sola medida, la otra se calcula para mantener la proporción, y ves el resultado antes de guardarlo. El formato no cambia, salvo que elijas otro. Las fotos HEIC se guardan en JPG.',
       when: [
         'Un sitio pide una foto de un ancho o un alto máximo.',
         'Quieres que varias fotos queden con el mismo ancho.',
@@ -1438,7 +1438,7 @@ export const conversions = [
       title: 'Resize an image in pixels for free | ArchivoLocal',
       description: 'Type the width or height in pixels and the image adjusts without distortion. Free, for one or many photos, in your browser and with no uploads.',
       h1: 'Resize an image',
-      intro: 'Type the width, the height or both. With a single measure, the other is worked out to keep the proportions, and you see the result before saving it. The format stays the same unless you choose another.',
+      intro: 'Type the width, the height or both. With a single measure, the other is worked out to keep the proportions, and you see the result before saving it. The format stays the same unless you choose another. HEIC photos are saved as JPG.',
       when: [
         'A site asks for a photo with a maximum width or height.',
         'You want several photos to have the same width.',
@@ -1714,7 +1714,7 @@ export const conversions = [
     es: {
       name: 'Imagen a WEBP',
       title: 'Convertir JPG y PNG a WEBP gratis | ArchivoLocal',
-      description: 'Convierte JPG, PNG y AVIF a WEBP para que tu página web cargue más rápido. Gratis, varias a la vez, con vista previa y en tu navegador.',
+      description: 'Convierte JPG, PNG, HEIC y AVIF a WEBP para que tu página web cargue más rápido. Gratis, varias a la vez, con vista previa y en tu navegador.',
       h1: 'Convertir imágenes a WEBP',
       intro: 'Pasa las imágenes de tu página o tu tienda a WEBP. Las capturas en PNG pueden guardarse sin pérdida, si así pesan menos.',
       when: [
@@ -1731,7 +1731,7 @@ export const conversions = [
     en: {
       name: 'Image to WEBP',
       title: 'Convert JPG and PNG to WEBP for free | ArchivoLocal',
-      description: 'Convert JPG, PNG and AVIF to WEBP so your website loads faster. Free, several at once, with a preview and in your browser.',
+      description: 'Convert JPG, PNG, HEIC and AVIF to WEBP so your website loads faster. Free, several at once, with a preview and in your browser.',
       h1: 'Convert images to WEBP',
       intro: 'Turn the images on your website or store into WEBP. PNG screenshots can be saved lossless if that makes them smaller.',
       when: [

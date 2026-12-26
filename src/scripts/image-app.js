@@ -103,7 +103,7 @@ function leadText(current) {
   else {
     const { blob, flattened } = ready.result;
     parts.push(t.imageMeasured(formatBytes(file.size), formatBytes(blob.size), Math.round((1 - blob.size / file.size) * 100)));
-    if (meta.kind === "heic" && blob.size > file.size) parts.push(t.heicIsSmaller);
+    if (meta.kind === "heic" && ready.result.kind !== "png" && blob.size > file.size) parts.push(t.heicIsSmaller);
     if (flattened) parts.push(t.imageFlattened);
   }
   return about + parts.join(" ");
@@ -178,8 +178,8 @@ function updateAllRows() {
 }
 
 // ==================== ESTADO DE LA PÁGINA ====================
-/** Lo que entra en esta conversión: las que ya estaban listas no cuentan en el avance. */
-const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE));
+/** Lo que entra en esta conversión: las que ya estaban listas no cuentan en el avance, y las que se están abriendo cuentan como pendientes. */
+const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE)).map((item) => (item.status === STATUS.ANALYZING ? { ...item, status: STATUS.PENDING } : item));
 
 function renderRun() {
   if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
@@ -298,19 +298,20 @@ function applySettings() {
 
 // ==================== AGREGAR Y ANALIZAR ====================
 /** La foto HEIC en un formato que este navegador lee. Se hace una vez: cada cambio de opciones parte de esta copia. */
-function openHeic(file, head) {
-  const texts = { notLoaded: t.heicNotLoaded, tooLarge: t.imageTooLarge, outOfMemory: t.outOfMemory };
+function openHeic(file, head, signal) {
+  if (typeof OffscreenCanvas === "undefined") throw new UserError(t.imageCannotCreate(LABELS.jpg)); // Safari anterior a 16.4
+  const texts = { notLoaded: t.heicNotLoaded, reloadNeeded: t.reloadNeeded, tooLarge: t.imageTooLarge, outOfMemory: t.outOfMemory };
   const job = { file, script: heifScript, wasm: heifWasm, displayP3: isDisplayP3(head), maxPixels: MAX_PIXELS, texts };
-  return runWorker(new Worker(new URL("./heic-worker.js", import.meta.url)), job, {}, t.imageUnreadable);
+  return runWorker(new Worker(new URL("./heic-worker.js", import.meta.url)), job, { signal }, t.imageUnreadable);
 }
 
-async function readMeta(file) {
+async function readMeta(file, signal) {
   const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   const { kind, animated } = readImage(head);
   if (!kind) throw new UserError(t.imageFormats);
   // Un PNG de pocos KB puede abrirse en gigabytes: se mide antes.
   if (kind === "png" && pngPixels(head) > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  const source = kind === "heic" ? await openHeic(file, head) : file;
+  const source = kind === "heic" ? await openHeic(file, head, signal) : file;
   const bitmap = await createImageBitmap(source).catch((err) => {
     console.warn(err);
     throw new UserError(t.imageUnreadable);
@@ -324,8 +325,9 @@ async function readMeta(file) {
 async function analyze(item) {
   if (!items.includes(item)) return;
   try {
-    Object.assign(item, { meta: await readMeta(item.file), status: STATUS.PENDING });
+    Object.assign(item, { meta: await readMeta(item.file, item.reading.signal), status: STATUS.PENDING });
   } catch (err) {
+    if (!items.includes(item)) return; // La quitaron mientras se abría
     console.warn(err);
     Object.assign(item, { status: STATUS.ERROR, error: err instanceof UserError ? err.message : t.imageUnreadable });
     countError("reject", item.error);
@@ -340,10 +342,10 @@ function addFiles(files) {
   const wasEmpty = items.length === 0;
   showNext = Boolean(selected?.result);
   [...files].forEach((file, order) => {
-    const item = createItem(nextId++, file);
+    const item = Object.assign(createItem(nextId++, file), { reading: new AbortController() });
     items.push(item);
     createRow(item, order);
-    analysis = analysis.then(() => analyze(item)); // Una a la vez: abrir varias fotos grandes en paralelo puede agotar la memoria
+    item.opened = analysis = analysis.then(() => analyze(item)); // Una a la vez: abrir varias fotos grandes en paralelo puede agotar la memoria
   });
   updateAllRows();
   updateState();
@@ -355,6 +357,7 @@ function removeItem(item) {
   const row = rows.get(item.id);
   const hadFocus = row.contains(document.activeElement);
   items.splice(items.indexOf(item), 1);
+  item.reading.abort();
   rows.delete(item.id);
   animateRowOut(row);
   if (item === selected) selectItem(null);
@@ -384,7 +387,7 @@ async function startConversion() {
   // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
   $("actions").scrollIntoView({ block: "nearest" });
 
-  const done = await runQueue(
+  const convertPending = () => runQueue(
     items,
     async (item) => {
       const result = await produce(item, current, signal);
@@ -400,6 +403,15 @@ async function startConversion() {
       },
     },
   );
+  let done = 0;
+  let opening;
+  const cancelled = new Promise((resolve) => signal.addEventListener("abort", resolve));
+  do {
+    // Abrir una foto HEIC tarda más que convertirla: sin esperar, la cola terminaría con las demás a medio abrir.
+    await Promise.race([opening?.opened, cancelled]);
+    done += await convertPending();
+    opening = items.find(({ status }) => status === STATUS.ANALYZING);
+  } while (opening && !signal.aborted);
   countConversions("image", done);
   if (done) countStep("done");
 
