@@ -46,7 +46,8 @@ export function toolLink(file) {
   const tool = toolFor([file]);
   const here = document.querySelector("[data-tool]").dataset.tool;
   if (!tool || tool === here || (["audio", "video"].includes(tool) && validateFile(file, tool))) return null;
-  if (here === "pdf" && /\.(jpe?g|png)$/i.test(file.name)) return null; // Aquí también se abren: el problema es otro
+  // En "Imagen a PDF" estas también se abren: el problema es otro.
+  if (/\.(jpe?g|png)$/i.test(file.name) && document.querySelector('[name="pdfMode"][value="from-images"]')?.checked) return null;
   const link = document.createElement("a");
   link.href = document.querySelector(`nav a[data-nav="${tool}"]`).href;
   link.textContent = t.openIn[tool];

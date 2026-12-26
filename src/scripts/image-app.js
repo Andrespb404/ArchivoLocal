@@ -35,6 +35,8 @@ let earlier = new Set(); // Las que ya estaban listas cuando empezó
 let selected = null;
 let measuring = null; // AbortController mientras se convierte la imagen a la vista para saber cuánto pesará
 let drawn = null; // La imagen que muestra el lienzo
+let showNext = false; // La que se ve ya está lista y se agregaron más: pasa a la vista la primera que se lea
+let typing = null;
 let drawing = 0;
 
 const source = () => sourceRadios.find((radio) => radio.checked).value;
@@ -239,10 +241,11 @@ async function renderView() {
   const item = selected;
   $("imageView").hidden = !item;
   if (!item) return void (drawn = null);
-  const ready = readyFor(item, settings.get());
+  const current = settings.get();
+  const ready = readyFor(item, current);
   const output = item.result ?? ready?.result;
   // Mientras se calcula, queda lo anterior: volver a la original por un instante parecería un error.
-  if (source() === "converted" && !output && !ready && drawn === item) return;
+  if (source() === "converted" && !output && !ready && drawn === item && !needsSize(current)) return;
   const version = source() === "converted" && output ? "converted" : "original";
   const shown = version === "converted" ? output : { ...item.meta, blob: item.file };
   drawn = item;
@@ -265,6 +268,7 @@ async function renderView() {
 function selectItem(item) {
   const previous = selected;
   selected = item;
+  showNext = false;
   if (previous && rows.has(previous.id)) updateRow(previous);
   if (item) updateRow(item);
   updateState();
@@ -280,8 +284,9 @@ function ensureSelected() {
 
 function applySettings() {
   settings.save();
+  if (settings.sizeInputs.some((input) => input.getAttribute("aria-invalid"))) settings.invalidSize(needsSize(settings.get())); // El aviso se quita al corregirlo
   // El error pudo deberse a una opción: al cambiarla, se vuelve a intentar.
-  for (const item of items) if (item.status === STATUS.ERROR && item.retryable) requeueFailed(item);
+  if (!converting) for (const item of items) if (item.status === STATUS.ERROR && item.retryable) requeueFailed(item);
   updateAllRows();
   updateState();
   renderView();
@@ -318,11 +323,12 @@ async function analyze(item) {
   if (!items.includes(item)) return;
   updateRow(item);
   updateState();
-  if (item.meta && (!selected || selected.result)) selectItem(item); // La recién agregada, si la que se ve ya está lista
+  if (item.meta && (!selected || showNext)) selectItem(item);
 }
 
 function addFiles(files) {
   const wasEmpty = items.length === 0;
+  showNext = Boolean(selected?.result);
   [...files].forEach((file, order) => {
     const item = createItem(nextId++, file);
     items.push(item);
@@ -355,6 +361,7 @@ async function startConversion() {
     if (more) more.open = true;
     return void setTimeout(() => wrong.focus(), more ? UNFOLD_MS : 0);
   }
+  clearTimeout(typing);
   measuring?.abort();
   converting = new AbortController();
   earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
@@ -415,10 +422,8 @@ function convertAgain() {
 bindFilePicker(addFiles, t.dropHere);
 
 for (const radio of settings.radios) radio.addEventListener("change", applySettings);
-let typing = null;
 for (const input of settings.sizeInputs) {
   input.addEventListener("input", () => {
-    if (input.getAttribute("aria-invalid")) settings.invalidSize(); // El error se quita al corregirlo
     clearTimeout(typing);
     typing = setTimeout(applySettings, TYPING_MS);
   });
@@ -426,8 +431,10 @@ for (const input of settings.sizeInputs) {
 }
 for (const radio of sourceRadios) radio.addEventListener("change", renderView);
 
-toPdf.addEventListener("click", (event) => {
+toPdf.addEventListener("click", async (event) => {
   event.preventDefault();
+  // Sin conexión, el service worker mostraría la portada, y esta traería las imágenes de vuelta aquí.
+  if (!navigator.onLine && !(await caches.match(toPdf.pathname))) return showToast(t.toolNotSaved, "warning");
   openWith(items.filter((item) => item.meta).map((item) => item.file), toPdf.pathname);
 });
 

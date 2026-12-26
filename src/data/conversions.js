@@ -1672,7 +1672,7 @@ export const conversions = [
       title: 'Convertir JPG y PNG a WEBP gratis | ArchivoLocal',
       description: 'Convierte JPG, PNG y AVIF a WEBP para que tu página web cargue más rápido. Gratis, varias a la vez, con vista previa y en tu navegador.',
       h1: 'Convertir imágenes a WEBP',
-      intro: 'Pasa las imágenes de tu página o tu tienda a WEBP. Los PNG se guardan con o sin pérdida, según lo que pese menos.',
+      intro: 'Pasa las imágenes de tu página o tu tienda a WEBP. Las capturas en PNG pueden guardarse sin pérdida, si así pesan menos.',
       when: [
         'Una prueba de velocidad te pide imágenes en formatos modernos.',
         'Tienes logos en PNG y quieres que pesen menos sin perder la transparencia.',
@@ -1689,7 +1689,7 @@ export const conversions = [
       title: 'Convert JPG and PNG to WEBP for free | ArchivoLocal',
       description: 'Convert JPG, PNG and AVIF to WEBP so your website loads faster. Free, several at once, with a preview and in your browser.',
       h1: 'Convert images to WEBP',
-      intro: 'Turn the images on your website or store into WEBP. PNG is saved as lossy or lossless, whichever is smaller.',
+      intro: 'Turn the images on your website or store into WEBP. PNG screenshots can be saved lossless if that makes them smaller.',
       when: [
         'A speed test asks you for images in modern formats.',
         'You have PNG logos and want them smaller without losing transparency.',
