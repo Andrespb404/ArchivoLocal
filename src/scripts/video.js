@@ -259,6 +259,24 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
+/** Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo. */
+export async function trimBitrate(track, { start, end }, signal) {
+  const sink = new EncodedPacketSink(track);
+  const options = { metadataOnly: true };
+  let bytes = 0;
+  let from = Infinity;
+  let until = 0;
+  for await (const { timestamp, duration, byteLength } of sink.packets((await sink.getKeyPacket(start, options)) ?? undefined, undefined, options)) {
+    signal?.throwIfAborted();
+    if (timestamp > end + 1) break; // No vienen en orden: uno posterior al corte puede llegar antes que los últimos del fragmento.
+    if (timestamp < start || timestamp >= end) continue;
+    bytes += byteLength;
+    from = Math.min(from, timestamp);
+    until = Math.max(until, timestamp + duration);
+  }
+  return until > from ? (bytes * 8) / (until - from) : 0;
+}
+
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
 
 export async function convertVideo(file, settings, { onProgress = () => {}, onWarning = () => {}, signal } = {}) {
@@ -333,10 +351,10 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
     else if (cutsStart && !copy) {
       // Se recodifica solo para quitar el inicio: con la tasa que elige Mediabunny, el fragmento podía pesar más que el video entero.
-      const { averageBitrate } = await track.computePacketStats();
+      const bitrate = await trimBitrate(track, settings.trim, signal);
       // Con la misma tasa se ve casi igual que con la más alta (SSIM medido). H.264 necesita más que HEVC, VP9 o AV1.
-      const quality = new Quality({ bitrate: Math.ceil(averageBitrate * (bestVideo === "avc" && videoCodec !== "avc" ? 1.5 : 1)) });
-      if (averageBitrate > 0 && (await canEncodeVideo(bestVideo, { width, height, quality }))) video.quality = quality;
+      const quality = bitrate > 0 && new Quality({ bitrate: Math.ceil(bitrate * (bestVideo === "avc" && videoCodec !== "avc" ? 1.5 : 1)) });
+      if (quality && (await canEncodeVideo(bestVideo, { width, height, quality }))) video.quality = quality;
     }
 
     const format = container.format(file.size);

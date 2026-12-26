@@ -284,7 +284,7 @@ export async function stampPdf(file, { marks }) {
     const note = hasDigitalSignature(doc) ? t.signatureLost : undefined;
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const images = new Map(); // La misma firma en varias páginas se guarda una vez.
-    for (const { page: number, kind, x, y, width: share, png, text, size, color } of marks) {
+    for (const { page: number, photo, x, y, width: share, png, text, size, color } of marks) {
       const page = doc.getPage(number - 1);
       const { box, turn } = shownPage(page);
       const { width, height } = shownSize(box, turn);
@@ -298,7 +298,7 @@ export async function stampPdf(file, { marks }) {
         const imageHeight = (imageWidth * image.height) / image.width;
         clear(imageWidth, imageHeight);
         // La foto de una firma trae el papel: multiplicada, el blanco no tapa lo que hay debajo.
-        const blendMode = kind === "sign" ? BlendMode.Multiply : undefined;
+        const blendMode = photo ? BlendMode.Multiply : undefined;
         page.drawImage(image, { ...place(imageHeight), width: imageWidth, height: imageHeight, blendMode });
       } else {
         const points = size * Math.min(width, height);
@@ -381,12 +381,14 @@ export function describeImage(dict) {
     height: dict.lookup(PDFName.of("Height"))?.asNumber?.(),
     hasDecode: Boolean(dict.get(PDFName.of("Decode"))),
     hasMask: Boolean(dict.get(PDFName.of("Mask"))),
+    hasSoftMask: Boolean(dict.lookup(PDFName.of("SMask"))),
     isMask: dict.lookup(PDFName.of("ImageMask"))?.toString() === "true",
   };
 }
 
 // shortcut: las Flate con predictor (el filtro por fila de los PNG) se quedan como están; deshacerlo aquí si aparecen muchos PDF así.
-const isRaw = ({ filters, hasPredictor, width, height }) => filters[0] === "/FlateDecode" && !hasPredictor && width * height <= MAX_RAW_PIXELS;
+// Con transparencia tampoco: lo que oculta la máscara suele ser negro, y al reducirla se vería como un borde.
+const isRaw = ({ filters, hasPredictor, hasSoftMask, width, height }) => filters[0] === "/FlateDecode" && !hasPredictor && !hasSoftMask && width * height <= MAX_RAW_PIXELS;
 
 export const canRecompress = (info) =>
   Boolean(info) && info.filters.length === 1 && (info.filters[0] === "/DCTDecode" || isRaw(info)) && (info.components === 3 || info.components === 1) && info.bits === 8 && !info.hasDecode && !info.hasMask && !info.isMask;
@@ -426,7 +428,9 @@ async function recompressImage(context, ref, stream, info, { maxSide, quality })
   const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality })).arrayBuffer());
   // Un dibujo o una captura sin pérdida se vería peor en JPEG: solo se cambia si el ahorro es grande, como en una foto o un escaneo.
   if (bytes.length >= stream.contents.length * (lossless ? 0.6 : 1)) return;
-  const replacement = context.stream(bytes, { Type: "XObject", Subtype: "Image", Width: width, Height: height, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "DCTDecode" });
+  // Los píxeles sin pérdida pasaron sin convertir: siguen necesitando su perfil de color. El lienzo siempre guarda en RGB, aunque la imagen fuera gris.
+  const ColorSpace = lossless && info.components === 3 ? stream.dict.get(PDFName.of("ColorSpace")) : "DeviceRGB";
+  const replacement = context.stream(bytes, { Type: "XObject", Subtype: "Image", Width: width, Height: height, ColorSpace, BitsPerComponent: 8, Filter: "DCTDecode" });
   for (const key of KEEP_KEYS) {
     const value = stream.dict.get(PDFName.of(key));
     if (value) replacement.dict.set(PDFName.of(key), value);

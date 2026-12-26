@@ -172,6 +172,8 @@ test("comprimir abre los escaneos sin pérdida y deja como están los que ganan 
     incompleta: flate(raw(100), "DeviceGray"),
     predictor: flate(color, "DeviceRGB", { DecodeParms: { Predictor: 15, Colors: 3, Columns: 100 } }),
     dibujo: flate(new Uint8Array(100 * 80 * 3), "DeviceRGB"),
+    transparente: flate(color, "DeviceRGB", { SMask: flate(raw(100), "DeviceGray") }),
+    perfil: flate(color, [PDFName.of("ICCBased"), doc.context.register(doc.context.stream(raw(100), { N: 3 }))]),
   };
   const page = doc.addPage();
   for (const [name, ref] of Object.entries(images)) page.node.newXObject(name, ref);
@@ -192,7 +194,10 @@ test("comprimir abre los escaneos sin pérdida y deja como están los que ganan 
   const { blob } = await compressPdf(new File([await doc.save()], "escaneo.pdf"), {});
   const { context: saved } = await PDFDocument.load(await blob.arrayBuffer());
   const filters = Object.fromEntries(Object.entries(images).map(([name, ref]) => [name, String(saved.lookup(ref).dict.get(PDFName.of("Filter")))]));
-  assert.deepEqual(filters, { color: "/DCTDecode", gris: "/DCTDecode", incompleta: "/FlateDecode", predictor: "/FlateDecode", dibujo: "/FlateDecode" });
+  assert.deepEqual(filters, { color: "/DCTDecode", gris: "/DCTDecode", incompleta: "/FlateDecode", predictor: "/FlateDecode", dibujo: "/FlateDecode", transparente: "/FlateDecode", perfil: "/DCTDecode" });
+  const colorSpace = (name) => String(saved.lookup(images[name]).dict.get(PDFName.of("ColorSpace")));
+  assert.match(colorSpace("perfil"), /ICCBased/, "sin su perfil, los colores se verían apagados");
+  assert.equal(colorSpace("gris"), "/DeviceRGB", "el lienzo guarda en RGB");
   assert.deepEqual([...seen[0].data.slice(0, 8)], [color[0], color[1], color[2], 255, color[3], color[4], color[5], 255]);
   assert.deepEqual([(await compressPdf(new File([blob], "otra-vez.pdf"), {})).note, (await compressPdf(await samplePdf(2), {})).note], [t.pdfImagesKept, t.pdfAlreadyOptimized]);
   const [gray] = raw(1);
@@ -444,4 +449,17 @@ test("un campo que queda debajo de una firma pasa a la página; los demás se pu
     assert.ok(value >= 0, "lo que decía el campo se sigue viendo");
     assert.ok(fnArray.indexOf(OPS.paintImageXObject) > value, "la firma queda encima");
   }
+});
+
+test("solo la foto de una firma se multiplica con la página", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  const file = new File([await doc.save()], "a.pdf");
+  const mark = { page: 1, kind: "sign", png: PNG, x: 0.3, y: 0.6, width: 0.2 };
+  const blends = async (extra) => {
+    const { blob } = await stampPdf(file, { marks: [{ ...mark, ...extra }] });
+    const { context } = await PDFDocument.load(await blob.arrayBuffer());
+    return context.enumerateIndirectObjects().some(([, object]) => String(object).includes("/BM /Multiply"));
+  };
+  assert.deepEqual([await blends({ photo: true }), await blends({ photo: false })], [true, false]);
 });

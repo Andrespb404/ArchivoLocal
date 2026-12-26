@@ -60,6 +60,7 @@ function keepInside(mark) {
 function createNode(mark) {
   const node = document.createElement("div");
   node.className = `mark mark-${mark.kind}`;
+  node.classList.toggle("is-photo", Boolean(mark.photo));
   node.mark = mark;
   node.tabIndex = 0;
   node.setAttribute("role", "button");
@@ -271,12 +272,15 @@ function addSignature(source, { x = 0, y = 0, width = source.width, height = sou
   const image = document.createElement("canvas");
   image.width = Math.max(1, Math.round(width * scale));
   image.height = Math.max(1, Math.round(height * scale));
-  image.getContext("2d").drawImage(source, x, y, width, height, 0, 0, image.width, image.height);
+  const context = image.getContext("2d");
+  context.drawImage(source, x, y, width, height, 0, 0, image.width, image.height);
+  // Sin nada transparente es la foto de un papel. Una firma dibujada o un logo sin fondo se ponen tal cual: multiplicados, uno claro no se vería sobre una página oscura.
+  const photo = context.getImageData(0, 0, image.width, image.height).data.every((value, index) => index % 4 < 3 || value === 255);
   const page = layer.getBoundingClientRect();
   // Una imagen alta no debe tapar media página.
   const share = Math.min(SIGN_WIDTH, (0.3 * page.height * image.width) / (image.height * page.width));
   const { page: number } = open;
-  add({ kind: "sign", page: number, image, x: 0.33, y: 0.62, width: share });
+  add({ kind: "sign", page: number, image, photo, x: 0.33, y: 0.62, width: share });
   setText($("markStatus"), t.marks.added(number));
   nodeOf(selected).focus({ preventScroll: true });
   layer.scrollIntoView({ block: "nearest" });

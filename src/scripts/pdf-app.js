@@ -211,7 +211,10 @@ function updateState() {
   $("trustLine").hidden = state !== "empty";
   $("filesSection").hidden = state === "empty";
   $("actions").hidden = state === "empty";
-  if (state === "empty") parked = [];
+  if (state === "empty") {
+    parked = [];
+    for (const [input] of Object.values(PAGE_FIELDS)) input.value = ""; // Eran las páginas del PDF anterior.
+  }
   // Solo las herramientas que sirven para estos archivos: con una imagen, las de PDF dejarían la lista vacía.
   const kinds = [...items.map((item) => item.file), ...parked].filter((file) => file.size <= MAX_PDF_SIZE).map(kindOf);
   const fits = modeRadios.filter((radio) => kinds.includes(MODES[radio.value].kind));
@@ -417,8 +420,14 @@ function isArranged(item) {
   const pages = arrangement(item);
   return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
 }
+/** ¿El resultado puede traer solo una parte del PDF? Descargarlo no guarda el documento. */
+const isPartial = () => ["split", "to-images"].includes(currentMode());
 /** Resultados con los que se siguió, firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
-const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && (undelivered.has(item.file) || marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages)));
+const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => {
+  const done = item.status === STATUS.DONE;
+  if (undelivered.has(item.file) && (!done || isPartial())) return true;
+  return !done && (marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
+});
 
 // ==================== PÁGINAS A LA VISTA ====================
 const viewable = (item) => Boolean(item.meta) && (kindOf(item.file) === "image" || item.meta.pages > 0);
@@ -1091,13 +1100,12 @@ btnCancel.addEventListener("click", (event) => {
 btnZip.addEventListener("click", downloads.downloadAll);
 btnAgain.addEventListener("click", () => {
   if (hasUnsaved() && !confirm(t.confirmReconvert)) return;
+  const joined = combined?.downloaded;
   combined = null;
   for (const item of items) {
     if (item.status !== STATUS.DONE) continue;
-    if (item.downloaded) {
-      item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
-      undelivered.delete(item.file);
-    }
+    if (item.downloaded) item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
+    if ((item.downloaded || joined) && !isPartial()) undelivered.delete(item.file);
     requeue(item);
   }
   updateAllRows();
@@ -1112,7 +1120,6 @@ $("btnNext").addEventListener("click", () => {
   combined = null;
   parked = [];
   [...items].forEach(removeItem);
-  for (const [input] of Object.values(PAGE_FIELDS)) input.value = ""; // Eran las páginas del PDF anterior.
   downloads.clearLabel();
   addFiles([file], { focus: false });
   if (preset) modesBox.open = true; // Ya, para que su contenido acepte el foco después: mientras se despliega, no lo recibe.

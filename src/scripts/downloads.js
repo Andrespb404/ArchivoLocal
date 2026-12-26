@@ -6,6 +6,7 @@ import { $, ZIP_MAX_BYTES, saveFile, showToast, zipBlobs } from "./shared-ui.js"
 
 const LABEL_MS = 2200;
 const SHARE_MAX_BYTES = 50 * 1024 ** 2; // Con más, muchas apps rechazan el archivo o la hoja de compartir falla.
+const SHARE_MAX_FILES = 10; // Límite de Chrome
 
 /** `combined()` devuelve el archivo único, si lo hay. `label()` es el texto temporal del botón: "Preparando ZIP…" o "Descargado". */
 export function createDownloads({ items, combined, updateRow, updateState }) {
@@ -69,9 +70,14 @@ export function createDownloads({ items, combined, updateRow, updateState }) {
     if (!navigator.canShare || !matchMedia("(pointer: coarse)").matches) return [];
     const single = combined();
     const results = single ? [single] : items.filter((item) => item.status === STATUS.DONE && item.result).map((item) => item.result);
+    // Chrome en Android rechaza los ZIP y más de diez archivos, pero canShare no lo dice.
+    if (results.length > SHARE_MAX_FILES || results.some(({ name }) => name.endsWith(".zip"))) return [];
     if (results.reduce((sum, { blob }) => sum + blob.size, 0) > SHARE_MAX_BYTES) return [];
     const taken = new Set();
-    const files = results.map(({ blob, name }) => new File([blob], uniqueName(name, taken), { type: blob.type.split(";")[0] }));
+    const files = results.map(({ blob, name }) => {
+      const type = blob.type.split(";")[0];
+      return new File([blob], uniqueName(name, taken), { type: type === "audio/mp4" ? "audio/x-m4a" : type }); // El único nombre de M4A que Chrome acepta en Android.
+    });
     return files.length && navigator.canShare({ files }) ? files : [];
   }
 

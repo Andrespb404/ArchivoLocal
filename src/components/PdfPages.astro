@@ -373,8 +373,11 @@ const text = ui[lang].pdfOptions;
     max-block-size: none;
     border-radius: 0;
     background: none;
-    mix-blend-mode: multiply; /* Igual que en el PDF: el papel de una foto no tapa la página */
     pointer-events: none;
+  }
+
+  .preview-stage .mark.is-photo canvas {
+    mix-blend-mode: multiply; /* Igual que en el PDF: el papel de una foto no tapa la página */
   }
 
   /* Tamaño y línea de base iguales que en marks.js: lo que se ve es lo que se guarda. */

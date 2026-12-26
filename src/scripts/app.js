@@ -853,9 +853,8 @@ function typeTrim(which) {
   input.setAttribute("aria-invalid", String(time === null));
   if (time === null) return setText($("trimStatus"), t.trimInvalid);
   setTrim(applyTrimPoint(selected.trim, which, time, duration));
-  const applied = (selected.trim ?? { start: 0, end: duration })[which]; // Pudo ajustarse, o el usuario no quiso reemplazar el resultado.
-  input.value = formatTime(applied);
-  if (source() === "original") audio.currentTime = applied;
+  // Pudo ajustarse, o el usuario no quiso reemplazar el resultado. La reproducción no se mueve: al salir del campo se puede estar pulsando "Fin aquí".
+  input.value = formatTime((selected.trim ?? { start: 0, end: duration })[which]);
 }
 
 function markTrim(which) {
