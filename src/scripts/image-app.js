@@ -216,8 +216,7 @@ function updateState() {
 
   settings.sync(selected && fitSize(selected.meta, current));
   setText($("taskLead"), leadText(current));
-  const usable = items.filter((item) => item.meta);
-  toPdf.hidden = !usable.length;
+  toPdf.hidden = !items.some((item) => item.meta);
 
   $("queueHint").hidden = items.length < 2 || running || state === "done";
   setText($("queueHint"), t.imageSeveralHint);
@@ -429,7 +428,9 @@ toPdf.addEventListener("click", async (event) => {
   event.preventDefault();
   // Sin conexión, el service worker mostraría la portada, y esta traería las imágenes de vuelta aquí.
   if (!navigator.onLine && !(await caches.match(toPdf.pathname))) return showToast(t.toolNotSaved, "warning");
-  openWith(items.filter((item) => item.meta).map((item) => item.file), toPdf.pathname);
+  // Con el tipo que se leyó: la herramienta de PDF lo busca en el nombre, y puede no decirlo. Las que aún se abren van tal cual.
+  const files = items.filter((item) => item.status !== STATUS.ERROR || item.meta).map(({ file, meta }) => (meta ? new File([file], file.name, { type: `image/${meta.kind === "jpg" ? "jpeg" : meta.kind}` }) : file));
+  openWith(files, toPdf.pathname);
 });
 
 queueList.addEventListener("click", (event) => {

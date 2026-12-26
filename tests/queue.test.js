@@ -14,7 +14,7 @@ import {
   uniqueName,
 } from "../src/scripts/queue.js";
 import { t } from "../src/scripts/messages.js";
-import { UserError, pickable } from "../src/scripts/shared-ui.js";
+import { UserError, pickable, runWorker } from "../src/scripts/shared-ui.js";
 
 function pending(id) {
   const item = createItem(id, { name: `${id}.wav` });
@@ -170,4 +170,10 @@ test("En iPhone y iPad el selector no pide HEIC: Fotos entrega entonces un JPG",
   assert.equal(pickable(list, { userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 5 }), clean); // iPad
   assert.equal(pickable(list, { userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 0 }), list);
   assert.equal(pickable(list, { userAgent: "Windows NT 10.0", platform: "Win32", maxTouchPoints: 10 }), list);
+});
+
+test("un trabajo cancelado antes de empezar no se hace", async () => {
+  const worker = { ended: false, sent: false, terminate() { this.ended = true; }, postMessage() { this.sent = true; } };
+  await assert.rejects(runWorker(worker, {}, { signal: AbortSignal.abort() }), { name: "AbortError" });
+  assert.deepEqual([worker.ended, worker.sent], [true, false]);
 });

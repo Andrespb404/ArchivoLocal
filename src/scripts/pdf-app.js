@@ -84,6 +84,7 @@ const btnAgain = $("btnAgain");
 const items = [];
 const downloads = createDownloads({ items, combined: () => combined, updateRow, updateState });
 const rows = new Map();
+const imageCopies = new WeakMap(); // Imágenes ya abiertas para el PDF. Por archivo: al pasar por otra herramienta la fila se crea de nuevo.
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null;
@@ -332,7 +333,8 @@ async function analyze(item) {
   if (!items.includes(item)) return;
   const isImage = kindOf(item.file) === "image";
   try {
-    const meta = isImage ? { source: await imageForPdf(item.file, item.reading.signal) } : await inspectPdf(item.file);
+    const meta = isImage ? { source: imageCopies.get(item.file) ?? (await imageForPdf(item.file, item.reading.signal)) } : await inspectPdf(item.file);
+    if (isImage) imageCopies.set(item.file, meta.source);
     Object.assign(item, { status: STATUS.PENDING, meta });
     if (meta.encrypted) applyLock(item);
   } catch (err) {

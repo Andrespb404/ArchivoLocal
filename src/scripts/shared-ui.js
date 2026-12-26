@@ -231,6 +231,7 @@ export function runWorker(worker, job, { onItem = () => {}, onProgress = () => {
       reject(signal.reason);
     };
     signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) return stop(); // Cancelaron antes de llegar aquí
     worker.onmessage = ({ data }) => {
       if (data.type === "item") onItem(data.index);
       else if (data.type === "progress") onProgress(data.value, data.stage);

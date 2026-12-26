@@ -333,7 +333,7 @@ export const ui = {
         description: 'Pasa PDF a JPG o PNG, imágenes a PDF, y une o divide documentos gratis, en tu navegador. Sin registro, sin anuncios y sin marcas de agua.',
         h1: 'Convierte, une, comprime y divide PDF gratis',
         dropTitle: 'Arrastra tu PDF aquí',
-        dropMeta: 'También imágenes para crear un PDF · hasta 200 MB por PDF',
+        dropMeta: 'También JPG, PNG, WEBP, HEIC o AVIF para crear un PDF · hasta 200 MB por PDF',
         features: [
           { title: 'Diez herramientas', text: 'Firmar o agregar texto, PDF a imagen, imagen a PDF, unir, dividir, organizar, comprimir, numerar, proteger y desbloquear, todo en la misma página.' },
           { title: 'Sin esperas de subida', text: 'Tus documentos se procesan en tu navegador, sin subirlos.' },
@@ -716,7 +716,7 @@ export const ui = {
         description: 'Turn PDF into JPG or PNG, images into PDF, and merge or split documents for free, in your browser. No sign-up, no ads and no watermarks.',
         h1: 'Convert, merge, compress and split PDF for free',
         dropTitle: 'Drag your PDF here',
-        dropMeta: 'Also images to create a PDF · up to 200 MB per PDF',
+        dropMeta: 'Also JPG, PNG, WEBP, HEIC or AVIF to create a PDF · up to 200 MB per PDF',
         features: [
           { title: 'Ten tools', text: 'Sign or add text, PDF to image, image to PDF, merge, split, organize, compress, number, protect and unlock, all on the same page.' },
           { title: 'No uploads', text: 'Your documents are processed in your browser, without uploading them.' },
