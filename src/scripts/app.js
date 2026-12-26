@@ -438,7 +438,10 @@ function removeItem(item) {
 
 // ==================== CONVERTIR ====================
 async function startConversion() {
-  const hadFocus = document.activeElement === btnConvert;
+  btnConvert.focus({ preventScroll: true }); // Al salir del campo se aplica el tiempo que se estaba escribiendo.
+  // Un tiempo mal escrito no se aplicó: convertir así daría el archivo entero.
+  const unread = Object.values(trimInputs).find((input) => input.getAttribute("aria-invalid") === "true");
+  if (unread) return unread.focus();
   converting = new AbortController();
   earlier = new Set(items.filter((item) => item.status === STATUS.DONE));
   const { signal } = converting;
@@ -448,7 +451,7 @@ async function startConversion() {
   countStep("convert");
   for (const feature of usedFeatures(items.filter((item) => item.status === STATUS.PENDING), current)) countStep("use", feature);
   updateState();
-  if (hadFocus) btnCancel.focus({ preventScroll: true });
+  btnCancel.focus({ preventScroll: true });
   // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
   $("actions").scrollIntoView({ block: "nearest" });
   // Debe pedirse durante el clic; sin await porque solo OGG y AAC necesitan el contexto en marcha.
@@ -989,6 +992,8 @@ queueList.addEventListener("click", (event) => {
   }
 });
 
+// Sin esto, el campo de tiempo perdería el foco al pulsar: el recorte cambia los textos, el botón se mueve y el clic se pierde.
+btnConvert.addEventListener("mousedown", (event) => event.preventDefault());
 btnConvert.addEventListener("click", startConversion);
 // Cancelar aparece bajo el cursor al convertir: el segundo clic de un doble clic no debe cancelar.
 btnCancel.addEventListener("click", (event) => {

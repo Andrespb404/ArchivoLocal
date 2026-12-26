@@ -456,7 +456,8 @@ export async function compressPdf(file, { level = "medium" }, { onProgress = () 
     }
     onProgress(95, t.processing);
     const bytes = await doc.save(COMPACT);
-    if (bytes.length >= file.size) {
+    if (bytes.length > file.size * 0.97) {
+      // Ordenar el archivo por dentro siempre ahorra un poco: no es lo que se pidió, y sin aviso parecería que no funcionó.
       const note = kept > file.size / 4 ? t.pdfImagesKept : t.pdfAlreadyOptimized;
       return { name, blob: new Blob([file], { type: "application/pdf" }), before: file.size, note };
     }

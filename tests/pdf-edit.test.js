@@ -194,6 +194,7 @@ test("comprimir abre los escaneos sin pérdida y deja como están los que ganan 
   const filters = Object.fromEntries(Object.entries(images).map(([name, ref]) => [name, String(saved.lookup(ref).dict.get(PDFName.of("Filter")))]));
   assert.deepEqual(filters, { color: "/DCTDecode", gris: "/DCTDecode", incompleta: "/FlateDecode", predictor: "/FlateDecode", dibujo: "/FlateDecode" });
   assert.deepEqual([...seen[0].data.slice(0, 8)], [color[0], color[1], color[2], 255, color[3], color[4], color[5], 255]);
+  assert.deepEqual([(await compressPdf(new File([blob], "otra-vez.pdf"), {})).note, (await compressPdf(await samplePdf(2), {})).note], [t.pdfImagesKept, t.pdfAlreadyOptimized]);
   const [gray] = raw(1);
   assert.deepEqual([...seen[1].data.slice(0, 4)], [gray, gray, gray, 255]);
 });

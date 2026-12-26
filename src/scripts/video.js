@@ -335,7 +335,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
       // Se recodifica solo para quitar el inicio: con la tasa que elige Mediabunny, el fragmento podía pesar más que el video entero.
       const { averageBitrate } = await track.computePacketStats();
       // Con la misma tasa se ve casi igual que con la más alta (SSIM medido). H.264 necesita más que HEVC, VP9 o AV1.
-      const quality = new Quality({ bitrate: Math.ceil(averageBitrate * (videoCodec === bestVideo ? 1 : 1.5)) });
+      const quality = new Quality({ bitrate: Math.ceil(averageBitrate * (bestVideo === "avc" && videoCodec !== "avc" ? 1.5 : 1)) });
       if (averageBitrate > 0 && (await canEncodeVideo(bestVideo, { width, height, quality }))) video.quality = quality;
     }
 
