@@ -44,6 +44,8 @@
   --lift: -2px;
   --press: 0.98;
   --pop: 1.012;
+  --zoom: 0.4;
+  --blur: 10px;
   --seg-speed: 0.3s;
   --eq-animation: eq;
 }
@@ -78,6 +80,8 @@
     --lift: 0px;
     --press: 1;
     --pop: 1;
+    --zoom: 0;
+    --blur: 0px;
     --seg-speed: 0s;
     --eq-animation: eq-soft;
   }
@@ -152,13 +156,48 @@ input:disabled {
 }
 
 /* ---------- Animaciones ---------- */
-@view-transition {
-  navigation: auto;
-}
-
+/* El permiso para animar el cambio de página (@view-transition) está en public/js/theme.js. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.2s;
+}
+
+/* La pieza para soltar es la misma en todas las páginas: al pasar de una a otra cambia de tamaño a la vista.
+   Con el panel del menú abierto está tapada, y con nombre propio saldría por encima. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.menu-open) #dropzone {
+    view-transition-name: dropzone;
+  }
+}
+
+::view-transition-group(dropzone) {
+  overflow: clip;
+  animation-duration: 0.35s;
+  animation-timing-function: var(--ease);
+}
+
+/* Crece el recuadro, no la letra. */
+::view-transition-old(dropzone),
+::view-transition-new(dropzone) {
+  height: 100%;
+  background: #fff;
+  object-fit: none;
+  object-position: left center;
+  animation-duration: 0.2s;
+}
+
+/* Igual el menú, que con un archivo abierto está contraído y en la página siguiente se abre. */
+::view-transition-old(menu),
+::view-transition-new(menu) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(menu) {
+    animation: none;
+  }
 }
 
 @keyframes rise {
@@ -172,6 +211,14 @@ input:disabled {
 @keyframes rise-again {
   from {
     opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+
+@keyframes focus-in {
+  from {
+    opacity: 0;
+    filter: blur(var(--blur));
     transform: translateY(var(--rise));
   }
 }
@@ -213,6 +260,11 @@ input:disabled {
 /* Solo fill "backwards": un fill final bloquearía el transform de los estados hover. */
 .enter {
   animation: rise 0.5s var(--ease) backwards;
+}
+
+/* Solo el título y el video: desenfocar bloques grandes, o lo que se mueve al desplazarse, cansa y cuesta. */
+.enter-blur {
+  animation-name: focus-in;
 }
 
 .enter-1 {

@@ -34,10 +34,10 @@ const byId = Object.fromEntries(conversions.map((conversion) => [conversion.id, 
 >
   <div class="home">
     {lang === 'es' && <a class="in-english" id="inEnglish" href={ui.en.home} hreflang="en" lang="en" hidden>View this site in English</a>}
-    <h1 class="title enter">{page.h1}</h1>
+    <h1 class="title enter enter-blur">{page.h1}</h1>
     <div class="hero">
       <Dropzone lang={lang} />
-      <figure class="film enter enter-1">
+      <figure class="film enter enter-blur enter-1">
         <video id="demo" muted loop playsinline preload="metadata" width="1120" height="700" poster={`/media/demo-${lang}.jpg`} src={`/media/demo-${lang}.mp4`} aria-label={page.demoLabel}></video>
         <figcaption>
           <span>{page.demoCaption}</span>
