@@ -26,7 +26,7 @@ addEventListener("pageshow", ({ persisted }) => persisted && stopOpening());
 
 // Solo se ofrece, sin redirigir: los buscadores y quien prefiera el español se quedan aquí.
 const inEnglish = document.getElementById("inEnglish");
-if (inEnglish) inEnglish.hidden = !navigator.language.startsWith("en");
+if (inEnglish) inEnglish.hidden = navigator.language.startsWith("es");
 
 totalConversions().then((total) => {
   if (!total) return;
