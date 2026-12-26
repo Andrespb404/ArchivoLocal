@@ -19,16 +19,17 @@ import {
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { toolLink } from "./handoff.js";
+import { imageForPdf } from "./open-image.js";
 import { hasMarks, marksOf, marksToStamp, showMarks, startMarks } from "./pdf-marks.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, moveItemUp, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
-import { $, UserError, animateRowOut, bindFilePicker, resetControls, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
+import { $, UserError, animateRowOut, bindFilePicker, pickable, resetControls, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
 
 const MAX_PDF_SIZE = 200 * 1024 * 1024;
 const STORE = "audiolocal-pdf";
 const MODES = {
   "to-images": { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
-  "from-images": { accept: ".jpg,.jpeg,.png,image/jpeg,image/png", ordered: true, kind: "image" },
+  "from-images": { accept: pickable(".jpg,.jpeg,.png,.webp,.avif,.heic,.heif,image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"), ordered: true, kind: "image" },
   merge: { accept: ".pdf,application/pdf", ordered: true, kind: "pdf" },
   split: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   organize: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
@@ -71,7 +72,7 @@ const pagesLabel = $("pageGridLabel").textContent;
 const MAX_THUMBS = 500;
 // Lado mayor de la página a la vista: nítida en pantallas 2x, y unos 7 MB de memoria.
 const PREVIEW_PIXELS = 1600;
-const ANY_ACCEPT = $("fileInput").accept; // Sin archivos, sirve cualquiera: la herramienta se elige después.
+const ANY_ACCEPT = pickable($("fileInput").accept); // Sin archivos, sirve cualquiera: la herramienta se elige después.
 const queueList = $("queueList");
 const rowTemplate = $("queueRowTemplate");
 const btnConvert = $("btnConvert");
@@ -83,6 +84,7 @@ const btnAgain = $("btnAgain");
 const items = [];
 const downloads = createDownloads({ items, combined: () => combined, updateRow, updateState });
 const rows = new Map();
+const imageCopies = new WeakMap(); // Imágenes ya abiertas para el PDF. Por archivo: al pasar por otra herramienta la fila se crea de nuevo.
 let nextId = 1;
 let analysis = Promise.resolve();
 let converting = null;
@@ -103,13 +105,13 @@ const modesBox = $("pdfOthers") ?? $("pdfModes"); // En la página de una tarea,
 const shownMode = () => (task && currentMode() === preset ? task : currentMode());
 
 function kindOf(file) {
-  if (/^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name)) return "image";
+  if (/^image\/(jpeg|png|webp|avif|hei[cf])$/.test(file.type) || /\.(jpe?g|png|webp|avif|hei[cf])$/i.test(file.name)) return "image";
   return file.type === "application/pdf" || /\.pdf$/i.test(file.name) ? "pdf" : null;
 }
 
 function validate(file) {
   const kind = kindOf(file);
-  if (mode().kind === "image") return kind === "image" ? null : t.imageInvalid;
+  if (mode().kind === "image") return kind === "image" ? null : t.imageFormats;
   if (kind !== "pdf") return t.pdfInvalid;
   return file.size > MAX_PDF_SIZE ? t.pdfTooLarge : null;
 }
@@ -329,12 +331,16 @@ function applyLock(item) {
 
 async function analyze(item) {
   if (!items.includes(item)) return;
+  const isImage = kindOf(item.file) === "image";
   try {
-    Object.assign(item, { status: STATUS.PENDING, meta: await inspectPdf(item.file) });
-    if (item.meta.encrypted) applyLock(item);
+    const meta = isImage ? { source: imageCopies.get(item.file) ?? (await imageForPdf(item.file, item.reading.signal)) } : await inspectPdf(item.file);
+    if (isImage) imageCopies.set(item.file, meta.source);
+    Object.assign(item, { status: STATUS.PENDING, meta });
+    if (meta.encrypted) applyLock(item);
   } catch (err) {
+    if (!items.includes(item)) return; // Lo quitaron mientras se abría
     if (!(err instanceof UserError)) console.error(err);
-    Object.assign(item, { status: STATUS.ERROR, error: err instanceof UserError ? err.message : t.pdfDamaged });
+    Object.assign(item, { status: STATUS.ERROR, error: err instanceof UserError ? err.message : isImage ? t.imageUnreadable : t.pdfDamaged });
   }
   if (item.status === STATUS.ERROR) countError("reject", item.error);
   if (!items.includes(item)) return;
@@ -360,12 +366,11 @@ function addFiles(files, { focus = true } = {}) {
   files.forEach((file, order) => {
     const rejection = validate(file);
     if (rejection) countError("reject", rejection);
-    const item = createItem(nextId++, file, rejection);
+    const item = Object.assign(createItem(nextId++, file, rejection), { reading: new AbortController() });
     items.push(item);
     createRow(item, order);
-    if (!rejection && mode().kind === "image") Object.assign(item, { status: STATUS.PENDING, meta: {} });
-    // Uno a la vez: abrir varios PDF grandes en paralelo puede agotar la memoria.
-    if (!rejection && mode().kind === "pdf") analysis = analysis.then(() => analyze(item));
+    // Uno a la vez: abrir varios archivos grandes en paralelo puede agotar la memoria.
+    if (!rejection) analysis = analysis.then(() => analyze(item));
   });
   updateAllRows();
   updateState();
@@ -376,6 +381,7 @@ function removeItem(item) {
   const row = rows.get(item.id);
   const hadFocus = row.contains(document.activeElement);
   items.splice(items.indexOf(item), 1);
+  item.reading.abort();
   rows.delete(item.id);
   animateRowOut(row);
   if (item.status === STATUS.DONE) dropCombined(); // Uno con error no era parte del resultado
@@ -606,7 +612,7 @@ async function paintPage(state) {
     canvas.setAttribute("aria-label", `${state.item.file.name}, ${t.pageNumber(page)}`);
     try {
       if (state.pdf) await renderPage(state.pdf, page, canvas, PREVIEW_PIXELS);
-      else await paintImage(state.item.file, canvas);
+      else await paintImage(state.item.meta.source, canvas);
       if (!state.closed && page === state.page) {
         showMarks(null);
         swapPage(canvas);
@@ -774,9 +780,9 @@ const stampsOf = (item) =>
     return { width, height };
   });
 
-/** El archivo con sus firmas y textos: también van en lo que sale de las demás herramientas. */
+/** El archivo como entra en la conversión. Un PDF, con sus firmas y textos: también van en lo que sale de las demás herramientas. */
 async function sourceOf(item) {
-  if (!hasMarks(item)) return item.file;
+  if (!hasMarks(item)) return item.meta.source ?? item.file;
   const { blob } = await stampPdf(item.file, { marks: await stampsOf(item) });
   return new File([blob], item.file.name, { type: "application/pdf" });
 }
@@ -969,6 +975,7 @@ function changeMode() {
       if (invalid) newlyParked++;
       const row = rows.get(item.id);
       items.splice(items.indexOf(item), 1);
+      item.reading.abort();
       rows.delete(item.id);
       row.remove();
     } else if (item.status === STATUS.DONE) {

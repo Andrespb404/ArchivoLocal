@@ -144,7 +144,6 @@ const messages = {
     watch: "Ver",
     view: "Ver",
     pdfInvalid: "Usa un archivo PDF.",
-    imageInvalid: "Usa una imagen JPG o PNG.",
     imageFormats: "Usa una imagen JPG, PNG, WEBP, HEIC o AVIF.",
     heicNotLoaded: "La primera foto HEIC necesita internet. Conéctate y agrégala de nuevo.",
     heicIsSmaller: "HEIC comprime más: para que pese menos, baja la calidad o el tamaño.",
@@ -217,7 +216,7 @@ const messages = {
     pdfActions: { rotate: "Girar PDF", "to-images": "Convertir a imágenes", "from-images": "Crear PDF", merge: "Unir PDF", split: "Dividir PDF", organize: "Organizar PDF", compress: "Comprimir PDF", number: "Numerar páginas", sign: "Firmar PDF", text: "Agregar texto", protect: "Proteger PDF", unlock: "Desbloquear PDF" },
     pdfDrop: {
       "to-images": { title: "Arrastra tus PDF aquí", hint: "Cada página se convierte en una imagen", limit: "hasta 200 MB por PDF" },
-      "from-images": { title: "Arrastra tus imágenes aquí", hint: "Una página por imagen, en el orden que elijas", limit: "JPG o PNG" },
+      "from-images": { title: "Arrastra tus imágenes aquí", hint: "Una página por imagen, en el orden que elijas", limit: "JPG, PNG, WEBP, HEIC o AVIF" },
       merge: { title: "Arrastra los PDF que quieres unir", hint: "Podrás ordenarlos antes de unirlos", limit: "hasta 200 MB por PDF" },
       split: { title: "Arrastra el PDF que quieres dividir", hint: "Una página por archivo o los rangos que elijas", limit: "hasta 200 MB" },
       organize: { title: "Arrastra el PDF que quieres organizar", hint: "Reordena, quita o gira páginas", limit: "hasta 200 MB por PDF" },
@@ -373,7 +372,6 @@ const messages = {
     watch: "Watch",
     view: "View",
     pdfInvalid: "Use a PDF file.",
-    imageInvalid: "Use a JPG or PNG image.",
     imageFormats: "Use a JPG, PNG, WEBP, HEIC or AVIF image.",
     heicNotLoaded: "The first HEIC photo needs internet. Connect and add it again.",
     heicIsSmaller: "HEIC compresses more: for a smaller file, lower the quality or the size.",
@@ -446,7 +444,7 @@ const messages = {
     pdfActions: { rotate: "Rotate PDF", "to-images": "Convert to images", "from-images": "Create PDF", merge: "Merge PDFs", split: "Split PDF", organize: "Organize PDF", compress: "Compress PDF", number: "Number pages", sign: "Sign PDF", text: "Add text", protect: "Protect PDF", unlock: "Unlock PDF" },
     pdfDrop: {
       "to-images": { title: "Drag your PDFs here", hint: "Each page becomes an image", limit: "up to 200 MB per PDF" },
-      "from-images": { title: "Drag your images here", hint: "One page per image, in the order you choose", limit: "JPG or PNG" },
+      "from-images": { title: "Drag your images here", hint: "One page per image, in the order you choose", limit: "JPG, PNG, WEBP, HEIC or AVIF" },
       merge: { title: "Drag the PDFs you want to merge", hint: "You can reorder them before merging", limit: "up to 200 MB per PDF" },
       split: { title: "Drag the PDF you want to split", hint: "One page per file or the ranges you choose", limit: "up to 200 MB" },
       organize: { title: "Drag the PDF you want to organize", hint: "Reorder, remove or rotate pages", limit: "up to 200 MB per PDF" },

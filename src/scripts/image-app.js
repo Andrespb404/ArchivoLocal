@@ -1,15 +1,13 @@
-import heifScript from "libheif-js/libheif-wasm/libheif.js?url";
-import heifWasm from "libheif-js/libheif-wasm/libheif.wasm?url";
 import { formatBytes } from "./audio.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
-import { pngPixels } from "./exif.js";
 import { openWith, toolLink } from "./handoff.js";
-import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isDisplayP3, isResized, needsSize, outputKind, readImage } from "./image.js";
+import { LABELS, fitSize, imageAction, isResized, needsSize, outputKind } from "./image.js";
 import { t } from "./messages.js";
+import { convertImage, readMeta } from "./open-image.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, outputName, requeue, runQueue, stageLabel } from "./queue.js";
 import { imageSettings as settings } from "./settings-image.js";
-import { $, UserError, animateRowOut, bindFilePicker, runWorker, setRowButton, setText, showRun, showToast } from "./shared-ui.js";
+import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showRun, showToast } from "./shared-ui.js";
 
 const { task: TASK, preset: PRESET } = $("optionsSection").dataset; // Lo que promete la página: "compress" o "resize", o un formato. Vacíos en la general
 const TYPING_MS = 300;
@@ -54,8 +52,7 @@ function produce(item, current, signal) {
   if (ready) return ready;
   const { kind, source: file } = item.meta;
   const job = { file, kind, format: current.format, to: outputKind(item.meta, current, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
-  // El nombre lleva el idioma: el worker no tiene documento del que leerlo.
-  return runWorker(new Worker(new URL("./image-worker.js", import.meta.url), { type: "module", name: t.locale }), job, { signal }, t.conversionFailed);
+  return convertImage(job, signal);
 }
 
 /** Convierte la imagen a la vista con los ajustes de ahora: así se ve el peso real y el resultado antes de pulsar nada. */
@@ -219,8 +216,7 @@ function updateState() {
 
   settings.sync(selected && fitSize(selected.meta, current));
   setText($("taskLead"), leadText(current));
-  const usable = items.filter((item) => item.meta);
-  toPdf.hidden = !usable.length || !usable.every(({ meta }) => meta.kind === "jpg" || meta.kind === "png");
+  toPdf.hidden = counts.analyzing > 0 || !items.some((item) => item.meta); // Mientras se abren, alguna se quedaría fuera
 
   $("queueHint").hidden = items.length < 2 || running || state === "done";
   setText($("queueHint"), t.imageSeveralHint);
@@ -297,31 +293,6 @@ function applySettings() {
 }
 
 // ==================== AGREGAR Y ANALIZAR ====================
-/** La foto HEIC en un formato que este navegador lee. Se hace una vez: cada cambio de opciones parte de esta copia. */
-function openHeic(file, head, signal) {
-  if (typeof OffscreenCanvas === "undefined") throw new UserError(t.imageCannotCreate(LABELS.jpg)); // Safari anterior a 16.4
-  const texts = { notLoaded: t.heicNotLoaded, reloadNeeded: t.reloadNeeded, tooLarge: t.imageTooLarge, outOfMemory: t.outOfMemory };
-  const job = { file, script: heifScript, wasm: heifWasm, displayP3: isDisplayP3(head), maxPixels: MAX_PIXELS, texts };
-  return runWorker(new Worker(new URL("./heic-worker.js", import.meta.url)), job, { signal }, t.imageUnreadable);
-}
-
-async function readMeta(file, signal) {
-  const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
-  const { kind, animated } = readImage(head);
-  if (!kind) throw new UserError(t.imageFormats);
-  // Un PNG de pocos KB puede abrirse en gigabytes: se mide antes.
-  if (kind === "png" && pngPixels(head) > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  const source = kind === "heic" ? await openHeic(file, head, signal) : file;
-  const bitmap = await createImageBitmap(source).catch((err) => {
-    console.warn(err);
-    throw new UserError(t.imageUnreadable);
-  });
-  const { width, height } = bitmap;
-  bitmap.close();
-  if (width * height > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  return { kind, animated, width, height, source };
-}
-
 async function analyze(item) {
   if (!items.includes(item)) return;
   try {
@@ -457,7 +428,9 @@ toPdf.addEventListener("click", async (event) => {
   event.preventDefault();
   // Sin conexión, el service worker mostraría la portada, y esta traería las imágenes de vuelta aquí.
   if (!navigator.onLine && !(await caches.match(toPdf.pathname))) return showToast(t.toolNotSaved, "warning");
-  openWith(items.filter((item) => item.meta).map((item) => item.file), toPdf.pathname);
+  // Con el tipo que se leyó: la herramienta de PDF lo busca en el nombre, y puede no decirlo.
+  const files = items.filter((item) => item.meta).map(({ file, meta }) => new File([file], file.name, { type: `image/${meta.kind === "jpg" ? "jpeg" : meta.kind}` }));
+  openWith(files, toPdf.pathname);
 });
 
 queueList.addEventListener("click", (event) => {

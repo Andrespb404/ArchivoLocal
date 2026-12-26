@@ -914,7 +914,7 @@ export const conversions = [
     es: {
       name: 'JPG a PDF',
       title: 'Convertir JPG a PDF gratis y sin registro | ArchivoLocal',
-      description: 'Junta tus imágenes JPG o PNG en un solo PDF, en el orden que quieras. Gratis, en tu navegador, sin anuncios ni marcas de agua.',
+      description: 'Junta tus imágenes JPG, PNG, WEBP o HEIC en un solo PDF, en el orden que quieras. Gratis, en tu navegador, sin anuncios ni marcas de agua.',
       h1: 'Convertir JPG a PDF gratis, sin registro',
       intro: 'Reúne fotos, capturas o documentos escaneados en un solo PDF. Ordénalos como quieras y descarga un archivo listo para enviar.',
       when: [
@@ -922,16 +922,16 @@ export const conversions = [
         'Un trámite pide un solo archivo con varias páginas.',
         'Quieres juntar capturas de pantalla en un documento.',
       ],
-      expect: 'Cada imagen ocupa una página, sin agrandarse ni deformarse. Elige A4, Carta o una página del mismo tamaño que la imagen, sin márgenes. El tamaño del PDF depende de tus imágenes, porque se incluyen sin recomprimir.',
+      expect: 'Cada imagen ocupa una página, sin agrandarse ni deformarse. Elige A4, Carta o una página del mismo tamaño que la imagen, sin márgenes. El tamaño del PDF depende de tus imágenes: JPG y PNG se incluyen sin recomprimir, y WEBP, HEIC y AVIF pasan a JPG.',
       faq: [
         { question: '¿Puedo cambiar el orden de las imágenes?', answer: 'Sí. Usa el botón "Mover arriba" en la lista antes de crear el PDF.' },
-        { question: '¿Qué formatos de imagen admite?', answer: 'JPG y PNG.' },
+        { question: '¿Qué formatos de imagen admite?', answer: 'JPG, PNG, WEBP, HEIC y AVIF. De un WEBP animado se usa el primer cuadro, y lo transparente queda en blanco.' },
       ],
     },
     en: {
       name: 'JPG to PDF',
       title: 'Convert JPG to PDF for free, with no sign-up | ArchivoLocal',
-      description: 'Combine your JPG or PNG images into a single PDF, in the order you want. Free, in your browser, with no ads and no watermarks.',
+      description: 'Combine your JPG, PNG, WEBP or HEIC images into a single PDF, in the order you want. Free, in your browser, with no ads and no watermarks.',
       h1: 'Convert JPG to PDF for free, with no sign-up',
       intro: 'Bring photos, screenshots or scanned documents together in one PDF. Put them in the order you want and download a file ready to send.',
       when: [
@@ -939,10 +939,10 @@ export const conversions = [
         'A form asks for a single file with several pages.',
         'You want to combine screenshots into one document.',
       ],
-      expect: 'Each image takes one page, without being enlarged or distorted. Choose A4, Letter or a page the same size as the image, with no margins. The PDF size depends on your images, since they are included without recompressing.',
+      expect: 'Each image takes one page, without being enlarged or distorted. Choose A4, Letter or a page the same size as the image, with no margins. The PDF size depends on your images: JPG and PNG are included without recompressing, and WEBP, HEIC and AVIF are turned into JPG.',
       faq: [
         { question: 'Can I change the order of the images?', answer: 'Yes. Use the "Move up" button in the list before creating the PDF.' },
-        { question: 'Which image formats are supported?', answer: 'JPG and PNG.' },
+        { question: 'Which image formats are supported?', answer: 'JPG, PNG, WEBP, HEIC and AVIF. An animated WEBP uses its first frame, and transparent parts turn white.' },
       ],
     },
   },

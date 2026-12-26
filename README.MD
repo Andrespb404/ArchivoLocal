@@ -30,7 +30,7 @@ Requiere Node 26.
     npm run build
 
 ## Componentes copiados a mano
-`public/js/lame.min.js` es `lame.min.js` de [lamejs 1.2.1](https://www.npmjs.com/package/lamejs/v/1.2.1), sin modificar. `tests/licenses.test.js` comprueba su hash. libheif va igual: `image-app.js` toma sus dos archivos con `?url`, sin empaquetarlos. Las licencias de todos los componentes están en `/licenses.html`.
+`public/js/lame.min.js` es `lame.min.js` de [lamejs 1.2.1](https://www.npmjs.com/package/lamejs/v/1.2.1), sin modificar. `tests/licenses.test.js` comprueba su hash. libheif va igual: `open-image.js` toma sus dos archivos con `?url`, sin empaquetarlos. Las licencias de todos los componentes están en `/licenses.html`.
 
 ## Uso del sitio
 `npm run uso` muestra los pasos que dio la gente en los últimos 7 días (`npm run uso -- 30` para 30). Necesita `KV_REST_API_URL` y `KV_REST_API_READ_ONLY_TOKEN` en `.env.local`. Los pasos que se cuentan están en `src/data/steps.js`; si cambian, actualiza la página de Privacidad.
