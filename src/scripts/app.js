@@ -34,7 +34,7 @@ import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { toolLink } from "./handoff.js";
 import { t } from "./messages.js";
-import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "./trim.js";
+import { applyTrimPoint, dragTrimPoint, formatTime, parseTime, trimmedDuration } from "./trim.js";
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
@@ -75,6 +75,7 @@ const audio = $("playerAudio");
 const seek = $("playerSeek");
 const timeline = $("timeline");
 const trimHandles = { start: $("trimHandleStart"), end: $("trimHandleEnd") };
+const trimInputs = { start: $("trimStart"), end: $("trimEnd") };
 const sourceRadios = [...document.querySelectorAll('input[name="playerSource"]')];
 
 const items = [];
@@ -318,6 +319,7 @@ function updateState() {
   btnZip.classList.toggle("btn-wide", state === "done");
   setText($("zipLabel"), downloads.label() ?? (counts.done === 1 || combined ? t.download : t.downloadAll));
   btnAgain.hidden = state !== "done";
+  downloads.syncShare(state === "done");
   btnClear.hidden = running;
 
   $("queueHint").hidden = items.length < 2 || running || !items.some(canEdit);
@@ -770,7 +772,7 @@ function renderPlayer() {
   $("playerTrim").hidden = !canTrim;
   timeline.classList.toggle("can-trim", canTrim);
   const busy = item.status === STATUS.CONVERTING;
-  for (const control of [$("btnTrimStart"), $("btnTrimEnd"), $("btnTrimClear"), ...Object.values(trimHandles)]) control.disabled = busy;
+  for (const control of [$("btnTrimStart"), $("btnTrimEnd"), $("btnTrimClear"), ...Object.values(trimHandles), ...Object.values(trimInputs)]) control.disabled = busy;
   for (const handle of Object.values(trimHandles)) handle.hidden = !canTrim;
   renderTrim(original ? item.trim : null);
 
@@ -802,6 +804,10 @@ function renderTrim(trim, dragging = null) {
     handle.max = seekSteps(duration);
     if (which !== dragging) handle.value = (time / duration) * handle.max;
     handle.setAttribute("aria-valuetext", formatTime(time));
+    const input = trimInputs[which];
+    if (input === document.activeElement) continue; // No se borra lo que se está escribiendo.
+    input.value = formatTime(time);
+    input.removeAttribute("aria-invalid");
   }
   timeline.classList.toggle("is-trimmed", Boolean(trim));
   $("btnTrimClear").hidden = !trim;
@@ -834,6 +840,19 @@ function setTrim(trim) {
   updateRow(item);
   updateState();
   renderPlayer();
+}
+
+/** Al salir del campo o pulsar Enter. Si no se entiende, lo escrito se queda para poder corregirlo. */
+function typeTrim(which) {
+  const input = trimInputs[which];
+  const { duration } = selected.meta;
+  const time = parseTime(input.value);
+  input.setAttribute("aria-invalid", String(time === null));
+  if (time === null) return setText($("trimStatus"), t.trimInvalid);
+  setTrim(applyTrimPoint(selected.trim, which, time, duration));
+  const applied = (selected.trim ?? { start: 0, end: duration })[which]; // Pudo ajustarse, o el usuario no quiso reemplazar el resultado.
+  input.value = formatTime(applied);
+  if (source() === "original") audio.currentTime = applied;
 }
 
 function markTrim(which) {
@@ -991,6 +1010,14 @@ $("btnTrimClear").addEventListener("click", () => {
   setTrim(null);
   $("btnTrimStart").focus(); // "Quitar recorte" se oculta al usarlo
 });
+for (const [which, input] of Object.entries(trimInputs)) {
+  input.addEventListener("change", () => typeTrim(which));
+  input.addEventListener("input", () => {
+    if (input.getAttribute("aria-invalid") !== "true") return;
+    input.removeAttribute("aria-invalid"); // El error se quita al empezar a corregirlo.
+    renderTrim(selected.trim);
+  });
+}
 for (const [which, handle] of Object.entries(trimHandles)) {
   // Mientras se arrastra solo se muestra; se aplica al soltar, porque puede pedir confirmación.
   handle.addEventListener("input", () => {

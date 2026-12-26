@@ -14,7 +14,7 @@ const text = ui[lang].pdfOptions;
       </div>
     )
   }
-  <div id="imageOptions">
+  <div id="to-imagesOptions" hidden>
     <div class="row-field first">
       <span class="field-label" id="imageFormatLabel">{text.imageFormat}</span>
       <div class="seg seg-quiet seg-options image-formats" role="radiogroup" aria-labelledby="imageFormatLabel">
@@ -37,12 +37,32 @@ const text = ui[lang].pdfOptions;
         <option value="300">{text.dpi300}</option>
       </select>
     </div>
+    <div class="field dpi-field">
+      <label class="field-label" for="pdfImagePages">{text.ranges}</label>
+      <input type="text" id="pdfImagePages" autocomplete="off" placeholder={text.rangesPlaceholder} aria-describedby="imagePagesHint" />
+      <p class="hint" id="imagePagesHint" aria-live="polite">{text.imagePagesHint}</p>
+    </div>
   </div>
 
-  <div class="field" id="splitOptions" hidden>
-    <label class="field-label" for="pdfRanges">{text.ranges}</label>
-    <input type="text" id="pdfRanges" autocomplete="off" placeholder={text.rangesPlaceholder} aria-describedby="rangesHint" />
-    <p class="hint" id="rangesHint" aria-live="polite">{text.rangesHint}</p>
+  <div class="field" id="from-imagesOptions" hidden>
+    <label class="field-label" for="pdfPageSize">{text.pageSize}</label>
+    <select id="pdfPageSize">
+      <option value="a4" selected>{text.pageA4}</option>
+      <option value="letter">{text.pageLetter}</option>
+      <option value="image">{text.pageImage}</option>
+    </select>
+  </div>
+
+  <div id="splitOptions" hidden>
+    <div class="field">
+      <label class="field-label" for="pdfRanges">{text.ranges}</label>
+      <input type="text" id="pdfRanges" autocomplete="off" placeholder={text.rangesPlaceholder} aria-describedby="rangesHint" />
+      <p class="hint" id="rangesHint" aria-live="polite">{text.rangesHint}</p>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="pdfRangesJoin" disabled />
+      {text.rangesJoin}
+    </label>
   </div>
 
   <div id="organizeOptions" hidden>

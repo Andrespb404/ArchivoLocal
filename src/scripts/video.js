@@ -259,10 +259,6 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
-// Cuánto subir la tasa de bits del original al recodificar, para que no se note la segunda pérdida.
-const SAME_CODEC = 1.2;
-const NEWER_CODEC = 1.8; // De HEVC, VP9 o AV1 a H.264, que necesita más para verse igual
-
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
 
 export async function convertVideo(file, settings, { onProgress = () => {}, onWarning = () => {}, signal } = {}) {
@@ -338,7 +334,8 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     else if (cutsStart && !copy) {
       // Se recodifica solo para quitar el inicio: con la tasa que elige Mediabunny, el fragmento podía pesar más que el video entero.
       const { averageBitrate } = await track.computePacketStats();
-      const quality = new Quality({ bitrate: Math.ceil(averageBitrate * (videoCodec === bestVideo ? SAME_CODEC : NEWER_CODEC)) });
+      // Con la misma tasa se ve casi igual que con la más alta (SSIM medido). H.264 necesita más que HEVC, VP9 o AV1.
+      const quality = new Quality({ bitrate: Math.ceil(averageBitrate * (videoCodec === bestVideo ? 1 : 1.5)) });
       if (averageBitrate > 0 && (await canEncodeVideo(bestVideo, { width, height, quality }))) video.quality = quality;
     }
 

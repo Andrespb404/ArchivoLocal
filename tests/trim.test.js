@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyTrimPoint, dragTrimPoint, formatTime, trimmedDuration } from "../src/scripts/trim.js";
+import { applyTrimPoint, dragTrimPoint, formatTime, parseTime, trimmedDuration } from "../src/scripts/trim.js";
 
 test("marca inicio y fin por separado", () => {
   const trim = applyTrimPoint(null, "start", 10, 60);
@@ -33,6 +33,12 @@ test("al arrastrar, un extremo se detiene antes del otro", () => {
   assert.equal(dragTrimPoint({ start: 10, end: 60 }, "start", 0, 60), null);
   assert.equal(dragTrimPoint(null, "start", 0.2, 0.3), null); // Más corto que el mínimo: no se puede recortar
   assert.equal(dragTrimPoint(null, "end", 0.1, 0.3), null);
+});
+
+test("lee un tiempo escrito a mano", () => {
+  for (const [text, seconds] of [["1:05.3", 65.3], ["1:05,3", 65.3], [" 65 ", 65], ["0:00.0", 0], ["90:00", 5400], ["1:02:03", 3723], ["5.", 5]]) assert.equal(parseTime(text), seconds, text);
+  for (const text of ["", "abc", "1:", "1:60", "1:60:00", "1:2:3:4", "-5", "1.2.3", "1e3"]) assert.equal(parseTime(text), null, text);
+  for (const seconds of [0, 65.3, 3599.9, 7322.5]) assert.equal(parseTime(formatTime(seconds)), seconds); // Lo que muestra el campo se vuelve a leer igual.
 });
 
 test("calcula la duración y la muestra con décimas", () => {

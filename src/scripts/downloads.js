@@ -1,10 +1,11 @@
 // Descargas de la cola: un resultado, todos en un ZIP o el archivo único de unir. Igual en audio, video y PDF.
-import { countError } from "./counter.js";
+import { countError, countStep } from "./counter.js";
 import { t } from "./messages.js";
 import { STATUS, uniqueName } from "./queue.js";
 import { $, ZIP_MAX_BYTES, saveFile, showToast, zipBlobs } from "./shared-ui.js";
 
 const LABEL_MS = 2200;
+const SHARE_MAX_BYTES = 50 * 1024 ** 2; // Con más, muchas apps rechazan el archivo o la hoja de compartir falla.
 
 /** `combined()` devuelve el archivo único, si lo hay. `label()` es el texto temporal del botón: "Preparando ZIP…" o "Descargado". */
 export function createDownloads({ items, combined, updateRow, updateState }) {
@@ -63,5 +64,34 @@ export function createDownloads({ items, combined, updateRow, updateState }) {
     }
   }
 
-  return { label: () => label, clearLabel: () => setLabel(null), downloadItem, downloadAll };
+  /** Los resultados que se pueden pasar a otra app, como File. Solo en pantallas táctiles: en una computadora se descarga y se adjunta. */
+  function shareable() {
+    if (!navigator.canShare || !matchMedia("(pointer: coarse)").matches) return [];
+    const single = combined();
+    const results = single ? [single] : items.filter((item) => item.status === STATUS.DONE && item.result).map((item) => item.result);
+    if (results.reduce((sum, { blob }) => sum + blob.size, 0) > SHARE_MAX_BYTES) return [];
+    const taken = new Set();
+    const files = results.map(({ blob, name }) => new File([blob], uniqueName(name, taken), { type: blob.type.split(";")[0] }));
+    return files.length && navigator.canShare({ files }) ? files : [];
+  }
+
+  const btnShare = $("btnShare");
+  btnShare.addEventListener("click", async () => {
+    btnShare.disabled = true;
+    try {
+      // Sin nada que esperar antes: el navegador exige que salga directo del toque.
+      await navigator.share({ files: shareable() });
+      countStep("share");
+    } catch (err) {
+      if (err.name === "AbortError") return; // La persona cerró la hoja de compartir.
+      console.warn(err);
+      showToast(t.shareFailed, "error");
+      countError("fail", t.shareFailed);
+    } finally {
+      btnShare.disabled = false;
+    }
+  });
+  const syncShare = (done) => (btnShare.hidden = !done || !shareable().length);
+
+  return { syncShare, label: () => label, clearLabel: () => setLabel(null), downloadItem, downloadAll };
 }

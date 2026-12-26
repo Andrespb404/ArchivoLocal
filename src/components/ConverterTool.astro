@@ -38,7 +38,8 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
       )
     }
     <Actions lang={lang}>
-      <button type="button" class="btn" id="btnAgain" hidden>{tool === 'pdf' ? ui[lang].pdfOptions.again : ui[lang].options.again}</button>
+      {tool === 'pdf' && <button type="button" class="btn" id="btnNext" hidden>{ui[lang].pdfOptions.next}</button>}
+      <button type="button" class="btn" id="btnAgain" hidden>{ui[lang].options.again}</button>
     </Actions>
     {
       tool !== 'pdf' && (

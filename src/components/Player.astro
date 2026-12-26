@@ -53,8 +53,16 @@ const text = ui[lang].player;
   </div>
 
   <div class="trim" id="playerTrim" hidden>
-    <button type="button" class="text-btn" id="btnTrimStart">{text.trimStart}</button>
-    <button type="button" class="text-btn" id="btnTrimEnd">{text.trimEnd}</button>
+    <div class="field point">
+      <label class="field-label" for="trimStart">{text.start}</label>
+      <input type="text" id="trimStart" autocomplete="off" spellcheck="false" aria-describedby="trimStatus" />
+      <button type="button" class="text-btn" id="btnTrimStart">{text.trimStart}</button>
+    </div>
+    <div class="field point">
+      <label class="field-label" for="trimEnd">{text.end}</label>
+      <input type="text" id="trimEnd" autocomplete="off" spellcheck="false" aria-describedby="trimStatus" />
+      <button type="button" class="text-btn" id="btnTrimEnd">{text.trimEnd}</button>
+    </div>
     <button type="button" class="text-btn" id="btnTrimClear" hidden>{text.trimClear}</button>
     <span class="trim-status" id="trimStatus" role="status"></span>
   </div>
@@ -417,8 +425,27 @@ const text = ui[lang].player;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    margin-top: 8px;
+    gap: 4px 16px;
+    margin-top: 12px;
+  }
+
+  .point {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .point input {
+    width: 6em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .point input[aria-invalid='true'] {
+    border-color: var(--warning);
+  }
+
+  .trim:has([aria-invalid='true']) .trim-status {
+    color: var(--warning);
   }
 
   .trim-status {

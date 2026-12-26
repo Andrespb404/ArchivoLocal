@@ -34,6 +34,15 @@ export function dragTrimPoint(trim, which, time, duration) {
 /** Duración que tendrá el resultado. */
 export const trimmedDuration = (trim, duration) => (trim ? trim.end - trim.start : duration);
 
+/** De "1:05.3", "1:05,3", "65" o "1:02:03" a segundos. null si no se entiende. */
+export function parseTime(text) {
+  const match = text.trim().replace(",", ".").match(/^(?:(?:(\d+):)?(\d+):)?(\d+(?:\.\d*)?)$/);
+  if (!match) return null;
+  const [hours, minutes, seconds] = [match[1], match[2], match[3]].map((part) => Number(part ?? 0));
+  if ((match[2] && seconds >= 60) || (match[1] && minutes >= 60)) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
 /** Tiempo con décimas, como "1:05.3": el recorte necesita más precisión que la duración de la lista. */
 export function formatTime(seconds) {
   const tenths = Math.round(seconds * 10);

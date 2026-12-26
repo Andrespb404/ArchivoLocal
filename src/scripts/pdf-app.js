@@ -39,7 +39,7 @@ const MODES = {
   unlock: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
 };
 // Modos con su propio panel de opciones (id `${modo}Options`).
-const OPTION_PANELS = ["split", "organize", "compress", "number", "sign", "protect", "unlock"];
+const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "protect", "unlock"];
 
 const tool = document.querySelector(".converter");
 const modeRadios = [...document.querySelectorAll('input[name="pdfMode"]')];
@@ -47,10 +47,17 @@ const imageFormatRadios = [...document.querySelectorAll('input[name="imageFormat
 const dpiSelect = $("pdfDpi");
 const rangesInput = $("pdfRanges");
 const rangesHintText = $("rangesHint").textContent;
+const rangesJoin = $("pdfRangesJoin");
+const imagePagesInput = $("pdfImagePages");
+const imagePagesHintText = $("imagePagesHint").textContent;
 const orderInput = $("pdfOrder");
 const orderHintText = $("orderHint").textContent;
 // Campo de páginas de cada modo que lo usa: se valida al escribir, antes de convertir.
-const PAGE_FIELDS = { split: [rangesInput, "rangesHint", rangesHintText], organize: [orderInput, "orderHint", orderHintText] };
+const PAGE_FIELDS = {
+  split: [rangesInput, "rangesHint", rangesHintText],
+  organize: [orderInput, "orderHint", orderHintText],
+  "to-images": [imagePagesInput, "imagePagesHint", imagePagesHintText],
+};
 const numberStart = $("pdfNumberStart");
 const password = $("pdfPassword");
 const passwordRepeat = $("pdfPasswordRepeat");
@@ -232,10 +239,10 @@ function updateState() {
   // Con miniaturas, el orden se cambia ahí. La página de una tarea siempre muestra su título.
   const byThumbs = currentModeName === "organize" && Boolean(view) && hasThumbs(view.item);
   // Las opciones salen con el editor: antes, este las empujaría justo cuando se van a tocar.
-  $("optionsSection").hidden = state !== "queue" || running || !items.some((item) => item.meta) || (!preset && (byThumbs || ["from-images", "merge"].includes(currentModeName)));
-  $("imageOptions").hidden = currentModeName !== "to-images";
+  $("optionsSection").hidden = state !== "queue" || running || !items.some((item) => item.meta) || (!preset && (byThumbs || currentModeName === "merge"));
   for (const panel of OPTION_PANELS) $(`${panel}Options`).hidden = currentModeName !== panel;
   $("organizeOptions").hidden ||= byThumbs;
+  rangesJoin.disabled = !rangesInput.value.trim(); // Todas las páginas en un solo PDF es el mismo archivo.
 
   btnConvert.hidden = running || !hasWork;
   const needsTwo = currentModeName === "merge" && counts.pending === 1;
@@ -279,6 +286,8 @@ function updateState() {
   setText($("zipLabel"), downloads.label() ?? (singleOutput ? t.download : t.downloadAll));
   btnClear.hidden = running;
   btnAgain.hidden = state !== "done";
+  $("btnNext").hidden = state !== "done" || !nextResult();
+  downloads.syncShare(state === "done");
 
   // Al unir no hace falta: todos terminan en el mismo archivo.
   $("queueHint").hidden = items.length < 2 || state !== "queue" || running || mode().ordered;
@@ -392,6 +401,15 @@ function moveUp(touched) {
   (up.hidden ? row.querySelector('[data-action="remove"]') : up).focus({ preventScroll: true });
 }
 
+const undelivered = new WeakSet(); // Archivos que salieron de "Seguir con este PDF" sin descargarse antes: solo existen aquí.
+/** El resultado, si es un solo PDF que otra herramienta puede abrir: { blob, name, downloaded }. */
+function nextResult() {
+  const done = items.filter((item) => item.status === STATUS.DONE);
+  const result = combined ?? (done.length === 1 && { ...done[0].result, downloaded: done[0].downloaded });
+  const opens = result?.blob?.type === "application/pdf" && result.blob.size <= MAX_PDF_SIZE && currentMode() !== "protect";
+  return opens ? result : null;
+}
+
 const hasUnsaved = () => hasUnsavedResults(items.filter((item) => item.result)) || Boolean(combined && !combined.downloaded);
 const arrangement = (item) => (editing && view.item === item ? thumbPages() : item.layout);
 /** Organizar: ¿se movió, giró o quitó alguna página? */
@@ -399,8 +417,8 @@ function isArranged(item) {
   const pages = arrangement(item);
   return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
 }
-/** Firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
-const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && (marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages)));
+/** Resultados con los que se siguió, firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
+const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => item.status !== STATUS.DONE && (undelivered.has(item.file) || marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages)));
 
 // ==================== PÁGINAS A LA VISTA ====================
 const viewable = (item) => Boolean(item.meta) && (kindOf(item.file) === "image" || item.meta.pages > 0);
@@ -692,13 +710,13 @@ function clearDropMark() {
 
 // ==================== CONVERTIR ====================
 function settingsFor(name) {
-  if (name === "to-images") return { format: imageFormatRadios.find((radio) => radio.checked).value, dpi: Number(dpiSelect.value) };
+  if (name === "to-images") return { format: imageFormatRadios.find((radio) => radio.checked).value, dpi: Number(dpiSelect.value), pages: imagePagesInput.value };
   if (name === "organize") return { order: orderInput.value, rotate: Number($("pdfRotate").value) };
   if (name === "compress") return { level: $("pdfCompress").value };
   if (name === "number") return { position: $("pdfNumberPosition").value, start: numberStart.valueAsNumber };
   if (name === "protect") return { password: password.value };
   if (name === "unlock") return { password: unlockPassword.value };
-  return { ranges: rangesInput.value };
+  return { ranges: rangesInput.value, join: rangesJoin.checked && !rangesJoin.disabled };
 }
 
 /** Páginas de un PDF con miniaturas: como se dejaron o, si no se tocó, como están en el archivo. */
@@ -716,13 +734,18 @@ function rotateEveryPdf() {
   showToast(t.pdfsRotated(targets.length));
 }
 
+/** Lo escrito en un campo de páginas, leído con `read` (parseRanges o pageOrder). */
+function pagesFrom(read, text, { meta }) {
+  const pages = read(text, meta.pages);
+  if (!pages) throw new UserError(t.rangesInvalid(meta.pages));
+  return pages;
+}
+
 /** Páginas de salida de Organizar: [{ page, rotate }], de las miniaturas o del campo de texto y el giro general. */
 function organizePages(item, { order, rotate }) {
   if (editing && view.item === item) return thumbPages();
   if (hasThumbs(item)) return layoutOf(item);
-  const pages = pageOrder(order, item.meta.pages);
-  if (!pages) throw new UserError(t.rangesInvalid(item.meta.pages));
-  return pages.map((page) => ({ page, rotate }));
+  return pagesFrom(pageOrder, order, item).map((page) => ({ page, rotate }));
 }
 
 // Operaciones que devuelven un solo PDF por archivo.
@@ -762,14 +785,14 @@ async function perFile(name, signal) {
       let outputs;
       const file = name === "sign" ? item.file : await sourceOf(item);
       if (name === "organize" && organizePages(item, settings).some(({ rotate }) => rotate)) countStep("use", "rotate");
-      if (name === "to-images") outputs = await pdfToImages(file, settings, report);
+      if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
       else if (name === "organize") outputs = [await organizePdf(file, { pages: organizePages(item, settings) }, report)];
       else if (name === "sign") outputs = [await stampPdf(file, { marks: await stampsOf(item) }, report)];
       else if (SINGLE_OUTPUT[name]) outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
       else {
-        const ranges = parseRanges(settings.ranges, item.meta.pages);
-        if (!ranges) throw new UserError(t.rangesInvalid(item.meta.pages));
-        outputs = await splitPdf(file, ranges, report);
+        const ranges = pagesFrom(parseRanges, settings.ranges, item);
+        outputs = await splitPdf(file, settings.join ? [ranges.flat()] : ranges, report);
+        if (settings.join) outputs[0].name = `${baseName(item.file.name)}-${t.pagesSuffix}.pdf`; // "1-5" no diría que son la 1 y la 5
       }
       if (outputs.length === 1) return { ...outputs[0], count: 1 };
       const taken = new Set();
@@ -811,7 +834,7 @@ async function combine(name, signal) {
       currentIndex = files.length;
       files.push(await sourceOf(item));
     }
-    const blob = name === "merge" ? await mergePdfs(files, report) : await imagesToPdf(files, report);
+    const blob = name === "merge" ? await mergePdfs(files, report) : await imagesToPdf(files, { size: $("pdfPageSize").value }, report);
     pending.forEach((item) => Object.assign(item, { status: STATUS.DONE, progress: 100 }));
     combined = { blob, name: name === "merge" ? t.mergedName : t.imagesPdfName, downloaded: false };
   } catch (err) {
@@ -1047,8 +1070,7 @@ modeRadios.forEach((radio) => radio.addEventListener("change", changeMode));
 imageFormatRadios.forEach((radio) => radio.addEventListener("change", saveSettings));
 imageFormatRadios.forEach((radio) => radio.addEventListener("change", updateState));
 dpiSelect.addEventListener("change", saveSettings);
-rangesInput.addEventListener("input", updateState);
-orderInput.addEventListener("input", updateState);
+for (const [input] of Object.values(PAGE_FIELDS)) input.addEventListener("input", updateState);
 [numberStart, password, passwordRepeat].forEach((input) => input.addEventListener("input", updateState));
 // Al corregir la contraseña, los que fallaron por ella se pueden volver a intentar.
 unlockPassword.addEventListener("input", () => {
@@ -1072,14 +1094,33 @@ btnAgain.addEventListener("click", () => {
   combined = null;
   for (const item of items) {
     if (item.status !== STATUS.DONE) continue;
-    if (item.downloaded) item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
+    if (item.downloaded) {
+      item.savedPages = JSON.stringify(arrangement(item)); // Ya están en el PDF descargado
+      undelivered.delete(item.file);
+    }
     requeue(item);
   }
   updateAllRows();
   updateState();
+  goToModes();
+});
+$("btnNext").addEventListener("click", () => {
+  const { blob, name, downloaded } = nextResult();
+  if (losesEdits() && !confirm(t.confirmEdits)) return; // Las de un archivo que quedó con error
+  const file = new File([blob], name, { type: blob.type });
+  if (!downloaded) undelivered.add(file);
+  combined = null;
+  parked = [];
+  [...items].forEach(removeItem);
+  downloads.clearLabel();
+  addFiles([file], { focus: false });
+  goToModes();
+});
+/** Lleva a las herramientas, para elegir qué hacer ahora. */
+function goToModes() {
   if (preset) modesBox.open = true;
   (modesBox.hidden ? btnConvert : modeRadios.find((radio) => radio.checked)).focus();
-});
+}
 btnClear.addEventListener("click", () => {
   if ((hasUnsaved() && !confirm(t.confirmRestart)) || (losesEdits() && !confirm(t.confirmEdits))) return;
   combined = null;

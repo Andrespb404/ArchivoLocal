@@ -322,11 +322,11 @@ const text = ui[lang].pdfOptions;
   .marks {
     position: absolute;
     inset: 0;
-    width: min(100cqw, 100cqh * var(--ratio));
+    --page: min(100cqw, 100cqh * var(--ratio)); /* No es un contenedor: en algunos navegadores eso aislaría la mezcla de la firma. */
+    width: var(--page);
     aspect-ratio: var(--ratio);
     margin: auto;
     overflow: hidden;
-    container-type: size;
   }
 
   .mark {
@@ -373,13 +373,14 @@ const text = ui[lang].pdfOptions;
     max-block-size: none;
     border-radius: 0;
     background: none;
+    mix-blend-mode: multiply; /* Igual que en el PDF: el papel de una foto no tapa la página */
     pointer-events: none;
   }
 
   /* Tamaño y línea de base iguales que en marks.js: lo que se ve es lo que se guarda. */
   .mark-text {
     color: #111112;
-    font: 400 calc(var(--size) * 100cqmin) / 1.2 Arial, Helvetica, sans-serif;
+    font: 400 calc(var(--size) * min(var(--page), var(--page) / var(--ratio))) / 1.2 Arial, Helvetica, sans-serif;
     font-kerning: none;
     font-variant-ligatures: none;
     white-space: pre;
