@@ -1,7 +1,7 @@
 {
   "name": "ArchivoLocal",
   "short_name": "ArchivoLocal",
-  "description": "Convert audio, video and PDF for free, with no sign-up and no ads.",
+  "description": "Convert audio, video, PDF and images for free, with no sign-up and no ads.",
   "lang": "en",
   "start_url": "/en.html",
   "display": "standalone",

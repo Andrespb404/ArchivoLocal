@@ -10,7 +10,7 @@ export const STEPS = {
   reject: errors, // El archivo no se pudo abrir, antes de convertir
   bpm: null, // La página de BPM mostró el tempo
   convert: null,
-  use: ["trim", "join", "speed", "pitch", "normalize", "fade", "mute", "rotate", "soundtrack", "to-images", "from-images", "merge", "split", "organize", "compress", "number", "sign", "text", "protect", "unlock"],
+  use: ["trim", "resize", "join", "speed", "pitch", "normalize", "fade", "mute", "rotate", "soundtrack", "to-images", "from-images", "merge", "split", "organize", "compress", "number", "sign", "text", "protect", "unlock"],
   done: null,
   cancel: null,
   fail: errors,
@@ -23,6 +23,8 @@ const fixed = ["audio", "video", "pdf", "about", "privacy", "terms", "licenses"]
 export const PAGES = new Set([
   "/",
   "/en.html",
+  "/imagen.html",
+  "/en/image.html",
   ...fixed.flatMap((name) => [`/${name}.html`, `/en/${name}.html`]),
   ...conversions.flatMap((conversion) => [conversionPath(conversion, "es"), conversionPath(conversion, "en")]),
 ]);

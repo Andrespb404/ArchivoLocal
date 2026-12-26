@@ -1,0 +1,121 @@
+---
+import TaskPanel from './TaskPanel.astro';
+import { conversionPath, conversions } from '../data/conversions.js';
+import { ui } from '../i18n/ui.js';
+
+const { lang = 'es', name, task, preset, quality: presetQuality = 'medium' } = Astro.props;
+const text = ui[lang].imageOptions;
+const auto = task === 'resize' ? 'same' : 'auto'; // Quien cambia el tamaño no espera otro formato
+const formats = [auto, 'jpg', 'png', 'webp'];
+const qualities = ['high', 'medium', 'low'];
+// Lo que hace la página va primero; el resto queda a un clic. Sin tarea (o solo con un formato), todo a la vista.
+const layouts = {
+  compress: { main: ['quality', 'format'], more: ['size', 'notes'] },
+  resize: { main: ['size', 'format'], more: ['quality', 'notes'] },
+};
+const { main, more } = layouts[task] ?? { main: ['format', 'quality', 'size', 'notes'] };
+---
+
+<TaskPanel title={task ? name : text.result} lead task={task} preset={preset} main={main} more={more} moreLabel={ui[lang].options.more}>
+  <Fragment slot="format">
+    <span class="field-label save-as" id="formatLabel">{ui[lang].options.saveAs}</span>
+    <div class="seg seg-four formats" role="radiogroup" aria-labelledby="formatLabel">
+      <span class="seg-slider" aria-hidden="true"></span>
+      {
+        formats.map((format) => (
+          <label>
+            <input class="sr-only" type="radio" name="imageFormat" value={format} checked={format === (preset ?? auto)} />
+            <span class="choice-box">
+              <span class="choice-name">{format === auto ? 'Auto' : format.toUpperCase()}</span>
+              <span class="choice-detail" data-detail>{text.formats[format]}</span>
+            </span>
+          </label>
+        ))
+      }
+    </div>
+  </Fragment>
+
+  <Fragment slot="quality">
+    <div class="row-field" id="imageQualityField">
+      <span class="field-label" id="imageQualityLabel">{text.quality}</span>
+      <div class="seg seg-quiet seg-options qualities" role="radiogroup" aria-labelledby="imageQualityLabel">
+        <span class="seg-slider" aria-hidden="true"></span>
+        {
+          qualities.map((quality) => (
+            <label>
+              <input class="sr-only" type="radio" name="imageQuality" value={quality} checked={quality === presetQuality} />
+              <span class="option-box">{ui[lang].videoOptions.qualities[quality]}</span>
+            </label>
+          ))
+        }
+      </div>
+    </div>
+  </Fragment>
+
+  <Fragment slot="size">
+    <div class="size" role="group" aria-labelledby="sizeLabel" aria-describedby="sizeHint">
+      <span class="field-label" id="sizeLabel">{text.size}</span>
+      <div class="sides">
+        {
+          ['width', 'height'].map((side) => (
+            <div class="field">
+              <label class="field-label" for={`image${side === 'width' ? 'Width' : 'Height'}`}>{text[side]}</label>
+              <input type="number" id={`image${side === 'width' ? 'Width' : 'Height'}`} min="1" step="1" inputmode="numeric" autocomplete="off" aria-describedby="sizeError" />
+            </div>
+          ))
+        }
+      </div>
+      <p class="size-error" id="sizeError" role="status"></p>
+      <p class="note" id="sizeHint">{text.sizeHint}</p>
+    </div>
+  </Fragment>
+
+  <Fragment slot="notes">
+    <p class="note" id="autoNote">{text[`${auto}Note`]}</p>
+    <a class="to-pdf" id="imagesToPdf" href={conversionPath(conversions.find(({ id }) => id === 'jpg-pdf'), lang)} hidden>{text.toPdf}</a>
+  </Fragment>
+</TaskPanel>
+
+<style>
+  .qualities {
+    --cols: 3;
+  }
+
+  .size {
+    margin-top: 16px;
+  }
+
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .sides input[aria-invalid='true'] {
+    border-color: var(--warning);
+  }
+
+  .size-error {
+    margin-top: 8px;
+    color: var(--warning);
+    font-size: 0.875rem;
+  }
+
+  .size-error:empty {
+    display: none;
+  }
+
+  .size .note {
+    margin-top: 8px;
+  }
+
+  .to-pdf:not([hidden]) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-underline-offset: 3px;
+  }
+</style>

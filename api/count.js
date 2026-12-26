@@ -1,7 +1,7 @@
 // Contador de archivos convertidos y de los pasos hasta llegar ahí. Solo guarda totales, por herramienta o por día y página: ni quién ni qué archivo.
 import { PAGES, STEPS, stepsKey } from "../src/data/steps.js";
 
-const TOOLS = ["audio", "video", "pdf"];
+const TOOLS = ["audio", "video", "pdf", "image"];
 const MAX_PER_REQUEST = 100;
 const SHOW_FROM = 1000; // Un número bajo resta confianza: hasta aquí, el total solo se ve en la base de datos.
 

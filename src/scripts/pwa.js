@@ -2,8 +2,8 @@ import { t } from "./messages.js";
 
 const CACHE_NAME = "audiolocal-v2";
 const PAGES = ["/", "/audio.html", "/about.html", "/privacy.html", "/terms.html", "/en.html", "/en/audio.html", "/en/about.html", "/en/privacy.html", "/en/terms.html"];
-// La portada abre cualquier herramienta: sin guardarlas todas, "Listo sin conexión" sería mentira ahí.
-const HOME_TOOLS = { "/": ["/video.html", "/pdf.html"], "/en.html": ["/en/video.html", "/en/pdf.html"] };
+// La portada abre cualquier herramienta: sin guardarlas todas, "Listo sin conexión" sería mentira ahí. La de JPG a PDF se abre desde imágenes.
+const HOME_TOOLS = { "/": ["/video.html", "/pdf.html", "/imagen.html", "/jpg-a-pdf.html"], "/en.html": ["/en/video.html", "/en/pdf.html", "/en/image.html", "/en/jpg-to-pdf.html"] };
 
 // pdf.js los pide al abrir un PDF con escaneos CCITT, JBIG2 o JPEG 2000: sin ellos, la página sale en blanco.
 const PDF_DECODERS = ["/pdfjs/wasm/jbig2_nowasm_fallback.js", "/pdfjs/wasm/openjpeg_nowasm_fallback.js"];

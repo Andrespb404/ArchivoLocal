@@ -1,10 +1,13 @@
 ---
 import Actions from './Actions.astro';
 import Dropzone from './Dropzone.astro';
+import ImageOptions from './ImageOptions.astro';
+import ImageView from './ImageView.astro';
 import Options from './Options.astro';
 import Player from './Player.astro';
 import Queue from './Queue.astro';
 import ScriptAudio from './ScriptAudio.astro';
+import ScriptImage from './ScriptImage.astro';
 import ScriptPdf from './ScriptPdf.astro';
 import ScriptVideo from './ScriptVideo.astro';
 import Toast from './Toast.astro';
@@ -23,11 +26,13 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
   <p class="load-error" id="loadError" role="alert" hidden>{ui[lang].loadError}</p>
   <Dropzone lang={lang} tool={tool} />
   <Queue lang={lang} />
-  {tool !== 'pdf' && <Player lang={lang} tool={tool} />}
+  {['audio', 'video'].includes(tool) && <Player lang={lang} tool={tool} />}
+  {tool === 'image' && <ImageView lang={lang} />}
   <div class="side">
     {tool === 'pdf' && !preset && <PdfModes lang={lang} />}
     {tool === 'audio' && <Options lang={lang} name={name} task={task} preset={preset} quality={quality} />}
     {tool === 'video' && <VideoOptions lang={lang} name={name} task={task} preset={preset} quality={quality} height={height} rotate={rotate} />}
+    {tool === 'image' && <ImageOptions lang={lang} name={name} task={task} preset={preset} quality={quality} />}
     {tool === 'pdf' && <PdfOptions lang={lang} task={task} preset={preset} />}
     {
       tool === 'pdf' && preset && (
@@ -57,6 +62,7 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
 
 {tool === 'audio' && <ScriptAudio />}
 {tool === 'video' && <ScriptVideo />}
+{tool === 'image' && <ScriptImage />}
 {tool === 'pdf' && <ScriptPdf />}
 
 <style>
@@ -85,7 +91,7 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
   }
 
   /* Con archivos, todo es una sola pieza: las partes comparten sus líneas. */
-  .converter > :global(:is(#filesSection, #pdfEditor, #player)),
+  .converter > :global(:is(#filesSection, #pdfEditor, #player, #imageView)),
   .side > :global(:not(.side-coffee)) {
     margin-top: -1px;
   }
@@ -167,12 +173,12 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
       grid-row-start: 5;
     }
 
-    .converter > :global(:is(#pdfEditor, #player)) {
+    .converter > :global(:is(#pdfEditor, #player, #imageView)) {
       grid-row: 5;
     }
 
     /* Aunque las opciones sean más altas, las dos columnas terminan juntas. */
-    .converter > :global(#player) {
+    .converter > :global(:is(#player, #imageView)) {
       align-self: stretch;
     }
 

@@ -876,6 +876,7 @@ body.drag-over:not([data-state="empty"]):lang(en)::after {
 /* Lo que va a pasar con el archivo en la página de una tarea. */
 .task-lead {
   margin-top: 6px;
+  overflow-wrap: anywhere;
   color: var(--text);
 }
 

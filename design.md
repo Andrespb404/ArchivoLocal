@@ -112,7 +112,7 @@ Los íconos salen todos de `Icon.astro`: trazo de 1,7 sobre 24 × 24, sin rellen
 ### Menú lateral
 
 - Desde 1024 px mide 256 px. Al abrir un archivo se contrae solo a 76 px para dar espacio al editor; el botón redondo del borde lo contrae o lo abre, y esa elección se recuerda.
-- Contraído quedan solo los íconos. En PDF, Audio y Video, el nombre y las herramientas salen al lado al pasar el cursor o al llegar con el teclado, y Escape los oculta. Los demás muestran su nombre como ayuda del navegador.
+- Contraído quedan solo los íconos. En PDF, Audio, Video e Imagen, el nombre y las herramientas salen al lado al pasar el cursor o al llegar con el teclado, y Escape los oculta. Los demás muestran su nombre como ayuda del navegador.
 - Los grupos se abren de a uno. El de la página actual empieza abierto.
 - En pantallas más angostas es un panel a pantalla completa con el botón **Menú**.
 - Cada grupo muestra las herramientas más usadas y **Ver todo**. La lista completa vive en la portada. Las dos salen de `src/data/catalog.js`.
@@ -133,7 +133,7 @@ Con un archivo abierto, todo es una sola pieza con líneas compartidas:
 ```
 
 - Las opciones se desplazan y la acción principal se queda quieta.
-- Cada tipo de archivo tiene su lienzo: la hoja en PDF, la onda en audio, la imagen y la línea de tiempo en video.
+- Cada tipo de archivo tiene su lienzo: la hoja en PDF, la onda en audio, la imagen y la línea de tiempo en video, la foto con su resultado en imagen.
 - Lo que se pone sobre una hoja (firma, texto) se mueve arrastrando y también con las flechas. Lo seleccionado lleva contorno rojo.
 - Debajo de 1200 px se apila: archivo, opciones y acción. Al firmar, la página va antes que las opciones y la acción se queda abajo.
 
