@@ -10,6 +10,13 @@ export const components = [
     links: ['https://lame.sourceforge.io/', 'https://github.com/zhuker/lamejs', 'https://registry.npmjs.org/lamejs/-/lamejs-1.2.1.tgz'],
     files: ['src/data/licenses/lamejs-LICENSE.txt', 'src/data/licenses/lgpl-3.0.txt', 'src/data/licenses/gpl-3.0.txt'],
   },
+  {
+    name: 'libheif + libde265 (libheif-js)',
+    pkg: 'libheif-js',
+    license: 'LGPL-3.0',
+    links: ['https://github.com/strukturag/libheif', 'https://github.com/strukturag/libde265', 'https://github.com/catdad-experiments/libheif-js'],
+    files: ['node_modules/libheif-js/libheif-wasm/LICENSE'],
+  },
   { name: 'Mediabunny', pkg: 'mediabunny', license: 'MPL-2.0', links: ['https://github.com/Vanilagy/mediabunny'], files: ['node_modules/mediabunny/LICENSE'] },
   { name: 'Signalsmith Stretch', pkg: 'signalsmith-stretch', license: 'MIT', links: ['https://github.com/Signalsmith-Audio/signalsmith-stretch'], files: ['src/data/licenses/signalsmith-stretch-LICENSE.txt'] },
   { name: 'PDF.js', pkg: 'pdfjs-dist', license: 'Apache-2.0', links: ['https://github.com/mozilla/pdf.js'], files: [`${pdfjs}/LICENSE`] },

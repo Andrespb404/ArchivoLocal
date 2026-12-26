@@ -18,6 +18,7 @@
     "@vercel/analytics": "^2.0.1",
     "astro": "^7.4.5",
     "fflate": "^0.8.3",
+    "libheif-js": "^1.23.7",
     "mediabunny": "^1.65.2",
     "pdfjs-dist": "^6.5.438",
     "signalsmith-stretch": "^1.3.2"

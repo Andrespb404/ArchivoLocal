@@ -2,7 +2,7 @@
 import { t } from "./messages.js";
 import { UserError } from "./shared-ui.js";
 
-export const LABELS = { jpg: "JPG", png: "PNG", webp: "WEBP", avif: "AVIF" };
+export const LABELS = { jpg: "JPG", png: "PNG", webp: "WEBP", avif: "AVIF", heic: "HEIC" };
 export const HEAD_BYTES = 65536;
 export const MAX_PIXELS = 65_000_000; // Las cámaras de 64 megapíxeles pasan un poco de 64 millones
 const WEBP_MAX_SIDE = 16383; // Límite del formato: Chrome recorta lo que pase de ahí, sin avisar
@@ -19,7 +19,13 @@ export function readImage(head) {
   if (ascii(head, 4, 8) !== "ftyp") return { kind: null, animated: false };
   const brands = ascii(head, 8, Math.min(head[2] * 256 + head[3], 256)); // AVIF y HEIC usan la misma caja
   if (/avi[fs]/.test(brands)) return { kind: "avif", animated: brands.startsWith("avis") };
-  return { kind: /hei|hev|mif1/.test(brands) ? "heic" : null, animated: false };
+  return { kind: /hei|hev|mif1/.test(brands) ? "heic" : null, animated: brands.startsWith("hev") };
+}
+
+/** Las fotos del iPhone usan más colores que la web (Display P3). libheif no lo tiene en cuenta: sin esto saldrían apagadas. */
+export function isDisplayP3(head) {
+  const text = new TextDecoder("latin1").decode(head);
+  return text.replaceAll("\0", "").includes("Display P3") || text.includes("colrnclx\0\x0c"); // Por su nombre o por su número
 }
 
 /** Un PNG animado lleva el bloque acTL antes de los datos de imagen. */
@@ -33,7 +39,6 @@ function pngIsAnimated(head) {
   return false;
 }
 
-
 /** Medidas para que quepa en ese ancho y ese alto (0: sin límite), sin deformarse ni agrandarse. */
 export function fitSize({ width, height }, { width: maxWidth, height: maxHeight }) {
   const scale = Math.min(1, (maxWidth || Infinity) / width, (maxHeight || Infinity) / height);
@@ -42,10 +47,11 @@ export function fitSize({ width, height }, { width: maxWidth, height: maxHeight 
 
 export const isResized = (meta, settings) => fitSize(meta, settings).width !== meta.width || fitSize(meta, settings).height !== meta.height;
 
-/** Formato de salida. "auto" deja los JPG en JPG y pasa lo demás a WEBP, que pesa menos y admite transparencia; "same" también deja los PNG en PNG. */
+/** Formato de salida. "auto" deja los JPG en JPG, pasa a JPG las fotos HEIC, para que se abran en todas partes, y lo demás a WEBP, que pesa menos y admite transparencia; "same" también deja los PNG en PNG. */
 export function outputKind(meta, settings, canWebp = true) {
   const { format } = settings;
   if (TYPES[format]) return format;
+  if (meta.kind === "heic") return "jpg";
   if (meta.kind === "jpg" || (format === "same" && meta.kind === "png")) return meta.kind;
   const { width, height } = fitSize(meta, settings);
   if (canWebp && Math.max(width, height) <= WEBP_MAX_SIDE) return "webp";
@@ -59,11 +65,12 @@ export const needsSize = ({ format, width, height }) => format === "same" && !wi
 export function imageAction(task, metas, settings, canWebp) {
   const kinds = metas.map((meta) => outputKind(meta, settings, canWebp));
   const implicit = !TYPES[settings.format]; // Nadie pidió un formato
+  const opens = implicit && metas.every(({ kind }) => kind === "heic"); // A una foto HEIC le falta abrirse en todas partes, no pesar menos
   const same = implicit || metas.every(({ kind }, index) => kind === kinds[index]);
   const shrinks = kinds.some((kind) => kind !== "png"); // PNG no pierde calidad: casi no comprime
   if (task === "compress" && shrinks) return t.imageAction.compress(metas.length);
   if (needsSize(settings) || ((task === "resize" || same) && metas.some((meta) => isResized(meta, settings)))) return t.imageAction.resize(metas.length);
-  if (implicit || (same && shrinks)) return t.imageAction.compress(metas.length);
+  if (!opens && (implicit || (same && shrinks))) return t.imageAction.compress(metas.length);
   return t.convertTo(metas.length, LABELS[kinds[0]]);
 }
 
@@ -113,6 +120,6 @@ export async function encodeImage({ file, kind, format, to, quality, width, heig
     const exact = await save(1);
     if (exact.size < blob.size) blob = exact;
   }
-  const kept = !resized && (!TYPES[format] || to === kind) && blob.size >= file.size;
+  const kept = !resized && kind !== "heic" && (!TYPES[format] || to === kind) && blob.size >= file.size;
   return kept ? { blob: file.slice(0, file.size, `image/${kind === "jpg" ? "jpeg" : kind}`), kind, width, height, kept } : { blob, kind: to, width, height, flattened };
 }

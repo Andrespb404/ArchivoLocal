@@ -10,7 +10,7 @@ const KINDS = [
   ["audio", /\.(mp3|wav|ogg|opus|aac|m4a|flac)$/i, /^audio\//],
   ["video", /\.(mp4|m4v|mov|mkv|webm|ts)$/i, /^video\//],
   ["pdf", /\.pdf$/i, /^application\/pdf$/],
-  ["image", /\.(jpe?g|png|webp|avif)$/i, /^image\/(jpeg|png|webp|avif)$/],
+  ["image", /\.(jpe?g|png|webp|avif|hei[cf])$/i, /^image\/(jpeg|png|webp|avif|hei[cf])$/],
 ];
 
 /** Herramienta para estos archivos, o undefined. Manda la extensión: Windows deja el tipo vacío en MKV o FLAC. */

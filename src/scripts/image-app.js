@@ -1,9 +1,11 @@
+import heifScript from "libheif-js/libheif-wasm/libheif.js?url";
+import heifWasm from "libheif-js/libheif-wasm/libheif.wasm?url";
 import { formatBytes } from "./audio.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { pngPixels } from "./exif.js";
 import { openWith, toolLink } from "./handoff.js";
-import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isResized, needsSize, outputKind, readImage } from "./image.js";
+import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isDisplayP3, isResized, needsSize, outputKind, readImage } from "./image.js";
 import { t } from "./messages.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, outputName, requeue, runQueue, stageLabel } from "./queue.js";
 import { imageSettings as settings } from "./settings-image.js";
@@ -50,8 +52,8 @@ const dimensions = ({ width, height }) => `${width}×${height}`;
 function produce(item, current, signal) {
   const ready = readyFor(item, current)?.result;
   if (ready) return ready;
-  const { kind } = item.meta;
-  const job = { file: item.file, kind, format: current.format, to: outputKind(item.meta, current, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
+  const { kind, source: file } = item.meta;
+  const job = { file, kind, format: current.format, to: outputKind(item.meta, current, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
   // El nombre lleva el idioma: el worker no tiene documento del que leerlo.
   return runWorker(new Worker(new URL("./image-worker.js", import.meta.url), { type: "module", name: t.locale }), job, { signal }, t.conversionFailed);
 }
@@ -101,6 +103,7 @@ function leadText(current) {
   else {
     const { blob, flattened } = ready.result;
     parts.push(t.imageMeasured(formatBytes(file.size), formatBytes(blob.size), Math.round((1 - blob.size / file.size) * 100)));
+    if (meta.kind === "heic" && blob.size > file.size) parts.push(t.heicIsSmaller);
     if (flattened) parts.push(t.imageFlattened);
   }
   return about + parts.join(" ");
@@ -250,7 +253,7 @@ async function renderView() {
   const shown = version === "converted" ? output : { ...item.meta, blob: item.file };
   drawn = item;
   const turn = ++drawing;
-  const bitmap = await createImageBitmap(shown.blob).catch(console.warn);
+  const bitmap = await createImageBitmap(version === "converted" ? shown.blob : item.meta.source).catch(console.warn);
   if (!bitmap) return;
   if (turn === drawing) {
     const { width, height } = fitSize(bitmap, PREVIEW);
@@ -294,21 +297,28 @@ function applySettings() {
 }
 
 // ==================== AGREGAR Y ANALIZAR ====================
+/** La foto HEIC en un formato que este navegador lee. Se hace una vez: cada cambio de opciones parte de esta copia. */
+function openHeic(file, head) {
+  const texts = { notLoaded: t.heicNotLoaded, tooLarge: t.imageTooLarge, outOfMemory: t.outOfMemory };
+  const job = { file, script: heifScript, wasm: heifWasm, displayP3: isDisplayP3(head), maxPixels: MAX_PIXELS, texts };
+  return runWorker(new Worker(new URL("./heic-worker.js", import.meta.url)), job, {}, t.imageUnreadable);
+}
+
 async function readMeta(file) {
   const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   const { kind, animated } = readImage(head);
   if (!kind) throw new UserError(t.imageFormats);
-  if (kind === "heic") throw new UserError(t.imageHeic);
   // Un PNG de pocos KB puede abrirse en gigabytes: se mide antes.
   if (kind === "png" && pngPixels(head) > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  const bitmap = await createImageBitmap(file).catch((err) => {
+  const source = kind === "heic" ? await openHeic(file, head) : file;
+  const bitmap = await createImageBitmap(source).catch((err) => {
     console.warn(err);
     throw new UserError(t.imageUnreadable);
   });
   const { width, height } = bitmap;
   bitmap.close();
   if (width * height > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  return { kind, animated, width, height };
+  return { kind, animated, width, height, source };
 }
 
 async function analyze(item) {
