@@ -1112,6 +1112,7 @@ $("btnNext").addEventListener("click", () => {
   combined = null;
   parked = [];
   [...items].forEach(removeItem);
+  for (const [input] of Object.values(PAGE_FIELDS)) input.value = ""; // Eran las páginas del PDF anterior.
   downloads.clearLabel();
   addFiles([file], { focus: false });
   if (preset) modesBox.open = true; // Ya, para que su contenido acepte el foco después: mientras se despliega, no lo recibe.
