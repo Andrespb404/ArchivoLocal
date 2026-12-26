@@ -436,7 +436,7 @@ export const conversions = [
       how: [
         { title: 'Guardar el audio en iPhone', text: 'Mantén presionada la nota de voz y toca Reenviar. Luego toca el ícono de compartir, abajo a la derecha, y elige Guardar en Archivos.' },
         { title: 'Guardar el audio en Android', text: 'En tu administrador de archivos, busca la carpeta «WhatsApp Voice Notes», dentro de WhatsApp > Media. Si no aparece, abre el chat y toca el menú (⋮) > Más > Exportar chat > Incluir archivos: los audios más recientes vienen adjuntos.' },
-        { title: 'Guardar el audio en la computadora', text: 'En WhatsApp Web, pasa el cursor sobre la nota de voz, abre su menú y elige Descargar. El archivo queda en tu carpeta de descargas.' },
+        { title: 'Guardar el audio en la computadora', text: 'En WhatsApp Web, pasa el cursor sobre la nota de voz, abre su menú y elige la opción de descargar. El archivo queda en tu carpeta de descargas.' },
       ],
       when: [
         'Quieres guardar una nota de voz importante fuera del chat.',
@@ -445,7 +445,7 @@ export const conversions = [
       ],
       expect: 'El MP3 suena como la nota original: convertirla no mejora la grabación. Puedes recortarla antes y quedarte solo con la parte que necesitas. El audio no sale de tu dispositivo.',
       faq: [
-        { question: '¿En qué formato guarda WhatsApp las notas de voz?', answer: 'Casi siempre en OPUS, con extensión .opus u .ogg. Algunos audios compartidos llegan en M4A. Aquí puedes agregar los tres.' },
+        { question: '¿En qué formato guarda WhatsApp las notas de voz?', answer: 'Casi siempre en OPUS, con extensión .opus u .ogg. Algunos audios compartidos llegan en M4A. Puedes agregar los tres; si tu teléfono no puede leer uno, prueba con Chrome, Edge o Firefox en tu computadora.' },
         { question: '¿Qué calidad de MP3 elijo para una nota de voz?', answer: 'Para una voz, 128 kbps suele ser suficiente y el archivo pesa menos.' },
         { question: '¿Puedo convertir varias notas de voz a la vez?', answer: 'Sí. Agrégalas todas y descárgalas juntas en un ZIP.' },
         { question: '¿Alguien más puede escuchar mis audios?', answer: 'No. La conversión ocurre en tu navegador y los audios nunca se suben a ningún servidor.' },
@@ -460,7 +460,7 @@ export const conversions = [
       how: [
         { title: 'Save WhatsApp audio on iPhone', text: 'Press and hold the voice message and tap Forward. Then tap the share icon at the bottom right and choose Save to Files.' },
         { title: 'Save WhatsApp audio on Android', text: 'In your file manager, look for the “WhatsApp Voice Notes” folder, inside WhatsApp > Media. If you don\'t see it, open the chat and tap the menu (⋮) > More > Export chat > Include media: the most recent recordings come attached.' },
-        { title: 'Save WhatsApp audio on a computer', text: 'In WhatsApp Web, hover over the voice message, open its menu and choose Download. The file goes to your downloads folder.' },
+        { title: 'Save WhatsApp audio on a computer', text: 'In WhatsApp Web, hover over the voice message, open its menu and choose the download option. The file goes to your downloads folder.' },
       ],
       when: [
         'You want to keep an important voice note outside the chat.',
@@ -469,7 +469,7 @@ export const conversions = [
       ],
       expect: 'The MP3 sounds like the original voice note: converting it doesn\'t improve the recording. You can trim it first and keep only the part you need. The audio never leaves your device.',
       faq: [
-        { question: 'What format does WhatsApp use for voice messages?', answer: 'Almost always OPUS, with an .opus or .ogg extension. Some shared audio arrives as M4A. You can add all three here.' },
+        { question: 'What format does WhatsApp use for voice messages?', answer: 'Almost always OPUS, with an .opus or .ogg extension. Some shared audio arrives as M4A. You can add all three; if your phone can\'t read one, try Chrome, Edge or Firefox on a computer.' },
         { question: 'Which MP3 quality should I pick for a voice message?', answer: 'For a voice, 128 kbps is usually enough and the file is smaller.' },
         { question: 'Can I convert several voice notes at once?', answer: 'Yes. Add them all and download them together in a ZIP.' },
         { question: 'Can anyone else hear my audio?', answer: 'No. Conversion happens in your browser and your audio is never uploaded to a server.' },
