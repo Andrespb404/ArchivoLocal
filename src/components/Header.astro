@@ -227,6 +227,25 @@ const logo = 'M0 0H12L16 4V7H0ZM7 12.5A3.5 3.5 0 1 1 0 12.5A3.5 3.5 0 1 1 7 12.5
     color: var(--red-text);
   }
 
+  /* Como en un dock: crece el ícono señalado y, menos, los vecinos. */
+  .item > :global(.icon:first-child) {
+    scale: calc(1 + var(--near, 0) * var(--zoom));
+    transition: scale 0.2s var(--ease);
+  }
+
+  @media (hover: hover) {
+    nav > .item:is(:hover, :focus-visible),
+    .group:has(> .item:is(:hover, :focus-visible)) {
+      --near: 1;
+    }
+
+    nav > .item:is(:hover, :focus-visible) + *,
+    .group:has(> .item:is(:hover, :focus-visible)) + *,
+    nav > :has(+ .item:is(:hover, :focus-visible), + .group > .item:is(:hover, :focus-visible)) {
+      --near: 0.4;
+    }
+  }
+
   .item > :global(.chevron) {
     width: 18px;
     height: 18px;

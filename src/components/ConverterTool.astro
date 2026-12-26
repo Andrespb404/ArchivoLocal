@@ -19,7 +19,7 @@ const { lang, title, tool = 'audio', name, task, preset, quality, rotate } = Ast
 
 <script is:inline src="/js/load-check.js"></script>
 <div class="converter" data-tool={tool}>
-  <h1 class="title enter">{title}</h1>
+  <h1 class="title enter enter-blur">{title}</h1>
   <p class="load-error" id="loadError" role="alert" hidden>{ui[lang].loadError}</p>
   <Dropzone lang={lang} tool={tool} />
   <Queue lang={lang} />

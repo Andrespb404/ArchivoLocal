@@ -48,6 +48,21 @@
   system.addEventListener("change", applyTheme);
   addEventListener("storage", applyTheme);
   addEventListener("pageshow", applyTheme); // Al volver con Atrás, la página puede traer el tema de antes.
+  if ("onpagereveal" in window) {
+    // Permite animar el cambio de página. Va aquí y no en global.css: Chrome cancela la transición si otra hoja de estilos llega antes que la que lo dice.
+    const transitions = new CSSStyleSheet();
+    transitions.replaceSync("@view-transition { navigation: auto; }");
+    document.adoptedStyleSheets = [transitions];
+    // Fuera de la vista, la pieza para soltar cruzaría volando la pantalla: en ese caso solo se funde con el resto.
+    for (const moment of ["pageswap", "pagereveal"]) {
+      addEventListener(moment, () => {
+        const dropzone = document.getElementById("dropzone");
+        if (!dropzone) return;
+        const { top, bottom } = dropzone.getBoundingClientRect();
+        dropzone.style.viewTransitionName = bottom > 0 && top < innerHeight ? "" : "none";
+      });
+    }
+  }
   addEventListener("DOMContentLoaded", () => {
     applyTheme();
     applyMenu();

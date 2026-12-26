@@ -552,6 +552,14 @@ async function paintImage(file, canvas) {
   bitmap.close();
 }
 
+/** Funde la página anterior con la nueva. La nueva va primero en el DOM: pdf-marks.js mide el primer lienzo. */
+function swapPage(canvas) {
+  const old = previewStage.querySelector(":scope > canvas");
+  previewStage.replaceChildren(...(old ? [canvas, old] : [canvas]));
+  const fade = (old ?? canvas).animate({ opacity: old ? [1, 0] : [0, 1] }, 200);
+  if (old) fade.finished.then(() => old.remove());
+}
+
 /** Dibuja la última página pedida. Cada una va en un lienzo nuevo: la anterior sigue a la vista hasta que esta termina. */
 async function paintPage(state) {
   if (state.painting) return;
@@ -566,7 +574,7 @@ async function paintPage(state) {
       else await paintImage(state.item.file, canvas);
       if (!state.closed && page === state.page) {
         showMarks(null);
-        previewStage.replaceChildren(canvas);
+        swapPage(canvas);
       }
     } catch (err) {
       if (!state.closed) {

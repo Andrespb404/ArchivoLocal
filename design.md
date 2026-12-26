@@ -139,7 +139,18 @@ Con un archivo abierto, todo es una sola pieza con líneas compartidas:
 
 ## Movimiento
 
-Corto y con motivo: 0,15 s para los colores, de 0,2 a 0,35 s para lo que se mueve (0,5 s la entrada de una página), siempre con `--ease`. Todo desplazamiento sale de `--rise`, `--lift`, `--press` y `--pop`, que se apagan juntos con «reducir movimiento». El video de la portada tampoco arranca solo en ese caso, y siempre se puede pausar.
+Corto y con motivo: 0,15 s para los colores, de 0,2 a 0,35 s para lo que se mueve (0,5 s la entrada de una página), siempre con `--ease`. Todo desplazamiento sale de `--rise`, `--lift`, `--press`, `--pop`, `--zoom` y `--blur`, que se apagan juntos con «reducir movimiento». El video de la portada tampoco arranca solo en ese caso, y siempre se puede pausar.
+
+Cuatro efectos, cada uno en un solo papel:
+
+| Efecto | Dónde | Para qué |
+|---|---|---|
+| Fundido | Al cambiar de página del sitio y al pasar las páginas de un PDF | Que lo anterior no desaparezca de golpe |
+| Elemento compartido | La pieza blanca para soltar archivos, entre la portada y cada herramienta | Se ve que es la misma pieza; fuera de la vista solo se funde |
+| Aumento | Íconos del menú: crece el señalado y, menos, sus vecinos | Saber qué se va a abrir, sobre todo con el menú contraído |
+| Desenfoque | Entrada del título y del video de la portada | Llevar la mirada al título; nunca en texto que ya se está leyendo |
+
+El desenfoque es solo de paso: nada queda borroso ni translúcido. Con «reducir movimiento» quedan los fundidos.
 
 ## Tamaños de pantalla
 
