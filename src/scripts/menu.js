@@ -19,7 +19,7 @@ function showPanel(open) {
   root.classList.toggle("menu-open", open);
   openMenu.setAttribute("aria-expanded", String(open));
   // Lo que queda debajo del panel no debe recibir el foco.
-  for (const covered of [$("skipLink"), $("topBar"), $("content")]) covered.inert = open;
+  for (const covered of [$("skipLink"), $("topBar"), $("content"), $("consent")]) covered.inert = open;
 }
 
 openMenu.addEventListener("click", () => {

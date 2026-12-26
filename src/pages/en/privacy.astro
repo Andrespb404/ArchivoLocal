@@ -17,7 +17,7 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
   <article class="doc prose">
     <h1 class="title">Your files, your privacy</h1>
     <p class="lead">Today, every ArchivoLocal tool runs in your browser. No file leaves your device.</p>
-    <p class="updated-note">No file uploads · No sign-up or account · No tracking cookies · <a href="https://github.com/Andrespb404/AudioLocal" target="_blank" rel="noopener">Public code on GitHub</a></p>
+    <p class="updated-note">No file uploads · No sign-up or account · Cookies only if you accept them · <a href="https://github.com/Andrespb404/AudioLocal" target="_blank" rel="noopener">Public code on GitHub</a></p>
 
     <section class="doc-section">
       <h2>100% local processing</h2>
@@ -32,7 +32,7 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
         <li>Your files or their contents</li>
         <li>Sign-up data: there are no accounts</li>
         <li>Your conversion history</li>
-        <li>User profiles or cross-site tracking</li>
+        <li>Cross-site tracking or advertising profiles</li>
       </ul>
     </section>
 
@@ -40,6 +40,13 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
       <h2>Visit statistics</h2>
       <p>We use <strong>Vercel Web Analytics</strong> to learn how many people visit the site and how they get here. For each page view it records the page and its filtered parameters, the site you came from (for example, Google), the date, your approximate location, and your type of device, operating system and browser.</p>
       <p>It doesn't use cookies. To count visitors it uses an identifier created from the request, which is discarded after 24 hours, and we only see aggregated statistics. It never includes your files or their names. See <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener">how Vercel handles this data</a>.</p>
+    </section>
+
+    <section class="doc-section" id="google">
+      <h2>Google Analytics, only if you accept it</h2>
+      <p>If you press "Accept" in the cookie notice, we load <strong>Google Analytics</strong> to learn which pages are used most and what to improve. Before that, or if you decline, nothing is requested from Google.</p>
+      <p>Google receives the page you visit and its parameters, the site you came from, your approximate location (worked out from your IP address), your language, your type and model of device, screen size, operating system, browser, and actions such as scrolling or following a link to another site. It never includes your files or their names. We keep its advertising features turned off.</p>
+      <p>It saves two cookies in your browser that last up to two years after your last visit: <code>_ga</code>, with a random identifier to recognize that you came back, and <code>_ga_6C76GVRE1V</code>, with data about your visits, such as how many you've made and when the last one was. You can change your answer with the <strong>Cookies</strong> button at the end of every page: if you decline, Google Analytics stops measuring and we delete both. See <a href="https://policies.google.com/technologies/partner-sites?hl=en" target="_blank" rel="noopener">how Google uses this data</a>.</p>
     </section>
 
     <section class="doc-section">
@@ -57,9 +64,9 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
 
     <section class="doc-section">
       <h2>Cookies and local storage</h2>
-      <p>We use <strong>localStorage</strong> only to save your conversion preferences (output format, channels, sample rate, etc.), the light or dark theme, the menu width and the date you last saw the donation invite, so it isn't repeated within 30 days. All of it stays in your browser, and you can delete it at any time.</p>
+      <p>We use <strong>localStorage</strong> only to save your conversion preferences (output format, channels, sample rate, etc.), the light or dark theme, the menu width, your answer to the cookie notice and the date you last saw the donation invite, so it isn't repeated within 30 days. All of it stays in your browser, and you can delete it at any time.</p>
       <p>To work offline, a <strong>service worker</strong> saves the site's files (pages, styles, scripts and fonts) in your browser's cache. It never saves your files, and you can clear it from your browser settings.</p>
-      <p>We don't use tracking cookies or third-party advertising.</p>
+      <p>The site's only cookies are the ones from <a href="#google">Google Analytics</a>, and only if you accept them. There is no third-party advertising.</p>
     </section>
 
     <section class="doc-section">
@@ -84,6 +91,6 @@ import VerifyOffline from '../../components/VerifyOffline.astro';
       <p>We may update this Privacy Policy from time to time. The current version will always be the one published on this page. The date of the last update appears at the end.</p>
     </section>
 
-    <p class="updated-note">Last updated: December 22, 2026</p>
+    <p class="updated-note">Last updated: December 26, 2026</p>
   </article>
 </Base>

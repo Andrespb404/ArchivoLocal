@@ -104,6 +104,7 @@ Al abrir un archivo, el título de la página baja a 18 px y color `--muted`: el
 | Selector | `.seg` | De dos a cuatro opciones excluyentes. `.seg-quiet` si no es la decisión principal |
 | Etiqueta «Nuevo» | `.tag` | Herramientas recién agregadas (`newTools` en `catalog.js`). Se quita cuando dejan de ser novedad |
 | Aviso | `Toast.astro` | Algo pasó y no hace falta decidir |
+| Aviso de cookies | `Consent.astro` | Una franja abajo, hasta tener respuesta. Los dos botones pesan lo mismo |
 | Barras animadas | `.eq` | Lo único que indica «trabajando» |
 
 Los íconos salen todos de `Icon.astro`: trazo de 1,7 sobre 24 × 24, sin relleno. Sin emojis.

@@ -7,7 +7,7 @@ const staticPages = {
   '/video.html': '2026-12-24',
   '/pdf.html': '2026-12-21',
   '/about.html': '2026-12-22',
-  '/privacy.html': '2026-12-22',
+  '/privacy.html': '2026-12-26',
   '/terms.html': '2026-12-22',
   '/licenses.html': '2026-12-22',
   '/en.html': '2026-12-24',
@@ -15,7 +15,7 @@ const staticPages = {
   '/en/video.html': '2026-12-24',
   '/en/pdf.html': '2026-12-21',
   '/en/about.html': '2026-12-22',
-  '/en/privacy.html': '2026-12-22',
+  '/en/privacy.html': '2026-12-26',
   '/en/terms.html': '2026-12-22',
   '/en/licenses.html': '2026-12-22',
 };

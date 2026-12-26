@@ -17,7 +17,7 @@ import VerifyOffline from '../components/VerifyOffline.astro';
   <article class="doc prose">
     <h1 class="title">Tus archivos, tu privacidad</h1>
     <p class="lead">Hoy todas las herramientas de ArchivoLocal funcionan en tu navegador. Ningún archivo sale de tu dispositivo.</p>
-    <p class="updated-note">Sin subir archivos · Sin registro ni cuenta · Sin cookies de seguimiento · <a href="https://github.com/Andrespb404/AudioLocal" target="_blank" rel="noopener">Código público en GitHub</a></p>
+    <p class="updated-note">Sin subir archivos · Sin registro ni cuenta · Cookies solo si las aceptas · <a href="https://github.com/Andrespb404/AudioLocal" target="_blank" rel="noopener">Código público en GitHub</a></p>
 
     <section class="doc-section">
       <h2>Procesamiento 100% local</h2>
@@ -32,7 +32,7 @@ import VerifyOffline from '../components/VerifyOffline.astro';
         <li>Tus archivos ni su contenido</li>
         <li>Datos de registro: no hay cuentas</li>
         <li>Tu historial de conversiones</li>
-        <li>Perfiles de usuario ni seguimiento entre sitios</li>
+        <li>Seguimiento entre sitios ni perfiles para publicidad</li>
       </ul>
     </section>
 
@@ -40,6 +40,13 @@ import VerifyOffline from '../components/VerifyOffline.astro';
       <h2>Estadísticas de visitas</h2>
       <p>Usamos <strong>Vercel Web Analytics</strong> para saber cuántas personas visitan el sitio y cómo llegan a él. Por cada página vista registra la página y sus parámetros filtrados, el sitio del que vienes (por ejemplo, Google), la fecha, tu ubicación aproximada y el tipo de dispositivo, sistema y navegador.</p>
       <p>No usa cookies. Para contar visitantes usa un identificador creado a partir de la petición, que se descarta a las 24 horas, y solo vemos estadísticas agregadas. Nunca incluye tus archivos ni sus nombres. Consulta <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener">cómo trata Vercel estos datos</a>.</p>
+    </section>
+
+    <section class="doc-section" id="google">
+      <h2>Google Analytics, solo si lo aceptas</h2>
+      <p>Si pulsas «Aceptar» en el aviso de cookies, cargamos <strong>Google Analytics</strong> para saber qué páginas se usan más y qué mejorar. Antes de eso, o si lo rechazas, no se pide nada a Google.</p>
+      <p>Google recibe la página que visitas y sus parámetros, el sitio del que vienes, tu ubicación aproximada (la calcula con tu dirección IP), tu idioma, el tipo y modelo de dispositivo, el tamaño de la pantalla, el sistema, el navegador y acciones como desplazarte por la página o pulsar un enlace a otro sitio. Nunca incluye tus archivos ni sus nombres. Tenemos apagadas sus funciones de publicidad.</p>
+      <p>Guarda en tu navegador dos cookies que duran hasta dos años desde tu última visita: <code>_ga</code>, con un identificador al azar para reconocer que volviste, y <code>_ga_6C76GVRE1V</code>, con los datos de tus visitas, como cuántas llevas y cuándo fue la última. Puedes cambiar tu respuesta con el botón <strong>Cookies</strong> al final de cada página: si lo rechazas, Google Analytics deja de medir y borramos las dos. Consulta <a href="https://policies.google.com/technologies/partner-sites?hl=es" target="_blank" rel="noopener">cómo usa Google estos datos</a>.</p>
     </section>
 
     <section class="doc-section">
@@ -57,9 +64,9 @@ import VerifyOffline from '../components/VerifyOffline.astro';
 
     <section class="doc-section">
       <h2>Cookies y Almacenamiento Local</h2>
-      <p>Utilizamos <strong>localStorage</strong> únicamente para guardar tus preferencias de conversión (formato de salida, canales, frecuencia de muestreo, etc.), el tema claro u oscuro, el ancho del menú y la fecha en que viste la invitación a donar, para no repetirla antes de 30 días. Todo se queda en tu navegador y puedes borrarlo cuando quieras.</p>
+      <p>Utilizamos <strong>localStorage</strong> únicamente para guardar tus preferencias de conversión (formato de salida, canales, frecuencia de muestreo, etc.), el tema claro u oscuro, el ancho del menú, tu respuesta al aviso de cookies y la fecha en que viste la invitación a donar, para no repetirla antes de 30 días. Todo se queda en tu navegador y puedes borrarlo cuando quieras.</p>
       <p>Para funcionar sin conexión, un <strong>service worker</strong> guarda en la caché de tu navegador los archivos del sitio (páginas, estilos, scripts y fuentes). Nunca guarda tus archivos y puedes borrarla desde los ajustes del navegador.</p>
-      <p>No usamos cookies de seguimiento ni publicidad de terceros.</p>
+      <p>Las únicas cookies del sitio son las de <a href="#google">Google Analytics</a>, y solo si las aceptas. No hay publicidad de terceros.</p>
     </section>
 
     <section class="doc-section">
@@ -84,6 +91,6 @@ import VerifyOffline from '../components/VerifyOffline.astro';
       <p>Podemos actualizar esta Política de Privacidad ocasionalmente. La versión vigente será siempre la publicada en esta página. La fecha de la última actualización aparece al final.</p>
     </section>
 
-    <p class="updated-note">Última actualización: 22 de diciembre de 2026</p>
+    <p class="updated-note">Última actualización: 26 de diciembre de 2026</p>
   </article>
 </Base>

@@ -18,6 +18,11 @@
     transition: opacity 0.2s, transform 0.25s var(--ease);
   }
 
+  /* Encima del aviso de cookies: sus botones quedarían debajo, y un clic en el mensaje los pulsaría. */
+  :global(body:not([data-state='queue'], [data-state='done']):has(.consent:not([hidden]))) .toast {
+    bottom: 150px;
+  }
+
   .toast:global(.show) {
     opacity: 1;
     transform: none;
