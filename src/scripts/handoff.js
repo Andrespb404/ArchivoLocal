@@ -9,12 +9,14 @@ const TIMEOUT_MS = 3000;
 const KINDS = [
   ["audio", /\.(mp3|wav|ogg|opus|aac|m4a|flac)$/i, /^audio\//],
   ["video", /\.(mp4|m4v|mov|mkv|webm|ts)$/i, /^video\//],
-  ["pdf", /\.(pdf|jpe?g|png)$/i, /^(application\/pdf|image\/(jpeg|png))$/],
+  ["pdf", /\.pdf$/i, /^application\/pdf$/],
+  ["image", /\.(jpe?g|png|webp|avif)$/i, /^image\/(jpeg|png|webp|avif)$/],
 ];
 
 /** Herramienta para estos archivos, o undefined. Manda la extensión: Windows deja el tipo vacío en MKV o FLAC. */
 export function toolFor(files) {
   const kinds = [...files].map(({ name, type }) => (KINDS.find(([, extension]) => extension.test(name)) ?? KINDS.find(([, , mime]) => mime.test(type)))?.[0]).filter(Boolean);
+  if (kinds.includes("pdf") && kinds[0] === "image") return "pdf"; // La de PDF también abre imágenes.
   // La de audio también abre videos; la de video no abre audios.
   return kinds[0] === "video" && kinds.includes("audio") ? "audio" : kinds[0];
 }
@@ -42,7 +44,9 @@ export async function openWith(files, path) {
 /** Enlace que abre este archivo en la herramienta que lo admite, o null si es la de esta página o no hay ninguna. */
 export function toolLink(file) {
   const tool = toolFor([file]);
-  if (!tool || tool === document.querySelector("[data-tool]").dataset.tool || (tool !== "pdf" && validateFile(file, tool))) return null;
+  const here = document.querySelector("[data-tool]").dataset.tool;
+  if (!tool || tool === here || (["audio", "video"].includes(tool) && validateFile(file, tool))) return null;
+  if (here === "pdf" && /\.(jpe?g|png)$/i.test(file.name)) return null; // Aquí también se abren: el problema es otro
   const link = document.createElement("a");
   link.href = document.querySelector(`nav a[data-nav="${tool}"]`).href;
   link.textContent = t.openIn[tool];

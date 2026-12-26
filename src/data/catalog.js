@@ -25,7 +25,14 @@ export const catalog = {
       { id: 'edit', wide: true, tools: ['trim-video', 'mute-video', 'rotate-video'] },
     ],
   },
+  image: {
+    menu: ['compress-image', 'resize-image', 'webp-jpg', 'png-jpg'],
+    columns: [
+      { id: 'reduce', wide: true, tools: ['compress-image', 'resize-image'] },
+      { id: 'convert', wide: true, tools: ['webp-jpg', 'webp-png', 'png-jpg', 'jpg-png', 'avif-jpg', 'image-webp'] },
+    ],
+  },
 };
 
 /** Las recién agregadas llevan la marca "Nuevo". Quítalas de aquí cuando dejen de serlo. */
-export const newTools = ['sign-pdf', 'text-pdf'];
+export const newTools = ['sign-pdf', 'text-pdf', 'compress-image', 'resize-image'];

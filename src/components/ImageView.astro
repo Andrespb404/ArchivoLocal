@@ -1,0 +1,109 @@
+---
+import { ui } from '../i18n/ui.js';
+
+const { lang = 'es' } = Astro.props;
+const text = ui[lang].imageOptions;
+---
+
+<!-- La imagen como va a quedar, y la original para comparar. -->
+<section class="view card enter" id="imageView" aria-label={ui[lang].player.label} hidden>
+  <div class="stage"><canvas id="imageCanvas" role="img"></canvas></div>
+  <div class="bar">
+    <div class="info">
+      <p class="name" id="imageName"></p>
+      <p class="meta" id="imageMeta"></p>
+    </div>
+    <div class="seg compare" role="radiogroup" aria-label={text.compare}>
+      <span class="seg-slider" aria-hidden="true"></span>
+      <label>
+        <input class="sr-only" type="radio" name="imageSource" value="original" />
+        <span class="compare-box">{ui[lang].player.original}</span>
+      </label>
+      <label>
+        <input class="sr-only" type="radio" name="imageSource" value="converted" checked />
+        <span class="compare-box">{text.result}</span>
+      </label>
+    </div>
+  </div>
+</section>
+
+<style>
+  .view {
+    margin-top: 16px;
+    padding: 16px;
+  }
+
+  .stage {
+    display: grid;
+    place-items: center;
+    height: clamp(260px, 100dvh - 280px, 760px);
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--desk);
+  }
+
+  /* El tablero solo se ve donde la imagen es transparente. */
+  canvas {
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    background: repeating-conic-gradient(#c9c9cc 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 12px;
+  }
+
+  .info {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meta {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compare {
+    flex: none;
+  }
+
+  .compare-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  @media (pointer: coarse) {
+    .compare-box {
+      min-height: 44px;
+    }
+  }
+
+  @media (max-width: 559px) {
+    .stage {
+      height: 34dvh;
+    }
+
+    .compare {
+      flex: 1 0 100%;
+    }
+  }
+</style>

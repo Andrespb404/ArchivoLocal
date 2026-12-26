@@ -1,7 +1,7 @@
 {
   "name": "ArchivoLocal",
   "short_name": "ArchivoLocal",
-  "description": "Convierte audio, video y PDF gratis, sin registro y sin anuncios.",
+  "description": "Convierte audio, video, PDF e imágenes gratis, sin registro y sin anuncios.",
   "lang": "es",
   "start_url": "/",
   "display": "standalone",

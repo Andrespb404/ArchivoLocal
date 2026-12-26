@@ -47,6 +47,7 @@ test("cada tarea de las páginas tiene sus textos en los dos idiomas", () => {
     for (const { id, tool, task } of conversions) {
       if (!task || task === "bpm") continue; // El panel de BPM muestra la medida
       if (tool === "pdf") assert.ok(m.pdfActions[task] && m.pdfDrop[task], id);
+      else if (tool === "image") assert.ok(m.imageAction[task], id);
       else assert.ok(m.taskLead[task] && m.taskIdle[task], id);
     }
   }

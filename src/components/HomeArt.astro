@@ -73,6 +73,19 @@ const { id } = Astro.props;
     </g>
   </svg>
 )}
+{id === 'image' && (
+  <svg class="art" viewBox="0 0 320 152" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect class="size-was" x="84.75" y="17.75" width="150.5" height="116.5" rx="6"/>
+    <g class="photo">
+      <rect class="photo-sky" x="84" y="51" width="108" height="84" rx="6"/>
+      <circle class="photo-sun" cx="164" cy="76" r="9"/>
+      <path class="photo-far" d="M84 117l30-34 34 38 14-14 30 28H84z"/>
+      <path class="photo-near" d="M84 129c24-16 40-14 60-4 18 8 32 6 48-4v8a6 6 0 0 1-6 6H90a6 6 0 0 1-6-6z"/>
+    </g>
+    <rect class="size-now" x="85.25" y="52.25" width="105.5" height="81.5" rx="4.75"/>
+    <circle class="size-grip" cx="192" cy="51" r="6"/>
+  </svg>
+)}
 
 <style>
   .art {
@@ -258,6 +271,23 @@ const { id } = Astro.props;
     100% { opacity: 0; }
   }
 
+  /* ---------- Imagen: se arrastra la esquina y la foto se achica dentro de su tamaño de antes ---------- */
+  .size-was { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .size-now { fill: none; stroke: var(--red); stroke-width: 2.5; }
+  .size-grip { fill: var(--red); stroke: #fff; stroke-width: 2; }
+  .photo-sky { fill: #c4c4c8; }
+  .photo-sun { fill: #fff; }
+  .photo-far { fill: #8e8e93; }
+  .photo-near { fill: #4a4a50; }
+  .photo, .size-now { transform-origin: 84px 135px; }
+
+  .play :is(.photo, .size-now) { animation: art-shrink 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.5s both; }
+  .play .size-grip { animation: art-grip 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.5s both; }
+  .play .size-was { animation: art-show 0.5s ease 0.9s both; }
+
+  @keyframes art-shrink { from { scale: 1.4; } }
+  @keyframes art-grip { from { translate: 43.2px -33.6px; } }
+
   /* ---------- Sin movimiento: la misma historia solo con fundidos ---------- */
   @media (prefers-reduced-motion: reduce) {
     /* Audio: aparece el recorte, se apaga lo de fuera y las barras se encienden una tras otra. */
@@ -279,6 +309,11 @@ const { id } = Astro.props;
     .play .leaf-ring { animation: art-show 0.4s ease 0.2s both; }
     .play :is(.leaf-moved, .leaf-shift) { animation: art-show 0.6s ease 1.5s both; }
     .play .drop-mark { animation: art-drop-soft 1.3s ease 0.7s both; }
+
+    /* Imagen: aparece el tamaño de antes y luego la foto ya reducida. */
+    .play .size-was { animation: art-show 0.6s ease 0.15s both; }
+    .play .photo { animation: art-show 0.6s ease 0.8s both; }
+    .play :is(.size-now, .size-grip) { animation: art-show 0.5s ease 1.5s both; }
   }
 
   @keyframes art-peak-soft { from { opacity: 0.36; } }

@@ -1,11 +1,12 @@
 # ArchivoLocal
-Convierte audio, video y PDF gratis, sin registro y sin anuncios, en español e inglés.
+Convierte audio, video, PDF e imágenes gratis, sin registro y sin anuncios, en español e inglés.
 Hoy todas las herramientas funcionan en el navegador.
 
 ## Herramientas
 - **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes, con recorte, fundidos, y cambio de velocidad y tono. Mide los BPM, une varios audios en uno y saca el audio de un video.
 - **Video:** convierte, comprime, recorta y gira MP4, MOV, M4V, MKV, WebM y TS, y puede quitarles el sonido o ponerles otro audio.
 - **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar, agregar texto, numerar páginas, y proteger o desbloquear con contraseña.
+- **Imagen:** comprime, cambia el tamaño y convierte JPG, PNG, WEBP y AVIF a JPG, PNG o WEBP, en lotes y con el resultado a la vista.
 
 ## Stack
 - Astro (sitio estático, sin frameworks de UI)
@@ -13,6 +14,7 @@ Hoy todas las herramientas funcionan en el navegador.
 - Mediabunny (WebCodecs) para video y para leer audio por partes
 - signalsmith-stretch (WebAssembly) para velocidad y tono
 - pdf.js y pdf-lib para PDF
+- El lienzo del navegador (OffscreenCanvas) para imágenes
 - fflate para los ZIP
 
 ## Diseño

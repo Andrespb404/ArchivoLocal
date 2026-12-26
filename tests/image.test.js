@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fitSize, imageAction, isResized, outputKind, readImage } from "../src/scripts/image.js";
+
+const bytes = (...parts) => Uint8Array.from(parts.flatMap((part) => (typeof part === "string" ? [...Buffer.from(part, "latin1")] : part)));
+const chunk = (name, size = 0) => [0, 0, 0, size, ...Buffer.from(name), ...new Array(size + 4).fill(0)];
+const png = (...names) => bytes([0x89], "PNG\r\n\x1a\n", ...names.map((name) => chunk(name, name === "IHDR" ? 13 : 8)));
+const webp = (first, flags = 0) => bytes("RIFF", [0, 0, 0, 0], "WEBP", first, [10, 0, 0, 0, flags, 0, 0, 0]);
+const box = (brands) => bytes([0, 0, 0, 8 + brands.length], "ftyp", brands, "meta");
+
+test("reconoce cada imagen por su contenido y si es animada", () => {
+  assert.deepEqual(readImage(bytes([0xff, 0xd8, 0xff, 0xe0])), { kind: "jpg", animated: false });
+  assert.deepEqual(readImage(png("IHDR", "IDAT")), { kind: "png", animated: false });
+  assert.deepEqual(readImage(png("IHDR", "acTL", "IDAT")), { kind: "png", animated: true });
+  assert.deepEqual(readImage(png("IHDR").subarray(0, 20)), { kind: "png", animated: false }); // Cortado
+  assert.deepEqual(readImage(webp("VP8 ", 2)), { kind: "webp", animated: false }); // Sin VP8X, ese byte es otra cosa
+  assert.deepEqual(readImage(webp("VP8X", 0x10)), { kind: "webp", animated: false }); // Solo transparencia
+  assert.deepEqual(readImage(webp("VP8X", 0x12)), { kind: "webp", animated: true });
+  assert.deepEqual(readImage(box("avif\0\0\0\0avifmif1miaf")), { kind: "avif", animated: false });
+  assert.deepEqual(readImage(box("mif1\0\0\0\0mif1avifmiaf")), { kind: "avif", animated: false });
+  assert.deepEqual(readImage(box("avis\0\0\0\0avismsf1")), { kind: "avif", animated: true });
+  assert.equal(readImage(box("heic\0\0\0\0mif1heic")).kind, "heic");
+  assert.equal(readImage(box("isom\0\0\0\0mp42")).kind, null); // Un MP4
+  assert.equal(readImage(bytes("GIF89a")).kind, null);
+  assert.equal(readImage(new Uint8Array(0)).kind, null);
+});
+
+test("el formato automático conserva JPG y pasa lo demás a WEBP, si el navegador sabe crearlo", () => {
+  assert.deepEqual(["jpg", "png", "webp", "avif"].map((kind) => outputKind(kind, "auto")), ["jpg", "webp", "webp", "webp"]);
+  assert.deepEqual(["jpg", "png", "webp", "avif"].map((kind) => outputKind(kind, "auto", false)), ["jpg", "png", "jpg", "jpg"]);
+  assert.equal(outputKind("jpg", "png"), "png");
+});
+
+test("cabe en las medidas pedidas sin deformarse ni agrandarse", () => {
+  const photo = { width: 4000, height: 3000 };
+  assert.deepEqual(fitSize(photo, { width: 0, height: 0 }), photo);
+  assert.deepEqual(fitSize(photo, { width: 800, height: 0 }), { width: 800, height: 600 });
+  assert.deepEqual(fitSize(photo, { width: 0, height: 300 }), { width: 400, height: 300 });
+  assert.deepEqual(fitSize(photo, { width: 800, height: 300 }), { width: 400, height: 300 });
+  assert.deepEqual(fitSize(photo, { width: 9000, height: 0 }), photo);
+  assert.deepEqual(fitSize({ width: 5000, height: 1 }, { width: 10, height: 0 }), { width: 10, height: 1 });
+  assert.equal(isResized(photo, { width: 9000, height: 0 }), false);
+  assert.equal(isResized(photo, { width: 800, height: 0 }), true);
+});
+
+test("el botón dice lo que se hará", () => {
+  const jpg = { kind: "jpg", width: 4000, height: 3000 };
+  const png = { ...jpg, kind: "png" };
+  const label = (metas, settings, task) => imageAction(task, metas, { format: "auto", width: 0, height: 0, ...settings }, true);
+  assert.equal(label([jpg], {}), "Comprimir imagen");
+  assert.equal(label([jpg], { width: 800 }), "Cambiar tamaño");
+  assert.equal(label([jpg], { width: 9000 }, "resize"), "Comprimir imagen"); // No se agranda
+  assert.equal(label([png], {}), "Comprimir imagen"); // Auto busca que pese menos, sea cual sea el formato
+  assert.equal(label([png], { width: 800 }), "Cambiar tamaño");
+  assert.equal(label([png], { format: "webp" }), "Convertir a WEBP");
+  assert.equal(label([png], { width: 800 }, "compress"), "Comprimir imagen");
+  assert.equal(label([png], { width: 800 }, "resize"), "Cambiar tamaño");
+  assert.equal(label([jpg], { format: "png" }, "compress"), "Convertir a PNG"); // PNG no comprime una foto
+  assert.equal(label([png], { format: "png" }), "Convertir a PNG");
+  assert.equal(label([jpg, png], { format: "webp" }), "Convertir 2 archivos a WEBP");
+  assert.equal(label([jpg, png], {}), "Comprimir 2 imágenes");
+});

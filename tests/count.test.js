@@ -17,8 +17,8 @@ const post = (body, origin = "https://sitio.test") =>
 test("suma solo peticiones válidas del propio sitio, con tope", async () => {
   answer(1);
   assert.equal((await post({ tool: "pdf", count: 3 })).status, 204);
-  assert.equal((await post({ tool: "audio", count: 5000 })).status, 204);
-  assert.deepEqual(commands, [["HINCRBY", "conversions:development", "pdf", 3], ["HINCRBY", "conversions:development", "audio", 100]]);
+  assert.equal((await post({ tool: "image", count: 5000 })).status, 204);
+  assert.deepEqual(commands, [["HINCRBY", "conversions:development", "pdf", 3], ["HINCRBY", "conversions:development", "image", 100]]);
   answer(1);
   assert.equal((await post({ tool: "pdf", count: 1 }, "https://otro.test")).status, 403);
   assert.equal((await post({ tool: "pdf", count: 1 }, "null")).status, 403);

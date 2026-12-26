@@ -12,7 +12,7 @@ interface Props {
   path: string;
   alternate: string;
   lang?: 'es' | 'en';
-  active: 'home' | 'audio' | 'video' | 'pdf' | 'about' | 'privacy' | 'terms';
+  active: 'home' | 'audio' | 'video' | 'pdf' | 'image' | 'about' | 'privacy' | 'terms';
   ogTitle?: string;
   ogDescription?: string;
   ogImageAlt: string;
@@ -60,7 +60,7 @@ const ogImage = new URL(lang === 'en' ? '/assets/archivolocal_og_en.png?v=2' : '
     <meta name="theme-color" content="#0c0c0d" />
     <script is:inline src="/js/theme.js"></script>
     {/* La página espera a tener esto para pintarse: si no, la transición desde la anterior termina en una pantalla vacía. */}
-    <link rel="expect" href={['home', 'audio', 'video', 'pdf'].includes(active) ? '#dropzone' : '#content'} blocking="render" />
+    <link rel="expect" href={['home', 'audio', 'video', 'pdf', 'image'].includes(active) ? '#dropzone' : '#content'} blocking="render" />
 
     <meta property="og:locale" content={text.ogLocale} />
     <meta property="og:locale:alternate" content={ui[text.otherLanguageCode].ogLocale} />

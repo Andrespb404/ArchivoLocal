@@ -220,8 +220,8 @@ const text = ui[lang];
     }
   }
 
-  /* En audio y video, una lista larga se desplaza aparte mientras se edita: el editor va debajo. */
-  .converter:has(#player):has(#optionsSection:not([hidden])) .queue-list {
+  /* En audio, video e imágenes, una lista larga se desplaza aparte mientras se edita: el editor va debajo. */
+  .converter:has(#player, #imageView):has(#optionsSection:not([hidden])) .queue-list {
     max-height: 236px;
     overflow-y: auto;
     scrollbar-width: thin;
