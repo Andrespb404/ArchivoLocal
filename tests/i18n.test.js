@@ -31,6 +31,7 @@ test("cada conversión tiene contenido completo y URL única en ambos idiomas", 
       const page = conversion[lang];
       for (const field of ["name", "title", "description", "h1", "intro", "expect"]) assert.ok(page[field], `${conversion.id} ${lang} ${field}`);
       assert.ok(page.when.length >= 2);
+      assert.equal(page.how?.length, conversion.es.how?.length, `${conversion.id}: pasos distintos en cada idioma`);
       assert.ok(page.faq.length >= 2);
       assert.ok(page.title.length <= 70, `título largo: ${page.title}`);
       assert.ok(page.description.length <= 160, `descripción larga: ${page.description}`);

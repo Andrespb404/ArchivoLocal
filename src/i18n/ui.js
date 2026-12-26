@@ -253,7 +253,7 @@ export const ui = {
         description: 'Convierte, recorta y une audio gratis, en tu navegador. Acepta MP3, WAV, OGG, AAC, M4A, FLAC y video, sin registro y sin anuncios.',
         h1: 'Convierte audio gratis, también desde un video',
         dropTitle: 'Arrastra tu audio o video aquí',
-        dropMeta: 'MP3, WAV, OGG, AAC, M4A, FLAC o video · hasta 2 GB por archivo',
+        dropMeta: 'MP3, WAV, OGG, OPUS, AAC, M4A, FLAC o video · hasta 2 GB por archivo',
         features: [
           { title: 'Todo en un sitio', text: 'Audio, video y PDF en un solo lugar, sin saltar entre páginas distintas.' },
           { title: 'Sin esperas de subida', text: 'La conversión ocurre en tu navegador, así que empieza al instante.' },
@@ -583,7 +583,7 @@ export const ui = {
         description: 'Convert, trim and join audio for free, in your browser. Works with MP3, WAV, OGG, AAC, M4A, FLAC and video, with no sign-up and no ads.',
         h1: 'Convert audio for free, even from a video',
         dropTitle: 'Drag your audio or video here',
-        dropMeta: 'MP3, WAV, OGG, AAC, M4A, FLAC or video · up to 2 GB per file',
+        dropMeta: 'MP3, WAV, OGG, OPUS, AAC, M4A, FLAC or video · up to 2 GB per file',
         features: [
           { title: 'All in one place', text: 'Audio, video and PDF on one site, with no jumping between different pages.' },
           { title: 'No uploads', text: 'Conversion happens in your browser, so it starts right away.' },
