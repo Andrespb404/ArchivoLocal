@@ -163,6 +163,9 @@ export function bindFilePicker(onFiles, dropText) {
   const fileInput = $("fileInput");
   const title = $("dropzoneTitle");
   const openPicker = () => fileInput.click();
+  // Si la lista no nombra HEIC, Fotos entrega la copia en JPG que hace iOS, y esa también sirve para crear un PDF.
+  const isIos = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIos) fileInput.accept = fileInput.accept.replace(/,(\.|image\/)hei[cf]/g, "");
   const receive = (files) => {
     if (files.length) countStep("add");
     onFiles(files);

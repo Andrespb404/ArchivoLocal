@@ -26,6 +26,7 @@ function isCut(buffer) {
     const size = view.getUint32(at) === 1 ? Number(view.getBigUint64(at + 8)) : view.getUint32(at) || buffer.byteLength - at; // 0: llega hasta el final
     // "mdat", los datos de la foto. Lo que sigue no importa: algunos celulares agregan cosas suyas.
     if (view.getUint32(at + 4) === 0x6d646174 && at + size > buffer.byteLength) return true;
+    if (size < 8) return false; // Menos que su propio encabezado: está dañada y no se avanzaría nunca
     at += size;
   }
   return false;

@@ -26,6 +26,7 @@ test("detecta una foto HEIC a medio descargar", () => {
   assert.equal(isCut(box("ftyp", 24), long), false);
   long.writeBigUInt64BE(301n, 8);
   assert.equal(isCut(box("ftyp", 24), long), true);
+  assert.equal(isCut(box("ftyp", 24), box("free", 1, 300)), false); // Tamaño 0 en 64 bits: no debe quedarse dando vueltas
 });
 
 test("pasa los colores Display P3 a sRGB", () => {
