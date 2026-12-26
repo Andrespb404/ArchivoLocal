@@ -259,22 +259,32 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
-/** Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo. */
+const LOW_BITS_PER_PIXEL = 0.04; // Medido: por debajo, la misma tasa se nota al volver a codificar.
+
+/**
+ * Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo.
+ * Da 0 si viene muy comprimido, como una grabación de pantalla quieta: el navegador comprime peor y agrega fotogramas completos, y con tan pocos bits se vería mal.
+ */
 export async function trimBitrate(track, { start, end }, signal) {
   const sink = new EncodedPacketSink(track);
   const options = { metadataOnly: true };
-  let bytes = 0;
+  const key = (await sink.getKeyPacket(start, options)) ?? undefined;
+  // El fragmento necesita su propio fotograma completo: en una pantalla quieta, casi todo el peso es ese.
+  let bytes = key?.timestamp < start ? key.byteLength : 0;
+  let frames = 0;
   let from = Infinity;
   let until = 0;
-  for await (const { timestamp, duration, byteLength } of sink.packets((await sink.getKeyPacket(start, options)) ?? undefined, undefined, options)) {
+  for await (const { timestamp, duration, byteLength } of sink.packets(key, undefined, options)) {
     signal?.throwIfAborted();
     if (timestamp > end + 1) break; // No vienen en orden: uno posterior al corte puede llegar antes que los últimos del fragmento.
     if (timestamp < start || timestamp >= end) continue;
     bytes += byteLength;
+    frames++;
     from = Math.min(from, timestamp);
     until = Math.max(until, timestamp + duration);
   }
-  return until > from ? (bytes * 8) / (until - from) : 0;
+  const low = bytes * 8 < LOW_BITS_PER_PIXEL * frames * track.codedWidth * track.codedHeight;
+  return until > from && !low ? (bytes * 8) / (until - from) : 0;
 }
 
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
