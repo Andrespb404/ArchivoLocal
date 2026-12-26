@@ -1114,7 +1114,8 @@ $("btnNext").addEventListener("click", () => {
   [...items].forEach(removeItem);
   downloads.clearLabel();
   addFiles([file], { focus: false });
-  goToModes();
+  if (preset) modesBox.open = true; // Ya, para que su contenido acepte el foco después: mientras se despliega, no lo recibe.
+  analysis.then(goToModes); // Antes, las opciones de la página saldrían encima y las empujarían fuera de la vista.
 });
 /** Lleva a las herramientas, para elegir qué hacer ahora. */
 function goToModes() {
