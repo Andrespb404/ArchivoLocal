@@ -29,6 +29,11 @@ const path = conversionPath(conversion, lang);
 
   <section class="info reveal">
     <p class="intro">{page.intro}</p>
+    {page.how && (
+      <div class="cells how">
+        {page.how.map(({ title, text }) => <div class="prose"><h2>{title}</h2><p>{text}</p></div>)}
+      </div>
+    )}
     <div class="cells">
       <div class="prose">
         <h2>{text.whenTitle}</h2>
@@ -59,6 +64,10 @@ const path = conversionPath(conversion, lang);
     padding: 20px 24px;
     border-bottom: 1px solid var(--line);
     font-size: 1.0625rem;
+  }
+
+  .how {
+    border-bottom: 1px solid var(--line);
   }
 
   @media (max-width: 719px) {
