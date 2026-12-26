@@ -40,7 +40,7 @@ async function cacheSite() {
   const pending = [...urls].filter((url) => url.endsWith(".js") && url.startsWith("/_astro/"));
   for (const script of pending) {
     const code = await read(script);
-    for (const [, file] of code.matchAll(/["'`](?:\.\/|\/?_astro\/)([^"'`/]+[.-][\w-]{8}\.m?js)["'`]/g)) {
+    for (const [, file] of code.matchAll(/["'`](?:\.\/|\/?_astro\/)([^"'`/]+[.-][\w-]{8}\.(?:m?js|wasm))["'`]/g)) {
       const chunk = `/_astro/${file}`;
       if (!urls.has(chunk)) {
         urls.add(chunk);

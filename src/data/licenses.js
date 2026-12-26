@@ -10,6 +10,15 @@ export const components = [
     links: ['https://lame.sourceforge.io/', 'https://github.com/zhuker/lamejs', 'https://registry.npmjs.org/lamejs/-/lamejs-1.2.1.tgz'],
     files: ['src/data/licenses/lamejs-LICENSE.txt', 'src/data/licenses/lgpl-3.0.txt', 'src/data/licenses/gpl-3.0.txt'],
   },
+  {
+    name: 'libheif (libheif-js)',
+    pkg: 'libheif-js',
+    license: 'LGPL-3.0',
+    // El código fuente exacto y las instrucciones con que se compiló. La prueba de heic-worker avisa si cambian las versiones.
+    links: ['https://github.com/strukturag/libheif/releases/tag/v1.23.7', 'https://github.com/catdad-experiments/libheif-emscripten/releases/tag/v1.23.7'],
+    files: ['node_modules/libheif-js/libheif-wasm/LICENSE'],
+  },
+  { name: 'libde265', version: '1.0.15', license: 'LGPL-3.0', links: ['https://github.com/strukturag/libde265/releases/tag/v1.0.15'], files: ['node_modules/libheif-js/libheif-wasm/LICENSE'] }, // Dentro de libheif-js
   { name: 'Mediabunny', pkg: 'mediabunny', license: 'MPL-2.0', links: ['https://github.com/Vanilagy/mediabunny'], files: ['node_modules/mediabunny/LICENSE'] },
   { name: 'Signalsmith Stretch', pkg: 'signalsmith-stretch', license: 'MIT', links: ['https://github.com/Signalsmith-Audio/signalsmith-stretch'], files: ['src/data/licenses/signalsmith-stretch-LICENSE.txt'] },
   { name: 'PDF.js', pkg: 'pdfjs-dist', license: 'Apache-2.0', links: ['https://github.com/mozilla/pdf.js'], files: [`${pdfjs}/LICENSE`] },

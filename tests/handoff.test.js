@@ -11,6 +11,7 @@ test("cada archivo abre su herramienta, aunque el sistema no diga el tipo", () =
   assert.equal(toolFor([file("sin-extension", "video/mp4")]), "video");
   assert.equal(toolFor([file("foto.jpeg")]), "image");
   assert.equal(toolFor([file("captura", "image/webp")]), "image");
+  assert.equal(toolFor([file("IMG_1201.HEIC")]), "image");
   assert.equal(toolFor([file("doc", "application/pdf")]), "pdf");
   assert.equal(toolFor([file("carta.docx")]), undefined);
   assert.equal(toolFor([]), undefined);

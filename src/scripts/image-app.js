@@ -1,9 +1,11 @@
+import heifScript from "libheif-js/libheif-wasm/libheif.js?url";
+import heifWasm from "libheif-js/libheif-wasm/libheif.wasm?url";
 import { formatBytes } from "./audio.js";
 import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { pngPixels } from "./exif.js";
 import { openWith, toolLink } from "./handoff.js";
-import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isResized, needsSize, outputKind, readImage } from "./image.js";
+import { HEAD_BYTES, LABELS, MAX_PIXELS, fitSize, imageAction, isDisplayP3, isResized, needsSize, outputKind, readImage } from "./image.js";
 import { t } from "./messages.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, outputName, requeue, runQueue, stageLabel } from "./queue.js";
 import { imageSettings as settings } from "./settings-image.js";
@@ -50,8 +52,8 @@ const dimensions = ({ width, height }) => `${width}×${height}`;
 function produce(item, current, signal) {
   const ready = readyFor(item, current)?.result;
   if (ready) return ready;
-  const { kind } = item.meta;
-  const job = { file: item.file, kind, format: current.format, to: outputKind(item.meta, current, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
+  const { kind, source: file } = item.meta;
+  const job = { file, kind, format: current.format, to: outputKind(item.meta, current, settings.canWebp), quality: current.quality, ...fitSize(item.meta, current) };
   // El nombre lleva el idioma: el worker no tiene documento del que leerlo.
   return runWorker(new Worker(new URL("./image-worker.js", import.meta.url), { type: "module", name: t.locale }), job, { signal }, t.conversionFailed);
 }
@@ -101,6 +103,7 @@ function leadText(current) {
   else {
     const { blob, flattened } = ready.result;
     parts.push(t.imageMeasured(formatBytes(file.size), formatBytes(blob.size), Math.round((1 - blob.size / file.size) * 100)));
+    if (meta.kind === "heic" && ready.result.kind !== "png" && blob.size > file.size) parts.push(t.heicIsSmaller);
     if (flattened) parts.push(t.imageFlattened);
   }
   return about + parts.join(" ");
@@ -175,8 +178,8 @@ function updateAllRows() {
 }
 
 // ==================== ESTADO DE LA PÁGINA ====================
-/** Lo que entra en esta conversión: las que ya estaban listas no cuentan en el avance. */
-const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE));
+/** Lo que entra en esta conversión: las que ya estaban listas no cuentan en el avance, y las que se están abriendo cuentan como pendientes. */
+const batch = () => items.filter((item) => !(earlier.has(item) && item.status === STATUS.DONE)).map((item) => (item.status === STATUS.ANALYZING ? { ...item, status: STATUS.PENDING } : item));
 
 function renderRun() {
   if (!converting) return showRun("", 0, document.body.dataset.state === "done" ? $("filesTitle").textContent : "");
@@ -250,7 +253,7 @@ async function renderView() {
   const shown = version === "converted" ? output : { ...item.meta, blob: item.file };
   drawn = item;
   const turn = ++drawing;
-  const bitmap = await createImageBitmap(shown.blob).catch(console.warn);
+  const bitmap = await createImageBitmap(version === "converted" ? shown.blob : item.meta.source).catch(console.warn);
   if (!bitmap) return;
   if (turn === drawing) {
     const { width, height } = fitSize(bitmap, PREVIEW);
@@ -294,28 +297,37 @@ function applySettings() {
 }
 
 // ==================== AGREGAR Y ANALIZAR ====================
-async function readMeta(file) {
+/** La foto HEIC en un formato que este navegador lee. Se hace una vez: cada cambio de opciones parte de esta copia. */
+function openHeic(file, head, signal) {
+  if (typeof OffscreenCanvas === "undefined") throw new UserError(t.imageCannotCreate(LABELS.jpg)); // Safari anterior a 16.4
+  const texts = { notLoaded: t.heicNotLoaded, reloadNeeded: t.reloadNeeded, tooLarge: t.imageTooLarge, outOfMemory: t.outOfMemory };
+  const job = { file, script: heifScript, wasm: heifWasm, displayP3: isDisplayP3(head), maxPixels: MAX_PIXELS, texts };
+  return runWorker(new Worker(new URL("./heic-worker.js", import.meta.url)), job, { signal }, t.imageUnreadable);
+}
+
+async function readMeta(file, signal) {
   const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   const { kind, animated } = readImage(head);
   if (!kind) throw new UserError(t.imageFormats);
-  if (kind === "heic") throw new UserError(t.imageHeic);
   // Un PNG de pocos KB puede abrirse en gigabytes: se mide antes.
   if (kind === "png" && pngPixels(head) > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  const bitmap = await createImageBitmap(file).catch((err) => {
+  const source = kind === "heic" ? await openHeic(file, head, signal) : file;
+  const bitmap = await createImageBitmap(source).catch((err) => {
     console.warn(err);
     throw new UserError(t.imageUnreadable);
   });
   const { width, height } = bitmap;
   bitmap.close();
   if (width * height > MAX_PIXELS) throw new UserError(t.imageTooLarge);
-  return { kind, animated, width, height };
+  return { kind, animated, width, height, source };
 }
 
 async function analyze(item) {
   if (!items.includes(item)) return;
   try {
-    Object.assign(item, { meta: await readMeta(item.file), status: STATUS.PENDING });
+    Object.assign(item, { meta: await readMeta(item.file, item.reading.signal), status: STATUS.PENDING });
   } catch (err) {
+    if (!items.includes(item)) return; // La quitaron mientras se abría
     console.warn(err);
     Object.assign(item, { status: STATUS.ERROR, error: err instanceof UserError ? err.message : t.imageUnreadable });
     countError("reject", item.error);
@@ -330,10 +342,10 @@ function addFiles(files) {
   const wasEmpty = items.length === 0;
   showNext = Boolean(selected?.result);
   [...files].forEach((file, order) => {
-    const item = createItem(nextId++, file);
+    const item = Object.assign(createItem(nextId++, file), { reading: new AbortController() });
     items.push(item);
     createRow(item, order);
-    analysis = analysis.then(() => analyze(item)); // Una a la vez: abrir varias fotos grandes en paralelo puede agotar la memoria
+    item.opened = analysis = analysis.then(() => analyze(item)); // Una a la vez: abrir varias fotos grandes en paralelo puede agotar la memoria
   });
   updateAllRows();
   updateState();
@@ -345,6 +357,7 @@ function removeItem(item) {
   const row = rows.get(item.id);
   const hadFocus = row.contains(document.activeElement);
   items.splice(items.indexOf(item), 1);
+  item.reading.abort();
   rows.delete(item.id);
   animateRowOut(row);
   if (item === selected) selectItem(null);
@@ -374,7 +387,7 @@ async function startConversion() {
   // Sin las opciones la página se acorta: el avance no debe quedar arriba, fuera de la vista.
   $("actions").scrollIntoView({ block: "nearest" });
 
-  const done = await runQueue(
+  const convertPending = () => runQueue(
     items,
     async (item) => {
       const result = await produce(item, current, signal);
@@ -390,6 +403,15 @@ async function startConversion() {
       },
     },
   );
+  let done = 0;
+  let opening;
+  const cancelled = new Promise((resolve) => signal.addEventListener("abort", resolve));
+  do {
+    // Abrir una foto HEIC tarda más que convertirla: sin esperar, la cola terminaría con las demás a medio abrir.
+    await Promise.race([opening?.opened, cancelled]);
+    done += await convertPending();
+    opening = items.find(({ status }) => status === STATUS.ANALYZING);
+  } while (opening && !signal.aborted);
   countConversions("image", done);
   if (done) countStep("done");
 

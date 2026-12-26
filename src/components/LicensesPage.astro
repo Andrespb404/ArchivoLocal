@@ -1,5 +1,7 @@
 ---
 import { readFileSync } from 'node:fs';
+import heifScript from 'libheif-js/libheif-wasm/libheif.js?url';
+import heifWasm from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import Base from '../layouts/Base.astro';
 import { components } from '../data/licenses.js';
 import { ui } from '../i18n/ui.js';
@@ -28,6 +30,7 @@ const entries = components.map((component) => ({
     <h1 class="title">{text.heading}</h1>
     <p class="lead">{text.lead}</p>
     <p>{text.lame} <a href="/js/lame.min.js">/js/lame.min.js</a></p>
+    <p>{text.heic} <a href={heifScript}>{heifScript}</a>, <a href={heifWasm}>{heifWasm}</a></p>
 
     {
       entries.map((entry) => (

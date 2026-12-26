@@ -6,13 +6,14 @@ Hoy todas las herramientas funcionan en el navegador.
 - **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes, con recorte, fundidos, y cambio de velocidad y tono. Mide los BPM, une varios audios en uno y saca el audio de un video.
 - **Video:** convierte, comprime, recorta y gira MP4, MOV, M4V, MKV, WebM y TS, y puede quitarles el sonido o ponerles otro audio.
 - **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar, agregar texto, numerar páginas, y proteger o desbloquear con contraseña.
-- **Imagen:** comprime, cambia el tamaño y convierte JPG, PNG, WEBP y AVIF a JPG, PNG o WEBP, en lotes y con el resultado a la vista.
+- **Imagen:** comprime, cambia el tamaño y convierte JPG, PNG, WEBP, HEIC y AVIF a JPG, PNG o WEBP, en lotes y con el resultado a la vista.
 
 ## Stack
 - Astro (sitio estático, sin frameworks de UI)
 - Web Audio API y lamejs para audio
 - Mediabunny (WebCodecs) para video y para leer audio por partes
 - signalsmith-stretch (WebAssembly) para velocidad y tono
+- libheif-js (WebAssembly) para abrir HEIC donde el navegador no sabe
 - pdf.js y pdf-lib para PDF
 - El lienzo del navegador (OffscreenCanvas) para imágenes
 - fflate para los ZIP
@@ -29,7 +30,7 @@ Requiere Node 26.
     npm run build
 
 ## Componentes copiados a mano
-`public/js/lame.min.js` es `lame.min.js` de [lamejs 1.2.1](https://www.npmjs.com/package/lamejs/v/1.2.1), sin modificar. `tests/licenses.test.js` comprueba su hash. Las licencias de todos los componentes están en `/licenses.html`.
+`public/js/lame.min.js` es `lame.min.js` de [lamejs 1.2.1](https://www.npmjs.com/package/lamejs/v/1.2.1), sin modificar. `tests/licenses.test.js` comprueba su hash. libheif va igual: `image-app.js` toma sus dos archivos con `?url`, sin empaquetarlos. Las licencias de todos los componentes están en `/licenses.html`.
 
 ## Uso del sitio
 `npm run uso` muestra los pasos que dio la gente en los últimos 7 días (`npm run uso -- 30` para 30). Necesita `KV_REST_API_URL` y `KV_REST_API_READ_ONLY_TOKEN` en `.env.local`. Los pasos que se cuentan están en `src/data/steps.js`; si cambian, actualiza la página de Privacidad.
