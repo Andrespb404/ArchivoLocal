@@ -14,7 +14,7 @@ import {
   uniqueName,
 } from "../src/scripts/queue.js";
 import { t } from "../src/scripts/messages.js";
-import { UserError } from "../src/scripts/shared-ui.js";
+import { UserError, pickable } from "../src/scripts/shared-ui.js";
 
 function pending(id) {
   const item = createItem(id, { name: `${id}.wav` });
@@ -161,4 +161,13 @@ test("la cola deja pendientes los que todavía no están listos", async () => {
   const items = [1, 2].map((id) => ({ ...createItem(id, { name: `${id}.pdf` }), status: STATUS.PENDING }));
   assert.equal(await runQueue(items, async () => ({}), { ready: ({ id }) => id === 2 }), 1);
   assert.deepEqual(items.map(({ status }) => status), [STATUS.PENDING, STATUS.DONE]);
+});
+
+test("En iPhone y iPad el selector no pide HEIC: Fotos entrega entonces un JPG", () => {
+  const list = ".pdf,.jpg,.heic,.heif,image/jpeg,image/heic,image/heif";
+  const clean = ".pdf,.jpg,image/jpeg";
+  assert.equal(pickable(list, { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X)" }), clean);
+  assert.equal(pickable(list, { userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 5 }), clean); // iPad
+  assert.equal(pickable(list, { userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 0 }), list);
+  assert.equal(pickable(list, { userAgent: "Windows NT 10.0", platform: "Win32", maxTouchPoints: 10 }), list);
 });

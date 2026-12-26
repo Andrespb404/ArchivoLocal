@@ -158,14 +158,18 @@ export function setRowButton(button, label, fileName) {
   button.setAttribute("aria-label", `${label} ${fileName}`);
 }
 
+/** Lo que se le pide al selector. En iPhone y iPad, si la lista no nombra HEIC, Fotos entrega la copia en JPG que hace iOS. */
+export function pickable(accept, { userAgent, platform, maxTouchPoints } = navigator) {
+  const isIos = /iPhone|iPad/.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
+  return isIos ? accept.replace(/,(\.|image\/)hei[cf]/g, "") : accept;
+}
+
 /** Selector de archivos y arrastre en toda la página: soltar fuera de la tarjeta no debe navegar al archivo. */
 export function bindFilePicker(onFiles, dropText) {
   const fileInput = $("fileInput");
   const title = $("dropzoneTitle");
   const openPicker = () => fileInput.click();
-  // Si la lista no nombra HEIC, Fotos entrega la copia en JPG que hace iOS, y esa también sirve para crear un PDF.
-  const isIos = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (isIos) fileInput.accept = fileInput.accept.replace(/,(\.|image\/)hei[cf]/g, "");
+  fileInput.accept = pickable(fileInput.accept);
   const receive = (files) => {
     if (files.length) countStep("add");
     onFiles(files);

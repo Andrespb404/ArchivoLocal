@@ -5,11 +5,12 @@ import { ui } from '../i18n/ui.js';
 const { lang = 'es', tool } = Astro.props;
 const text = ui[lang];
 const copy = tool ? text.tools[tool] : text.landing;
+const images = '.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif';
 const accepts = {
   audio: 'audio/*,video/*,.mp3,.wav,.ogg,.opus,.aac,.m4a,.flac,.mp4,.m4v,.mov,.mkv,.webm,.ts',
   video: 'video/*,.mp4,.m4v,.mov,.mkv,.webm,.ts',
-  pdf: '.pdf,application/pdf,.jpg,.jpeg,.png,image/jpeg,image/png',
-  image: '.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif',
+  pdf: `.pdf,application/pdf,${images}`,
+  image: images,
 };
 ---
 
