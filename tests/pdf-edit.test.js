@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { zlibSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
@@ -362,6 +363,28 @@ test("un nombre con É o Ñ sin codificar conserva su recurso", async () => {
   const content = await everythingIn(blob);
   assert.match(content, /uso-logo/);
   assert.doesNotMatch(content, /SECRETO/);
+});
+
+test("unos recursos mal escritos no impiden dividir", async () => {
+  const pdf = await sharedPdf(["0 0 9 9 re f %uso-primera", "/Dos Do"], ({ doc, drawing, pages: [first] }) => {
+    first.node.set(PDFName.of("Resources"), doc.context.obj([]));
+    return { XObject: { Dos: drawing("uso-segunda") } };
+  });
+  const parts = await splitPdf(pdf, [[1], [2]]);
+  assert.match(await everythingIn(parts[0].blob), /uso-primera/);
+  assert.match(await everythingIn(parts[1].blob), /uso-segunda/);
+});
+
+test("una página con un dibujo muy denso no agota la memoria", () => {
+  const code = `
+    import { PDFDocument, PDFName } from "@cantoo/pdf-lib";
+    import { splitPdf } from "./src/scripts/pdf-edit.js";
+    const doc = await PDFDocument.create();
+    const [page] = [doc.addPage(), doc.addPage()];
+    page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(new Uint8Array(12e6).fill(32))));
+    await splitPdf(new File([await doc.save()], "plano.pdf"), [[1]]);`;
+  const { status, stderr } = spawnSync(process.execPath, ["--max-old-space-size=128", "--input-type=module", "-e", code], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  assert.equal(status, 0, stderr);
 });
 
 test("un dibujo al que le faltan recursos los toma de la página", async () => {

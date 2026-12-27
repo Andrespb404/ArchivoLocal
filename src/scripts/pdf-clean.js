@@ -1,5 +1,5 @@
 // Un PDF unido o dividido conserva las anotaciones de sus páginas, y un visor podría ejecutar las que traen código.
-import { PDFArray, PDFCatalog, PDFDict, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream, arrayAsString, decodePDFRawStream } from "@cantoo/pdf-lib";
+import { PDFArray, PDFCatalog, PDFDict, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream } from "@cantoo/pdf-lib";
 import { Unzlib } from "fflate";
 
 const DANGEROUS_ACTIONS = new Set(["/JavaScript", "/Launch"]);
@@ -61,6 +61,7 @@ function reachableRefs(source) {
 }
 
 const streamNames = new WeakMap();
+const BYTES = new TextDecoder("x-user-defined"); // Deja cada byte en los 8 bits bajos; "latin1" cambia los de 80 a 9F, y arrayAsString de pdf-lib agota la memoria con un plano denso.
 const single = (value) => (value instanceof PDFArray && value.size() === 1 ? value.lookup(0) : value);
 
 /** Lee un contenido. Si está cortado, hasta donde alcance: así lo dibujan los visores. */
@@ -82,8 +83,11 @@ function namesIn(stream) {
   const parms = dict.lookup(PDFName.of("DecodeParms"));
   const hasPredictor = dict.has(PDFName.of("Filter")) && (parms instanceof PDFArray ? parms.asArray().map((item) => dict.context.lookup(item)) : [parms]).some((item) => Number(item?.lookup?.(PDFName.of("Predictor")) ?? 1) > 1);
   if (!(stream instanceof PDFRawStream) || hasPredictor) throw new Error("Codificación no admitida"); // pdf-lib no deshace el predictor, ni avisa.
-  const text = arrayAsString(decode(stream) ?? []); // TextDecoder("latin1") cambia los bytes 80 a 9F, y un nombre con É o Ñ ya no coincidiría.
-  const names = new Set([...text.matchAll(/\/([^\0\t\n\f\r ()<>[\]{}/%]*)/g)].map(([, name]) => name.replace(/#([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))));
+  const names = new Set();
+  for (const [, name] of BYTES.decode(decode(stream)).matchAll(/\/([^\0\t\n\f\r ()<>[\]{}/%]*)/g)) {
+    const bytes = name.replace(/[^\0-\x7f]/g, (char) => String.fromCharCode(char.charCodeAt(0) & 255));
+    names.add(bytes.replace(/#([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))));
+  }
   streamNames.set(stream, names);
   return names;
 }
@@ -106,8 +110,8 @@ function trimOwner(context, owner) {
   const missing = new Set();
   borrowed.set(owner, missing);
   const dict = owner instanceof PDFStream ? owner.dict : owner;
-  const resources = owner instanceof PDFPageLeaf ? owner.Resources() : dict.lookup(RESOURCES);
-  const lists = LISTS.map((key) => [key, resources?.lookup(key)]).filter(([, list]) => list instanceof PDFDict);
+  const resources = context.lookup(owner instanceof PDFPageLeaf ? owner.getInheritableAttribute(RESOURCES) : dict.get(RESOURCES)); // Puede no ser un diccionario.
+  const lists = LISTS.map((key) => [key, resources?.lookup?.(key)]).filter(([, list]) => list instanceof PDFDict);
   const values = lists.flatMap(([, list]) => list.entries().map(([name, value]) => [name.decodeText(), value]));
   const names = new Set();
   const seen = new Set();
@@ -231,8 +235,10 @@ const PAGE_KEYS = new Set(["Type", "Parent", "MediaBox", "CropBox", "BleedBox", 
  * Al copiar una página, pdf-lib sigue todas sus referencias: un enlace, un campo de formulario, una respuesta a una nota o
  * una lista de imágenes compartida meterían en el archivo nuevo lo de las páginas que el usuario quitó, sin que se vea.
  * Las esconde del original y devuelve la función que las repone.
- * shortcut: queda lo que la propia página dibuja fuera de su borde, las letras de una fuente compartida, y el video o el campo de
- * otra página que lleve dentro un botón de esta. Para datos delicados está Censurar.
+ * shortcut: queda lo que la propia página dibuja fuera de su borde, las letras de una fuente compartida, el video o el campo de
+ * otra página que lleve dentro un botón de esta, y un recurso ajeno que se llame como una etiqueta o un trozo de texto de esta.
+ * Para datos delicados está Censurar. Se pierde lo que un dibujo toma de quien lo llama si faltan recursos en más de un nivel,
+ * no se puede leer o el nombre ya es de otro tipo de recurso: solo pasa en PDF mal formados; buscar por tipo lo arreglaría.
  */
 export function hideOtherPages(source, indices) {
   const { context } = source;
