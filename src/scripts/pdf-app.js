@@ -791,7 +791,8 @@ const asPdf = (item, { blob }) => new File([blob], item.file.name, { type: "appl
 async function editedPdf(item, report) {
   const stamped = hasMarks(item) ? await stampPdf(item.file, { marks: await stampsOf(item) }, report) : null;
   if (!ON_PAGE.redact(item)) return stamped;
-  return redactPdf(stamped ? asPdf(item, stamped) : item.file, { boxes: boxesOf(item) }, report);
+  const redacted = await redactPdf(stamped ? asPdf(item, stamped) : item.file, { boxes: boxesOf(item) }, report);
+  return { ...redacted, note: [stamped?.note, redacted.note].filter(Boolean).join(" · ") };
 }
 
 /** El archivo como entra en la conversión. Lo puesto sobre un PDF también va en lo que sale de las demás herramientas. */
