@@ -477,7 +477,8 @@ const findUnmarked = () => ON_PAGE[currentMode()] && items.find((item) => item.s
 /** Lo puesto solo se ve al firmar o censurar, y sobre la página que ya está dibujada. */
 function syncMarks() {
   const onPage = Boolean(ON_PAGE[currentMode()]);
-  const ready = onPage && view?.pdf && !view.item.meta.encrypted && view.shown === view.page && previewStage.querySelector("canvas");
+  // En un PDF ya hecho, lo que se ponga no llegaría a su resultado.
+  const ready = onPage && view?.pdf && view.item.status !== STATUS.DONE && !view.item.meta.encrypted && view.shown === view.page && previewStage.querySelector("canvas");
   showMarks(ready ? { item: view.item, page: view.page, stage: previewStage, covering: currentMode() === "redact", label: t.pageOf(view.page, view.item.meta.pages) } : null);
   $("pdfEditor").inert = onPage && Boolean(converting);
 }
@@ -621,14 +622,15 @@ async function paintPage(state) {
       if (!state.closed && page === state.page) {
         showMarks(null);
         swapPage(canvas);
+        state.shown = page;
       }
     } catch (err) {
       if (!state.closed) {
         console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
         showNoPreview();
       }
+      state.shown = page;
     }
-    state.shown = page;
   }
   state.painting = false;
   if (!state.closed) syncMarks();

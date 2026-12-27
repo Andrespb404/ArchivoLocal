@@ -264,7 +264,7 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
  * Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo.
  * No baja de un mínimo: el navegador comprime peor que muchos programas y agrega fotogramas completos.
  */
-export async function trimBitrate(track, { start, end }, signal) {
+export async function trimBitrate(track, { start, end }, signal, perPixel = MIN_BITS_PER_PIXEL) {
   const sink = new EncodedPacketSink(track);
   const options = { metadataOnly: true };
   const key = (await sink.getKeyPacket(start, options)) ?? undefined;
@@ -282,7 +282,7 @@ export async function trimBitrate(track, { start, end }, signal) {
     from = Math.min(from, timestamp);
     until = Math.max(until, timestamp + duration);
   }
-  const least = MIN_BITS_PER_PIXEL * frames * track.codedWidth * track.codedHeight;
+  const least = perPixel * frames * track.codedWidth * track.codedHeight;
   return until > from ? Math.max(bytes * 8, least) / (until - from) : 0;
 }
 
@@ -300,11 +300,12 @@ export async function planVideo(file, settings, signal) {
     if (!bestVideo || !(await track.canDecode())) throw new UserError(t.cannotConvertVideo);
     const sound = settings.mute ? null : await (soundInput ?? input).getPrimaryAudioTrack();
     const bestAudio = await getFirstEncodableAudioCodec(audio);
-    const rate = sound ? (await sound.computePacketStats(300)).averageBitrate : 0;
     const recodesSound = sound && bestAudio && (await sound.canDecode());
+    const kept = recodesSound || audio.includes(await sound?.getCodec()); // Si no se puede leer ni copiar, el resultado va sin sonido.
+    const rate = kept ? (await sound.computePacketStats(300)).averageBitrate : 0;
     const seconds = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
     // Leer un archivo entero para medirlo tardaría: sin recorte, basta con su peso. H.264 necesita más que HEVC, VP9 o AV1.
-    const source = (settings.trim && (await trimBitrate(track, settings.trim, signal))) || (file.size * 8) / seconds;
+    const source = (settings.trim && (await trimBitrate(track, settings.trim, signal, 0))) || (file.size * 8) / seconds;
     const plan = fitVideo({
       max: settings.max,
       seconds,
@@ -314,7 +315,7 @@ export async function planVideo(file, settings, signal) {
       source: source * (bestVideo === "avc" && (await track.getCodec()) !== "avc" ? 1.5 : 1),
       sound: rate,
       copiesSound: !recodesSound || ((await sound.getCodec()) === audio[0] && !settings.normalize && !settings.fadeIn && !settings.fadeOut),
-      sounds: !recodesSound ? [rate] : bestAudio === "aac" ? [128_000, 96_000] : [128_000, 96_000, 64_000], // Los navegadores no codifican AAC por debajo de 96
+      sounds: !recodesSound ? [] : bestAudio === "aac" ? [128_000, 96_000] : [128_000, 96_000, 64_000], // Los navegadores no codifican AAC por debajo de 96
       limit: settings.height || undefined,
     });
     if (!plan.side) throw new UserError(t.maxTooSmall(settings.max, plan.longest >= 1 && formatDuration(plan.longest)));

@@ -190,7 +190,8 @@ function updateAllRows() {
 }
 
 // ==================== TAREA DE LA PÁGINA ====================
-const estimateKey = ({ trim }, { container, quality, height, max, rotate, mute }) => JSON.stringify([container, quality, height, max, rotate, mute, trim]);
+const estimateKey = ({ trim }, { container, quality, height, max, rotate, mute, soundtrack, normalize, fadeIn, fadeOut }) =>
+  JSON.stringify([container, quality, height, max, rotate, mute, trim, max && [soundtrack?.file.name, soundtrack?.file.size, Boolean(normalize || fadeIn || fadeOut)]]);
 /** Lo que se midió con estos mismos ajustes: { key, bytes, side, error }, sin bytes mientras se mide. */
 const estimateOf = (item, current) => (item.estimate?.key === estimateKey(item, current) ? item.estimate : null);
 
@@ -204,7 +205,7 @@ function taskLead(current) {
   }
   if (TASK === "join") return joining(current) ? t.taskLead.join : t.taskIdle.join;
   if (TASK === "trim" && item && !item.streamed) return t.trimUnreadable;
-  if (!item || !doesTask(TASK, [item], current)) return item?.meta && current.max ? t.alreadyFits(current.max) : t.taskIdle[TASK];
+  if (!item || !doesTask(TASK, [item], current)) return item?.meta && current.max && !exceeds(item.file, current.max) ? t.alreadyFits(current.max) : t.taskIdle[TASK];
   if (TASK === "trim") return t.taskLead.trim(formatTime(item.trim.start), formatTime(item.trim.end));
   if (TASK !== "compress") return t.taskLead[TASK];
   const estimate = estimateOf(item, current);
@@ -240,8 +241,9 @@ async function estimateSize(item, current) {
   try {
     const { estimateVideoBytes, planVideo } = await loadVideoModule();
     const options = { ...current, trim: item.trim };
-    if (exceeds(item.file, current.max)) Object.assign(estimate, await planVideo(item.file, options, signal));
-    else estimate.bytes = await estimateVideoBytes(item.file, options, item.meta.duration, signal);
+    const bytes = exceeds(item.file, current.max) ? Infinity : await estimateVideoBytes(item.file, options, item.meta.duration, signal);
+    if (exceeds({ size: bytes }, current.max)) Object.assign(estimate, await planVideo(item.file, options, signal));
+    else estimate.bytes = bytes;
   } catch (err) {
     if (!signal.aborted) console.warn(err);
     estimate.failed = true;

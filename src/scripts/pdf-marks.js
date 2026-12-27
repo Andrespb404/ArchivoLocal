@@ -190,7 +190,8 @@ $("btnBoxRemove").addEventListener("click", () => selected && remove(selected));
 for (const input of [boxWidth, boxHeight]) {
   input.addEventListener("input", () => {
     if (!selected) return;
-    resizeBox(selected, boxWidth.valueAsNumber / 100, boxHeight.valueAsNumber / 100);
+    // El otro lado sale del recuadro: el control lo redondea, y podría destapar un borde.
+    resizeBox(selected, input === boxWidth ? input.valueAsNumber / 100 : selected.width, input === boxHeight ? input.valueAsNumber / 100 : selected.height);
     onChange();
   });
 }
@@ -397,6 +398,7 @@ export function showMarks(next) {
   if (selected) select(null);
   open = next;
   $("signOptions").inert = $("redactOptions").inert = !next; // Mientras se dibuja otra página no hay dónde poner nada.
+  layer.onpointermove = layer.onlostpointercapture = null; // Fuera de la página ya no llega el aviso de que se soltó el mouse.
   layer.remove();
   if (!next) return;
   const { width, height } = next.stage.querySelector("canvas");

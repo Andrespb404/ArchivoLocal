@@ -16,12 +16,14 @@ test("el video cabe en el tamaño pedido y baja la resolución solo si hace falt
   assert.equal(fitVideo({ ...video, seconds: 30, limit: 480 }).side, 480);
   assert.equal(fitVideo({ ...video, seconds: 30, width: 1080, height: 1920 }).side, 1080); // Vertical
   // Nunca gasta más de lo que ya traía el original.
-  assert.equal(fitVideo({ ...video, seconds: 60, max: 500, source: 2_000_000.5 }).bitrate, 2_000_000);
+  assert.equal(fitVideo({ ...video, seconds: 60, max: 500, source: 3_000_000.5 }).bitrate, 3_000_000);
 });
 
 test("una grabación de pantalla, que ya usa pocos bits, conserva su resolución", () => {
   assert.equal(fitVideo({ ...video, seconds: 600, max: 18, source: 400_000, sound: 0 }).side, 720);
   assert.equal(fitVideo({ ...video, seconds: 600, max: 40, source: 400_000, sound: 0 }).side, 1080);
+  // Un trozo quieto recibe más bits de los que traía, si caben: con tan pocos se vería mal.
+  assert.ok(fitVideo({ ...video, seconds: 10, source: 5_000, sound: 0 }).bitrate > 2_000_000);
 });
 
 test("el sonido no se queda con el espacio de la imagen", () => {
@@ -29,6 +31,12 @@ test("el sonido no se queda con el espacio de la imagen", () => {
   assert.equal(fitVideo({ ...video, seconds: 60, copiesSound: false }).resound, 128_000);
   assert.equal(fitVideo({ ...video, seconds: 300, sound: 320_000 }).resound, 96_000);
   assert.equal(fitVideo({ ...video, sound: 0 }).audio, 0);
+  // Recodificar uno que ya es liviano solo lo haría pesar más.
+  const talk = fitVideo({ ...video, seconds: 690, width: 1280, height: 720, source: 900_000, sound: 64_000 });
+  assert.deepEqual([talk.side, talk.audio, talk.resound], [240, 64_000, 0]);
+  // Uno que solo se puede copiar no se recodifica, aunque pase de su parte.
+  assert.equal(fitVideo({ ...video, sound: 640_000.4, sounds: [] }).resound, 0);
+  assert.ok(fitVideo({ ...video, seconds: 7200, sound: 192_000, sounds: [] }).longest > 100);
 });
 
 test("si no cabe, dice cuántos segundos sí", () => {
@@ -36,6 +44,9 @@ test("si no cabe, dice cuántos segundos sí", () => {
   assert.equal(side, undefined);
   assert.ok(fitVideo({ ...video, seconds: longest }).side);
   assert.ok(longest > 300 && longest < 1200, String(longest));
+  // También a 240 fps, donde el sonido copiado no deja lugar a la imagen.
+  const slow = { ...video, max: 5, width: 640, height: 360, fps: 240 };
+  assert.ok(fitVideo({ ...slow, seconds: fitVideo({ ...slow, seconds: 600 }).longest }).side);
 });
 
 test("cada nuevo intento baja la tasa lo que se pasó el anterior, y el segundo también la resolución", () => {
