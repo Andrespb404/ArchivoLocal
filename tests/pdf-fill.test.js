@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString } from "@cantoo/pdf-lib";
+import { PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, decodePDFRawStream } from "@cantoo/pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { prepareField, saveValues } from "../src/scripts/form-values.js";
 import { drawFields } from "../src/scripts/pdf-edit.js";
 import { t } from "../src/scripts/messages.js";
 
@@ -104,4 +105,132 @@ test("si no se puede dibujar, lo escrito se entrega igual", async (context) => {
   context.mock.method(console, "error", () => {});
   const broken = asFile("esto no es un PDF");
   assert.deepEqual(await drawFields(broken, broken), { name: "ficha-rellenado.pdf", blob: broken, note: t.fieldsUndrawn });
+});
+
+const NAME = { x: 20, y: 300, width: 200, height: 20 };
+const Tf = "0 g /Helvetica 12 Tf";
+
+/** Un formulario de una página que arma `build`. */
+async function formWith(build) {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([400, 400]);
+  await build(doc.getForm(), page, doc);
+  return asFile(await doc.save({ updateFieldAppearances: false }));
+}
+
+/** Rellena como la herramienta, menos el worker. `values`: { campo: valor }, o una lista con el valor de cada una de sus casillas. */
+async function fill(file, values) {
+  const opened = async (source) => open(await source.arrayBuffer());
+  const pdf = await opened(file);
+  const fields = await pdf.getFieldObjects();
+  const entries = Object.entries(values).flatMap(([name, value]) => fields.get(name).filter(({ page }) => page >= 0).map(({ id }, index) => [id, { value: Array.isArray(value) ? value[index] : value }]));
+  await pdf.loadingTask.destroy();
+  const { filled, written } = await saveValues(file, new Map(entries), opened);
+  const { blob, note } = await drawFields(filled, file, written);
+  assert.equal(note, undefined);
+  return PDFDocument.load(await blob.arrayBuffer());
+}
+
+/** Lo que se lee en el dibujo de un campo. pdf-lib escribe el texto en hexadecimal; pdf.js, tal cual. */
+function textIn(doc, name) {
+  const operators = new TextDecoder("latin1").decode(decodePDFRawStream(drawingOf(doc, name)).decode());
+  return [...operators.matchAll(/<([0-9A-F]+)>\s*Tj/gi)].map(([, hex]) => new TextDecoder("windows-1252").decode(Buffer.from(hex, "hex"))).join("|");
+}
+
+test("una contraseña no queda a la vista en el dibujo de su campo", async () => {
+  const file = await formWith((form, page, doc) => {
+    const field = form.createTextField("clave");
+    field.enablePassword();
+    field.addToPage(page, NAME);
+    doc.catalog.getAcroForm().dict.set(NEED_APPEARANCES, PDFBool.True);
+  });
+  assert.equal(textIn(await fill(file, { clave: "Secreta" }), "clave"), "*******");
+});
+
+/** Una pregunta con dos casillas del mismo nombre, «Si» y «No», con la primera marcada. */
+const yesOrNo = () =>
+  formWith((form, page, doc) => {
+    const question = form.createCheckBox("estado");
+    ["Si", "No"].forEach((option, index) => {
+      question.addToPage(page, { x: 20 + index * 60, y: 300, width: 16, height: 16 });
+      const widget = question.acroField.getWidgets()[index];
+      const drawings = widget.getAppearances().normal;
+      widget.dict.set(PDFName.of("AP"), doc.context.obj({ N: { [option]: drawings.get(PDFName.of("Yes")), Off: drawings.get(PDFName.of("Off")) } }));
+      widget.setAppearanceState(PDFName.of(index ? "Off" : "Si"));
+    });
+    question.acroField.dict.set(PDFName.of("V"), PDFName.of("Si"));
+  });
+
+test("al cambiar de «Si» a «No» en una pregunta con dos casillas, se guarda la nueva respuesta", async () => {
+  const field = fieldOf(await fill(await yesOrNo(), { estado: [false, true] }), "estado");
+  assert.equal(String(field.dict.get(PDFName.of("V"))), "/No");
+  assert.deepEqual(field.getWidgets().map((widget) => String(widget.getAppearanceState())), ["/Off", "/No"]);
+});
+
+test("lo que el formulario propone y se ve en pantalla también se guarda", async () => {
+  const file = await formWith((form, page) => {
+    form.createTextField("nombre").addToPage(page, NAME);
+    const country = form.createTextField("pais");
+    country.addToPage(page, { ...NAME, y: 250 });
+    country.acroField.dict.set(PDFName.of("DV"), PDFString.of("Colombia"));
+  });
+  const doc = await fill(file, { nombre: "Ana" });
+  assert.equal(doc.getForm().getTextField("pais").getText(), "Colombia");
+});
+
+test("con una fuente recortada, lo escrito se dibuja con otra que tiene todas las letras", async () => {
+  const file = await formWith((form, page) => {
+    const field = form.createTextField("nombre");
+    field.addToPage(page, NAME);
+    const cropped = field.doc.context.register(field.doc.context.obj({ Type: "Font", Subtype: "Type1", BaseFont: "ABCDEF+Helvetica", Encoding: "WinAnsiEncoding" }));
+    field.doc.catalog.getAcroForm().dict.set(PDFName.of("DR"), field.doc.context.obj({ Font: { Corta: cropped } }));
+    field.acroField.dict.set(DEFAULT_LOOK, PDFString.of("0 g /Corta 12 Tf"));
+  });
+  const doc = await fill(file, { nombre: "Zúñiga" });
+  assert.equal(textIn(doc, "nombre"), "Zúñiga");
+  const fonts = fontsOf(drawingOf(doc, "nombre"));
+  for (const [name] of fonts.entries()) assert.equal(String(fonts.lookup(name, PDFDict).get(PDFName.of("BaseFont"))), "/Helvetica");
+});
+
+test("una casilla que no trae dibujo queda marcada a la vista", async () => {
+  const file = await formWith((form, page) => {
+    const field = form.createCheckBox("acepto");
+    field.addToPage(page, { ...NAME, width: 16, height: 16 });
+    field.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+  });
+  const doc = await fill(file, { acepto: true });
+  const [widget] = fieldOf(doc, "acepto").getWidgets();
+  assert.ok(widget.getAppearances().normal.has(widget.getAppearanceState()));
+  assert.equal(doc.getForm().getCheckBox("acepto").isChecked(), true);
+});
+
+const listWith = (options) =>
+  formWith((form, page) => {
+    const field = form.createOptionList("plan");
+    field.setOptions(options);
+    field.addToPage(page, { ...NAME, height: 60 });
+    field.acroField.dict.set(DEFAULT_LOOK, PDFString.of(Tf));
+  });
+
+test("una lista con signos como el euro los muestra bien", async () => {
+  const doc = await fill(await listWith(["Básico: 10 €", "“Familiar”"]), { plan: "“Familiar”" });
+  assert.match(textIn(doc, "plan"), /€/);
+  assert.match(textIn(doc, "plan"), /“Familiar”/);
+});
+
+test("en una lista larga se ve la opción elegida", async () => {
+  const options = Array.from({ length: 20 }, (_, index) => `Opción € ${index + 1}`);
+  const doc = await fill(await listWith(options), { plan: options[17] });
+  assert.equal(textIn(doc, "plan").split("|")[0], options[17]);
+});
+
+test("al volver a una página, un campo muestra lo recién escrito y una lista, la respuesta que no está entre sus opciones", () => {
+  const settings = { storage: new Map([["1R", { value: "Nuevo" }]]), boxes: new Map([["3R", {}]]), computed: ["3R"] };
+  assert.equal(prepareField({ id: "1R", textContent: ["Viejo"] }, settings).textContent, null);
+  assert.deepEqual(prepareField({ id: "2R", textContent: ["Viejo"] }, settings).textContent, ["Viejo"]);
+  const list = prepareField({ id: "4R", combo: true, fieldValue: ["Perú"], options: [{ exportValue: "Chile", displayValue: "Chile" }] }, settings);
+  assert.deepEqual(list.options.map(({ displayValue }) => displayValue), ["Perú", "Chile"]);
+  assert.equal(prepareField({ id: "3R", readOnly: true }, settings).readOnly, false);
+  assert.equal(settings.boxes.size, 0);
+  assert.equal(prepareField({ id: "5R", radioButton: true, buttonValue: null }, settings).readOnly, true);
 });

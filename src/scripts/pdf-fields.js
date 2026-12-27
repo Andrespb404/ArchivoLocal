@@ -1,7 +1,7 @@
-// Dibujo de los campos de un formulario que pdf.js guarda sin él, o con una fuente que falta: los de letras que su fuente no tiene, los de un PDF que se lo deja a cada lector y los de uno que no trae la fuente.
-// Así, varios lectores los muestran vacíos o sin algunas letras. Corre dentro del worker de pdf-lib.
+// Dibujo de los campos de un formulario que pdf.js guarda sin él o con letras que faltan. Varios lectores los mostrarían vacíos o con otros signos. Corre dentro del worker de pdf-lib.
 import {
   PDFBool,
+  PDFCheckBox,
   PDFDict,
   PDFDropdown,
   PDFHexString,
@@ -24,6 +24,7 @@ import { BASELINE, LINE_HEIGHT, fitsStandardFont } from "./marks.js";
 
 const NEED_APPEARANCES = PDFName.of("NeedAppearances");
 const DEFAULT_LOOK = PDFName.of("DA");
+const OFF = PDFName.of("Off");
 const PIXELS_PER_POINT = 4;
 const MAX_SIDE = 4000;
 const PADDING = 2;
@@ -31,11 +32,14 @@ const PADDING = 2;
 /** ¿El PDF pide que cada lector dibuje los campos por su cuenta? */
 export const leavesFieldsToReader = (doc) => doc.catalog.getAcroForm()?.dict.lookup(NEED_APPEARANCES) === PDFBool.True;
 
-/** Texto que muestra un campo. En una lista se guarda la clave de la opción y se muestra su nombre. */
+const sizeIn = (look) => Number(look?.match(/([\d.]+)\s+Tf/)?.[1]) || 0; // 0: tamaño automático
+
+/** Texto que muestra un campo: una contraseña, con asteriscos. En una lista se guarda la clave de la opción y se muestra su nombre. */
 function shownText(field) {
   if (field instanceof PDFTextField) {
     const value = field.acroField.V();
-    return value instanceof PDFString || value instanceof PDFHexString ? [value.decodeText()] : [];
+    const text = value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : "";
+    return [field.isPassword() ? "*".repeat(text.length) : text];
   }
   const options = field.acroField.getOptions().map(({ value, display }) => [value.decodeText(), display.decodeText()]);
   return field.acroField.getValues().map((chosen) => options.find(([value]) => value === chosen.decodeText())?.[1] ?? chosen.decodeText());
@@ -61,7 +65,7 @@ async function textPicture(text, { width, height, look = "", multiline, cells, a
   const context = canvas.getContext("2d");
   const room = width - PADDING * 2;
   const setSize = (points) => (context.font = `${points}px Arial, Helvetica, sans-serif`);
-  let size = Number(look.match(/([\d.]+)\s+Tf/)?.[1]);
+  let size = sizeIn(look);
   const automatic = !size;
   if (automatic) size = multiline ? 12 : Math.max(4, height * 0.7);
   setSize(size);
@@ -88,19 +92,30 @@ async function textPicture(text, { width, height, look = "", multiline, cells, a
 }
 
 async function drawWidget(doc, font, field, widget) {
+  if (field instanceof PDFCheckBox) {
+    const state = widget.getAppearanceState();
+    return field.updateWidgetAppearance(widget, state && state !== OFF ? state : PDFName.of("Yes"));
+  }
   const lines = shownText(field);
   const isList = field instanceof PDFOptionList;
   const fits = [...lines, ...(isList ? field.getOptions() : [])].every((text) => fitsStandardFont(text.replace(/[\r\n\t]/g, " ")));
+  const owners = [widget.dict, field.acroField.dict];
+  const looks = owners.map((dict) => dict.get(DEFAULT_LOOK));
+  const look = widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? doc.catalog.getAcroForm()?.dict.lookup(DEFAULT_LOOK)?.decodeText();
+  // pdf-lib dibuja una lista desde su primera opción: si la elegida no cabe, se empieza por ella.
+  const options = () => {
+    const names = field.getOptions();
+    const chosen = names.indexOf(lines[0]);
+    const room = widget.getRectangle().height / (font.heightAtSize(sizeIn(look)) * 1.2); // Con tamaño automático caben todas.
+    return isList && chosen + 1 > room ? names.slice(chosen) : names;
+  };
   // pdf-lib no lee los campos con formato enriquecido y muestra la clave de una opción en vez de su nombre: se le da el texto ya leído.
   const shown = Object.create(field, {
     getText: { value: () => (fits ? lines[0] : "") },
     getSelected: { value: () => (fits ? lines : []) },
-    getOptions: { value: () => (fits ? field.getOptions() : []) },
+    getOptions: { value: () => (fits ? options() : []) },
   });
   const provider = field instanceof PDFTextField ? defaultTextFieldAppearanceProvider : isList ? defaultOptionListAppearanceProvider : defaultDropdownAppearanceProvider;
-  const owners = [widget.dict, field.acroField.dict];
-  const looks = owners.map((dict) => dict.get(DEFAULT_LOOK));
-  const look = widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? doc.catalog.getAcroForm()?.dict.lookup(DEFAULT_LOOK)?.decodeText();
   const operators = provider(shown, widget, font);
   // Al dibujar, pdf-lib cambia la letra del campo y fija su tamaño automático: quien lo siga editando debe encontrarlo como estaba.
   owners.forEach((dict, index) => (looks[index] ? dict.set(DEFAULT_LOOK, looks[index]) : dict.delete(DEFAULT_LOOK)));
@@ -122,26 +137,41 @@ async function drawWidget(doc, font, field, widget) {
   widget.getAppearances().normal.dict.lookup(PDFName.of("Resources")).set(PDFName.of("XObject"), doc.context.obj({ Text: image.ref }));
 }
 
-/** ¿El campo tiene dibujo, con sus fuentes? Sin la fuente, cada lector pone otra y puede perder letras como la ñ. */
-function isDrawn(widget) {
+/** Fuentes con las que está dibujado un campo, con undefined donde falta una: cada lector pondría otra y puede perder letras como la ñ. null si no tiene dibujo. */
+function fontsOf(widget) {
   const drawing = widget.getAppearances()?.normal;
-  if (!(drawing instanceof PDFStream)) return false;
+  if (!(drawing instanceof PDFStream)) return null;
   const resources = drawing.dict.lookupMaybe(PDFName.of("Resources"), PDFDict);
-  if (!resources) return true; // Usa los de la página.
+  if (!resources) return []; // Usa los de la página.
   const fonts = resources.lookupMaybe(PDFName.of("Font"), PDFDict);
   const operators = new TextDecoder("latin1").decode(decodePDFRawStream(drawing).decode());
-  return [...operators.matchAll(/\/(\S+)\s+[-\d.]+\s+Tf/g)].every(([, name]) => fonts?.has(PDFName.of(name)));
+  return [...operators.matchAll(/\/(\S+)\s+[-\d.]+\s+Tf/g)].map(([, name]) => fonts?.lookupMaybe(PDFName.of(name), PDFDict));
 }
 
-/** Los campos escritos que no están bien dibujados o, con `all`, todos los escritos. */
-export function undrawnFields(doc, all = false) {
+/** Una fuente recortada (ABCDEF+Nombre) trae solo las letras que el PDF ya usaba. De las compuestas (Type0), pdf.js sí avisa si falta una. */
+const isSubset = (font) => /^\/[A-Z]{6}\+/.test(String(font.get(PDFName.of("BaseFont")))) && font.get(PDFName.of("Subtype")) !== PDFName.of("Type0");
+/** En las listas, pdf.js escribe mal los signos que no están en Latin-1, como el euro o las comillas curvas. */
+const hasOddOption = (field) => field instanceof PDFOptionList && field.getOptions().some((option) => /[^\x20-\x7e\xa0-\xff]/.test(option));
+
+/** Los campos que no están bien dibujados o, con `all`, todos los que tienen algo. De los que ya venían en el PDF (no están en `written`) solo se rehace el dibujo que falta. */
+export function undrawnFields(doc, { all = false, written = [] } = {}) {
   if (!doc.catalog.getAcroForm()) return [];
+  const ids = new Set(written);
+  const isWritten = new Set();
+  for (const [{ objectNumber, generationNumber }, object] of doc.context.enumerateIndirectObjects()) {
+    if (ids.has(`${objectNumber}R${generationNumber || ""}`)) isWritten.add(object); // Así nombra pdf.js los campos.
+  }
+  const needsDrawing = ({ field, widget }) => {
+    if (field instanceof PDFCheckBox) return !widget.getAppearances() && (all || (widget.getAppearanceState() ?? OFF) !== OFF);
+    if (!(field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList) || !shownText(field).some(Boolean)) return false;
+    const fonts = fontsOf(widget);
+    return all || !fonts?.every(Boolean) || (isWritten.has(widget.dict) && (fonts.some(isSubset) || hasOddOption(field)));
+  };
   return doc
     .getForm()
     .getFields()
-    .filter((field) => (field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList) && shownText(field).some(Boolean))
     .flatMap((field) => field.acroField.getWidgets().map((widget) => ({ field, widget })))
-    .filter(({ widget }) => all || !isDrawn(widget));
+    .filter(needsDrawing);
 }
 
 export async function drawAll(doc, undrawn) {

@@ -278,14 +278,14 @@ function flattenUnder(page, area) {
   }
 }
 
-/** Dibuja los campos de `file`, recién escritos por pdf.js, que quedaron sin dibujo. Si no falta ninguno, el archivo no cambia. */
-export async function drawFields(file, original) {
+/** Dibuja los campos de `file` que pdf.js dejó sin dibujo o mal dibujados. `written` son los ids de los que acaba de escribir. Si no hay ninguno, el archivo no cambia. */
+export async function drawFields(file, original, written = []) {
   const asIs = { name: `${baseName(file.name)}-${t.filledSuffix}.pdf`, blob: file };
   try {
     const doc = await PDFDocument.load(await file.arrayBuffer(), { password: "", preserveXFA: true, updateMetadata: false });
     // pdf.js también lo pide si a una fuente le falta una letra. Si ya venía así, lo dibujado puede no ser lo escrito.
     const all = leavesFieldsToReader(doc) && leavesFieldsToReader(await PDFDocument.load(await original.arrayBuffer(), { password: "" }));
-    const undrawn = undrawnFields(doc, all);
+    const undrawn = undrawnFields(doc, { all, written });
     if (!undrawn.length) return asIs;
     // pdf-lib lo guardaría sin sus restricciones, y quitarlas no es lo que se pidió.
     if (doc.context.isDecrypted) return { ...asIs, note: t.fieldsUndrawn };

@@ -24,6 +24,7 @@ new ResizeObserver(([entry]) => open && layer.style.setProperty("--total-scale-f
 // pdf.js ya guardó el valor cuando llegan aquí. No sirve mirar solo lo que tiene guardado: al dibujar una opción marcada también la anota.
 for (const type of ["input", "change"]) {
   layer.addEventListener(type, () => {
+    if (!open) return; // Al quitar un campo a medio escribir, Chrome avisa otra vez de un cambio ya guardado.
     saved.set(open.item.file, new Map(open.pdf.annotationStorage));
     onChange();
   });
@@ -48,11 +49,13 @@ export function goToForm() {
 /** Pone los campos sobre la página, o los retira si no se está rellenando. Con los mismos campos no hace nada: quien escribe perdería el foco. */
 export function showForm(next) {
   if (open?.form === next?.form) return;
-  open = next;
+  open = null;
   layer.remove();
+  open = next;
   if (!next) return;
   const { width, height } = next.stage.querySelector("canvas");
   layer.style.setProperty("--ratio", width / height);
+  next.stage.style.setProperty("--points", next.form.width);
   layer.setAttribute("aria-label", next.label);
   layer.replaceChildren(next.form.div);
   next.stage.append(layer);

@@ -95,7 +95,7 @@ function select(mark) {
   if (selected && selected !== mark && selected.kind === "text" && !selected.text) drop(selected);
   selected = mark;
   for (const node of layer.children) node.classList.toggle("is-on", node.mark === mark);
-  if (open.covering) {
+  if (open?.covering) {
     $("boxFields").hidden = !mark;
     if (mark) [boxWidth.value, boxHeight.value] = [mark.width * 100, mark.height * 100];
     return;

@@ -2,6 +2,7 @@
 // La versión "legacy": la otra usa funciones que Safari anterior a 26.2 y Chrome anterior a 145 no tienen, y no dibuja nada.
 import { AnnotationLayer, AnnotationMode, GlobalWorkerOptions, PasswordException, PermissionFlag, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { prepareField, saveValues } from "./form-values.js";
 import { t } from "./messages.js";
 import { baseName } from "./ranges.js";
 import { UserError, runWorker } from "./shared-ui.js";
@@ -195,32 +196,45 @@ export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS, box
 export async function drawForm(pdf, number, { boxes, computed }) {
   const page = await pdf.getPage(number);
   const viewport = page.getViewport({ scale: 1 });
-  const annotations = (await page.getAnnotations()).filter(({ fieldType }) => fieldType).map((field) => {
-    // Un botón se ve, pero no hace nada: enviaría o borraría el formulario.
-    if (field.pushButton) return { ...field, url: null, action: null, attachment: null, setOCGState: null, dest: null, resetForm: null };
-    if (!field.readOnly || !computed.includes(field.id)) return field;
-    boxes.delete(field.id); // Aquí nadie calcula ese total: se debe poder escribir.
-    return { ...field, readOnly: false, hasOwnCanvas: false };
-  });
+  const storage = pdf.annotationStorage;
+  const fieldObjects = await pdf.getFieldObjects();
+  const sameField = (name) => (fieldObjects?.get(name) ?? []).filter((field) => field.page >= 0);
+  const annotations = (await page.getAnnotations()).filter(({ fieldType }) => fieldType).map((field) => prepareField(field, { storage, boxes, computed }));
   const div = document.createElement("div");
-  const layer = new AnnotationLayer({ div, page, viewport: viewport.clone({ dontFlip: true }), annotationStorage: pdf.annotationStorage, annotationCanvasMap: boxes, linkService: {} });
-  await layer.render({ annotations, fieldObjects: await pdf.getFieldObjects() });
-  for (const { id, fieldName, alternativeText } of annotations) div.querySelector(`[data-element-id="${id}"]`)?.setAttribute("aria-label", alternativeText || fieldName);
+  const layer = new AnnotationLayer({ div, page, viewport: viewport.clone({ dontFlip: true }), annotationStorage: storage, annotationCanvasMap: boxes, linkService: {} });
+  await layer.render({ annotations, fieldObjects });
+
+  const control = (id) => div.querySelector(`[data-element-id="${id}"]`);
+  for (const { id, fieldName, alternativeText, radioButton, buttonValue, exportValue } of annotations) {
+    // Las opciones de una misma pregunta comparten el nombre: cada una debe decir cuál es.
+    const isOption = radioButton || new Set(sameField(fieldName).map(({ exportValues }) => exportValues)).size > 1;
+    control(id)?.setAttribute("aria-label", [alternativeText || fieldName, isOption && (buttonValue ?? exportValue)].filter(Boolean).join(": "));
+  }
+  const choose = (select, value) => [...select.options].forEach((option) => (option.selected = [value].flat().includes(option.value)));
+  for (const select of div.querySelectorAll("select")) {
+    const written = () => storage.getRawValue(select.dataset.elementId)?.value;
+    // pdf.js marca toda opción que sea parte de la elegida: con «Norte de Santander» mostraría «Santander».
+    if (written() !== undefined) choose(select, written());
+    // Un campo puede estar en varias páginas. pdf.js copia lo escrito en los de texto, pero no lo elegido en las listas.
+    select.addEventListener("input", () => {
+      for (const { id } of sameField(select.name)) {
+        if (id === select.dataset.elementId) continue;
+        storage.setValue(id, { value: written() });
+        if (control(id)) choose(control(id), written());
+      }
+    });
+  }
   return { div, width: viewport.width };
 }
 
 /** Guarda lo escrito en los campos: `values` es un Map de su id a { value }. pdf.js lo agrega al final del archivo, sin tocar lo demás. Devuelve { name, blob, note? }. */
 export async function fillPdf(file, values, { signal } = {}) {
-  const pdf = await openWithPdfJs(file);
   try {
-    for (const [id, entry] of values) pdf.annotationStorage.setValue(id, { ...entry });
-    const filled = new File([await pdf.saveDocument()], file.name, { type: "application/pdf" });
-    return await inWorker("drawFields", [filled, file], { signal });
+    const { filled, written } = await saveValues(file, values, openWithPdfJs);
+    return await inWorker("drawFields", [filled, file, written], { signal });
   } catch (err) {
     if (signal?.aborted) throw err;
     throw friendlyPdfError(err);
-  } finally {
-    await pdf.loadingTask.destroy();
   }
 }
 

@@ -333,13 +333,14 @@ const text = ui[lang].pdfOptions;
   .preview-stage.is-form {
     isolation: isolate; /* pdf.js pone los campos en capas: sin esto taparían la barra de la acción en el celular. */
     overflow: auto;
+    scrollbar-gutter: stable; /* Sin esto, la barra vertical le quita ancho a la página y aparece otra horizontal. */
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--line-strong) transparent;
   }
 
   .is-form > :is(canvas, .form-layer) {
-    --page: clamp(600px, 100cqw, 960px);
+    --page: max(clamp(600px, 100cqw, 960px), min(var(--points, 0) * 1px, 1400px)); /* Las hojas apaisadas, a su tamaño: más chicas no se leen. */
     inline-size: var(--page);
     max-inline-size: none;
     max-block-size: none;

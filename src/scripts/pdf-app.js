@@ -137,7 +137,7 @@ function rowMeta(item) {
     const size = before ? `${formatBytes(blob.size)} (${t.before(formatBytes(before))})` : formatBytes(blob.size);
     return [`${t.filesCreated(count)} · ${size}`, note].filter(Boolean).join(" · ");
   }
-  return [item.meta?.pages && t.pagesCount(item.meta.pages), item.meta?.encrypted && t.pdfLocked, size].filter(Boolean).join(" · ");
+  return [item.meta?.pages && t.pagesCount(item.meta.pages), item.meta?.encrypted && (item.meta.pages === null ? t.pdfLocked : t.pdfRestricted), size].filter(Boolean).join(" · ");
 }
 
 function createRow(item, order = 0) {
@@ -835,11 +835,11 @@ const stampsOf = (item) =>
 const asPdf = (item, { blob }) => new File([blob], item.file.name, { type: "application/pdf" });
 
 /** El PDF con lo escrito en sus campos, con sus firmas y textos y, al final, con lo tapado ya borrado: así tampoco queda lo escrito debajo de un recuadro. null si no tiene nada puesto. */
-async function editedPdf(item, report) {
+async function editedPdf(item, report, file = item.file) {
   let edited = null;
   const notes = new Set();
   const apply = async (edit, settings) => {
-    edited = await edit(edited ? asPdf(item, edited) : item.file, settings, report);
+    edited = await edit(edited ? asPdf(item, edited) : file, settings, report);
     if (edited.note) notes.add(edited.note);
   };
   if (hasValues(item)) await apply(fillPdf, valuesOf(item));
@@ -850,8 +850,10 @@ async function editedPdf(item, report) {
 
 /** El archivo como entra en la conversión. Lo puesto sobre un PDF también va en lo que sale de las demás herramientas. */
 async function sourceOf(item, report) {
-  const edited = await editedPdf(item, report);
-  return edited ? asPdf(item, edited) : (item.meta.source ?? item.file);
+  // Estas herramientas no conservan las restricciones de un PDF. Con ellas, los campos de letras que su fuente no tiene quedarían sin dibujar.
+  const file = item.meta.encrypted && hasValues(item) ? asPdf(item, await unlockPdf(item.file, {})) : (item.meta.source ?? item.file);
+  const edited = await editedPdf(item, report, file);
+  return edited ? asPdf(item, edited) : file;
 }
 
 async function perFile(name, signal) {
@@ -878,7 +880,10 @@ async function perFile(name, signal) {
       if (ON_PAGE[name]) outputs = [await editedPdf(item, report)];
       else if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
       else if (name === "organize") outputs = [await organizePdf(file, { pages: arranged }, report)];
-      else if (SINGLE_OUTPUT[name]) outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
+      else if (SINGLE_OUTPUT[name]) {
+        outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
+        if (name === "unlock" && item.meta.encrypted) delete outputs[0].note; // «No tenía contraseña»: sí tenía, y se quitó antes de escribir en sus campos.
+      }
       else {
         const ranges = pagesFrom(parseRanges, settings.ranges, item);
         outputs = await splitPdf(file, settings.join ? [ranges.flat()] : ranges, report);

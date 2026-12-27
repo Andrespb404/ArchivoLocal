@@ -1221,7 +1221,7 @@ export const conversions = [
       faq: [
         { question: '¿Puedo cambiar el texto que ya tiene el PDF?', answer: 'No. Esta herramienta agrega texto nuevo; no edita ni borra el que ya está.' },
         { question: '¿Funciona con otros alfabetos y emojis?', answer: 'Sí. Las letras que no trae la fuente estándar de los PDF se guardan como imagen: se ven igual, pero no se pueden seleccionar.' },
-        { question: '¿Y si el PDF tiene campos para rellenar?', answer: 'Usa Rellenar formulario: escribes dentro de cada campo y se pueden volver a cambiar después. Con esta herramienta, un campo que quede debajo del texto pasa a ser parte de la página.' },
+        { question: '¿Y si el PDF tiene campos para rellenar?', answer: 'Usa Rellenar formulario: escribes dentro de cada campo y después puedes volver a cambiarlo. Con esta herramienta, un campo que quede debajo del texto pasa a ser parte de la página.' },
       ],
     },
     en: {
