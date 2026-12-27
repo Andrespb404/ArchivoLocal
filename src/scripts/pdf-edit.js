@@ -320,6 +320,7 @@ const sameBytes = (a, b) => a.length === b.length && a.every((byte, index) => by
 async function copyWithout(output, file, indices, replaced) {
   const source = await openWithPdfLib(file);
   if (source.getPageCount() !== indices.length + replaced.length) return false;
+  if (source.catalog.has(PDFName.of("OCProperties"))) return false; // Al copiar se pierde qué capas estaban ocultas, y aparecerían.
   const secrets = drawnBy(source, replaced).map((stream) => stream.getContents());
   await copyPagesTo(output, source, indices, { fonts: true });
   // shortcut: un logo repetido en todas las páginas también cuenta. Para dejarlo pasar habría que saber qué parte de él se ve en cada una.

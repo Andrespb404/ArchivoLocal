@@ -1260,7 +1260,7 @@ export const conversions = [
         'Vas a compartir un extracto o un contrato sin los números de cuenta ni las direcciones.',
         'Necesitas publicar un documento sin los nombres de otras personas.',
       ],
-      expect: 'Las páginas con recuadros quedan como imagen, así que su texto ya no se puede seleccionar. Las demás conservan el suyo, salvo que compartan contenido con ellas, como un logo repetido: entonces todas pasan a ser imagen. El PDF pierde los marcadores y los campos para rellenar.',
+      expect: 'Las páginas con recuadros quedan como imagen, así que su texto ya no se puede seleccionar. Las demás conservan el suyo, salvo que el PDF repita un logo o tenga capas: entonces todas pasan a ser imagen, para no dejar nada de lo tapado. El PDF pierde los marcadores y los campos para rellenar.',
       faq: [
         { question: '¿Se puede recuperar lo que tapé?', answer: 'Del PDF nuevo, no. Un rectángulo negro dibujado en un editor común deja el texto debajo; aquí la página se vuelve a crear como imagen con el recuadro ya pintado. Tu archivo original no cambia: no compartas ese.' },
         { question: '¿Busca los datos por mí?', answer: 'No. Tapa cada dato en todas las páginas donde aparezca y revisa el PDF antes de enviarlo.' },
@@ -1278,7 +1278,7 @@ export const conversions = [
         'You are sharing a statement or a contract without account numbers or addresses.',
         'You need to publish a document without other people\'s names.',
       ],
-      expect: 'Pages with boxes become images, so their text can no longer be selected. The other pages keep theirs, unless they share content with them, such as a repeated logo: in that case every page becomes an image. The PDF loses its bookmarks and fillable fields.',
+      expect: 'Pages with boxes become images, so their text can no longer be selected. The other pages keep theirs, unless the PDF repeats a logo or has layers: in that case every page becomes an image, so nothing you covered is left behind. The PDF loses its bookmarks and fillable fields.',
       faq: [
         { question: 'Can someone recover what I covered?', answer: 'Not from the new PDF. A black rectangle drawn in a regular editor leaves the text underneath; here the page is created again as an image with the box already painted on it. Your original file doesn\'t change, so don\'t share that one.' },
         { question: 'Does it find the data for me?', answer: 'No. Cover each detail on every page where it appears, and check the PDF before you send it.' },

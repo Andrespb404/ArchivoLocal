@@ -792,14 +792,16 @@ async function editedPdf(item, report) {
   const stamped = hasMarks(item) ? await stampPdf(item.file, { marks: await stampsOf(item) }, report) : null;
   if (!ON_PAGE.redact(item)) return stamped;
   const redacted = await redactPdf(stamped ? asPdf(item, stamped) : item.file, { boxes: boxesOf(item) }, report);
-  return { ...redacted, note: [stamped?.note, redacted.note].filter(Boolean).join(" · ") };
+  return { ...redacted, note: joinNotes(stamped?.note, redacted.note) };
 }
 
-/** El archivo como entra en la conversión. Lo puesto sobre un PDF también va en lo que sale de las demás herramientas. */
+/** El archivo como entra en la conversión, y su aviso. Lo puesto sobre un PDF también va en lo que sale de las demás herramientas. */
 async function sourceOf(item, report) {
   const edited = await editedPdf(item, report);
-  return edited ? asPdf(item, edited) : (item.meta.source ?? item.file);
+  return edited ? { file: asPdf(item, edited), note: edited.note } : { file: item.meta.source ?? item.file };
 }
+
+const joinNotes = (...notes) => [...new Set(notes)].filter(Boolean).join(" · ");
 
 async function perFile(name, signal) {
   const settings = settingsFor(name);
@@ -817,7 +819,7 @@ async function perFile(name, signal) {
         },
       };
       let outputs;
-      const file = ON_PAGE[name] ? null : await sourceOf(item, report);
+      const { file, note } = ON_PAGE[name] ? {} : await sourceOf(item, report);
       const arranged = name === "organize" && organizePages(item, settings);
       if (arranged && arranged.some(({ rotate }) => rotate)) countStep("use", "rotate");
       // Con solo una parte de las páginas, descargar el resultado no guarda el documento.
@@ -831,10 +833,10 @@ async function perFile(name, signal) {
         outputs = await splitPdf(file, settings.join ? [ranges.flat()] : ranges, report);
         if (settings.join) outputs[0].name = `${baseName(item.file.name)}-${t.pagesSuffix}.pdf`; // "1-5" no diría que son la 1 y la 5
       }
-      if (outputs.length === 1) return { ...outputs[0], count: 1, partial };
+      if (outputs.length === 1) return { ...outputs[0], note: joinNotes(note, outputs[0].note), count: 1, partial };
       const taken = new Set();
       const entries = outputs.map((output) => ({ ...output, name: uniqueName(output.name, taken) }));
-      return { name: `${baseName(item.file.name)}.zip`, blob: await zipBlobs(entries), count: outputs.length, partial };
+      return { name: `${baseName(item.file.name)}.zip`, blob: await zipBlobs(entries), note, count: outputs.length, partial };
     },
     {
       signal,
@@ -867,13 +869,17 @@ async function combine(name, signal) {
   };
   try {
     const files = [];
+    const notes = [];
     for (const item of pending) {
       currentIndex = files.length;
-      files.push(await sourceOf(item, { signal }));
+      const { file, note } = await sourceOf(item, { signal });
+      files.push(file);
+      notes.push(note);
     }
     const blob = name === "merge" ? await mergePdfs(files, report) : await imagesToPdf(files, { size: $("pdfPageSize").value }, report);
     pending.forEach((item) => Object.assign(item, { status: STATUS.DONE, progress: 100 }));
     combined = { blob, name: name === "merge" ? t.mergedName : t.imagesPdfName, downloaded: false };
+    if (joinNotes(...notes)) showToast(joinNotes(...notes), "warning");
   } catch (err) {
     pending.forEach((item) => Object.assign(item, { status: STATUS.PENDING, progress: 0 }));
     if (!signal.aborted) {

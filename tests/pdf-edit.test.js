@@ -347,6 +347,10 @@ test("al censurar, si otra página podría traer algo de lo tapado, no se copia 
   });
   assert.equal(unreadable, null);
 
+  // Una copia no guarda qué capas estaban ocultas: aparecerían.
+  const layers = await build(({ doc }) => doc.catalog.set(PDFName.of("OCProperties"), doc.context.obj({ OCGs: [] })));
+  assert.equal(layers, null);
+
   // Separadas de verdad, sí se copian: sin la fuente que solo usaba la censurada, y sin contar el contenido vacío que comparten.
   const apart = await build(({ doc, stream, set }) => {
     const shared = doc.context.register(doc.context.obj({ Font: { F1: font(doc, "Helvetica"), F2: font(doc, "SECRETO-Bold") } }));
