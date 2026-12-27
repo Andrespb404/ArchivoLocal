@@ -150,8 +150,8 @@ const text = ui[lang].pdfOptions;
       min-height: 260px;
     }
 
-    /* Para poner una firma en su sitio hay que ver la página. */
-    :global([data-mode='sign']) .preview {
+    /* Para poner una firma o un recuadro en su sitio hay que ver la página. */
+    :global(:is([data-mode='sign'], [data-mode='redact'])) .preview {
       height: 62dvh;
     }
   }
@@ -318,7 +318,7 @@ const text = ui[lang].pdfOptions;
     background: #fff;
   }
 
-  /* ---------- Firmas y textos: la capa mide lo mismo que la página dibujada ---------- */
+  /* ---------- Firmas, textos y recuadros: la capa mide lo mismo que la página dibujada ---------- */
   .marks {
     position: absolute;
     inset: 0;
@@ -361,8 +361,31 @@ const text = ui[lang].pdfOptions;
     outline-offset: 3px;
   }
 
-  .mark-sign {
+  .mark-sign,
+  .mark-redact {
     width: calc(var(--w) * 100%);
+  }
+
+  .marks.is-covering {
+    cursor: crosshair;
+    touch-action: none; /* El dedo dibuja el recuadro: no debe mover la página. */
+  }
+
+  /* Encima de todo, como en el PDF: también tapa las firmas y los textos. */
+  .mark-redact {
+    z-index: 1;
+    height: calc(var(--h) * 100%);
+    background: #000;
+  }
+
+  /* Junto a un recuadro se debe poder empezar otro. */
+  .mark-redact::before {
+    inset: 0;
+  }
+
+  /* Para ver qué se está tapando. */
+  .mark-redact.is-on {
+    background: rgb(0 0 0 / 0.55);
   }
 
   /* El lienzo de una firma no es la página. */

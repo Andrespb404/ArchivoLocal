@@ -162,6 +162,25 @@ const text = ui[lang].pdfOptions;
     <p class="sr-only" id="markStatus" role="status"></p>
   </div>
 
+  <div class="sign" id="redactOptions" hidden>
+    <p class="hint">{text.boxHint}</p>
+    <button type="button" class="btn full" id="btnBoxAdd">{text.boxAdd}</button>
+    <div class="sign" id="boxFields" hidden>
+      <div class="field">
+        <label class="field-label" for="boxWidth">{text.boxWidth}</label>
+        <input type="range" id="boxWidth" min="1" max="100" step="0.5" value="25" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="boxHeight">{text.boxHeight}</label>
+        <input type="range" id="boxHeight" min="1" max="100" step="0.5" value="3" />
+      </div>
+      <button type="button" class="btn full" id="btnBoxRemove">{text.boxRemove}</button>
+    </div>
+    <p class="hint">{text.boxNote}</p>
+    <p class="sr-only" id="boxHelp">{text.boxHelp}</p>
+    <p class="sr-only" id="boxStatus" role="status"></p>
+  </div>
+
   <div id="protectOptions" hidden>
     <div class="field">
       <label class="field-label" for="pdfPassword">{text.password}</label>
@@ -204,7 +223,7 @@ const text = ui[lang].pdfOptions;
     font-size: 0.875rem;
   }
 
-  /* ---------- Firmar y escribir ---------- */
+  /* ---------- Firmar, escribir y censurar ---------- */
   :global([data-mode='sign']) .task-lead {
     display: none; /* Las opciones ya lo dicen, y así el botón para poner la firma no queda cortado. */
   }

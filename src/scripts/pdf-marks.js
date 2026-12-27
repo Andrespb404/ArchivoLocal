@@ -1,4 +1,4 @@
-// Editor de firmas y textos: el lienzo para firmar, y los elementos que se mueven sobre la página.
+// Editor de firmas, textos y recuadros para censurar: el lienzo para firmar, y los elementos que se mueven sobre la página.
 // Cada archivo tiene los suyos en `saved` (medidas en marks.js); lo que hay en la página se vuelve a crear desde ahí.
 import { COLORS, LINE_HEIGHT, fitsStandardFont, inkBox, inside, letterSize } from "./marks.js";
 import { t } from "./messages.js";
@@ -9,6 +9,8 @@ const SIGN_WIDTH = 0.34;
 const STEP = 0.01;
 const PAD_DENSITY = Math.max(devicePixelRatio, 4); // Píxeles por px de pantalla: con 1, la firma se imprime con escalones.
 const MAX_TEXT_IMAGE = 4000;
+const MIN_BOX = 0.012; // Más o menos una línea de texto en una hoja A4
+const NEW_BOX = { width: 0.25, height: 0.025 };
 
 const pad = $("signPad");
 const ink = pad.getContext("2d", { willReadFrequently: true });
@@ -16,10 +18,12 @@ const textInput = $("markText");
 const sizeInput = $("markSize");
 const colorRadios = [...document.querySelectorAll('input[name="markColor"]')];
 const kindButtons = [...document.querySelectorAll("[data-mark-kind]")];
+const boxWidth = $("boxWidth");
+const boxHeight = $("boxHeight");
 const layer = document.createElement("div");
 layer.className = "marks";
 
-let open = null; // { item, page }: lo que está a la vista
+let open = null; // { item, page, covering }: lo que está a la vista. Con `covering` se ponen recuadros: las firmas y los textos se ven, pero no se tocan.
 let selected = null;
 let kind = "sign";
 let drawn = false;
@@ -29,7 +33,10 @@ let onChange = () => {};
 const saved = new WeakMap();
 export const marksOf = ({ file }) => saved.get(file) ?? [];
 /** ¿Tiene algo que poner en el PDF? Un texto vacío no cuenta. */
-export const hasMarks = (item) => marksOf(item).some(({ kind, text }) => kind === "sign" || text.trim());
+export const hasMarks = (item) => marksOf(item).some(({ kind, text }) => kind === "sign" || (kind === "text" && text.trim()));
+const isBox = (mark) => mark.kind === "redact";
+/** Los recuadros para censurar. No son una marca más: lo que tapan se borra, y eso lo hace redactPdf. */
+export const boxesOf = (item) => marksOf(item).filter(isBox);
 const nodeOf = (mark) => [...layer.children].find((node) => node.mark === mark);
 
 // ==================== ELEMENTOS SOBRE LA PÁGINA ====================
@@ -37,14 +44,15 @@ function place(mark) {
   const node = nodeOf(mark);
   node.style.setProperty("--x", mark.x);
   node.style.setProperty("--y", mark.y);
-  if (mark.kind === "sign") node.style.setProperty("--w", mark.width);
-  else {
+  if (mark.width) node.style.setProperty("--w", mark.width);
+  if (isBox(mark)) node.style.setProperty("--h", mark.height);
+  if (mark.kind === "text") {
     node.style.setProperty("--size", mark.size);
     node.dataset.color = mark.color;
     node.firstChild.textContent = mark.text || t.marks.placeholder;
     node.classList.toggle("is-empty", !mark.text);
   }
-  node.setAttribute("aria-label", mark.kind === "sign" ? t.marks.sign : t.marks.text(mark.text));
+  node.setAttribute("aria-label", mark.kind === "text" ? t.marks.text(mark.text) : t.marks[mark.kind]);
 }
 
 /** Corrige lo que se salió de la página al mover, agrandar o escribir. */
@@ -64,15 +72,16 @@ function createNode(mark) {
   node.mark = mark;
   node.tabIndex = 0;
   node.setAttribute("role", "button");
-  node.setAttribute("aria-describedby", "markHelp");
+  node.setAttribute("aria-describedby", isBox(mark) ? "boxHelp" : "markHelp");
+  node.inert = isBox(mark) !== open.covering;
   const content = document.createElement(mark.kind === "sign" ? "canvas" : "span");
   if (mark.kind === "sign") {
     content.width = mark.image.width;
     content.height = mark.image.height;
     content.getContext("2d").drawImage(mark.image, 0, 0);
   }
-  node.append(content);
-  if (mark.kind === "sign") {
+  if (!isBox(mark)) node.append(content);
+  if (mark.kind !== "text") {
     const grip = document.createElement("span");
     grip.className = "mark-grip";
     node.append(grip);
@@ -86,6 +95,11 @@ function select(mark) {
   if (selected && selected !== mark && selected.kind === "text" && !selected.text) drop(selected);
   selected = mark;
   for (const node of layer.children) node.classList.toggle("is-on", node.mark === mark);
+  if (open.covering) {
+    $("boxFields").hidden = !mark;
+    if (mark) [boxWidth.value, boxHeight.value] = [mark.width * 100, mark.height * 100];
+    return;
+  }
   if (mark) showKind(mark.kind);
   $("markSizeField").hidden = !mark && kind === "sign";
   $("btnMarkRemove").hidden = !mark;
@@ -117,8 +131,68 @@ function drop(mark) {
 
 function remove(mark) {
   drop(mark);
-  setText($("markStatus"), t.marks.removed);
-  kindButtons.find((button) => button.dataset.markKind === kind).focus();
+  setText($(open.covering ? "boxStatus" : "markStatus"), t.marks.removed);
+  (open.covering ? $("btnBoxAdd") : kindButtons.find((button) => button.dataset.markKind === kind)).focus();
+}
+
+// ==================== RECUADROS ====================
+function resizeBox(mark, width, height) {
+  mark.width = Math.min(1 - mark.x, Math.max(MIN_BOX, width));
+  mark.height = Math.min(1 - mark.y, Math.max(MIN_BOX, height));
+  [boxWidth.value, boxHeight.value] = [mark.width * 100, mark.height * 100];
+  place(mark);
+}
+
+/** Un recuadro del tamaño de una línea, con su centro en ese punto. */
+function addBox(x, y) {
+  add({ kind: "redact", page: open.page, ...NEW_BOX, x: x - NEW_BOX.width / 2, y: y - NEW_BOX.height / 2 });
+  setText($("boxStatus"), t.marks.boxAdded(open.page));
+}
+
+/** Se dibuja arrastrando sobre la página. Un toque sin arrastrar pone uno, salvo que solo sirviera para soltar el elegido. */
+function drawBox(event) {
+  const page = layer.getBoundingClientRect();
+  const at = ({ clientX, clientY }) => [inside((clientX - page.left) / page.width, 0), inside((clientY - page.top) / page.height, 0)];
+  const [fromX, fromY] = at(event);
+  const wasFree = !selected;
+  let mark = null;
+  select(null);
+  layer.setPointerCapture(event.pointerId);
+  layer.onpointermove = (move) => {
+    const [x, y] = at(move);
+    const box = { x: Math.min(x, fromX), y: Math.min(y, fromY), width: Math.abs(x - fromX), height: Math.abs(y - fromY) };
+    if (mark) place(Object.assign(mark, box));
+    else if (Math.max(box.width, box.height) >= MIN_BOX) add((mark = { kind: "redact", page: open.page, ...box }));
+  };
+  layer.onlostpointercapture = () => {
+    layer.onpointermove = layer.onlostpointercapture = null;
+    if (mark) {
+      // Quien pasa el mouse sobre una línea, como con un marcador, quiere tapar la línea entera.
+      const missing = Math.max(0, MIN_BOX * 1.5 - mark.height);
+      mark.y -= missing / 2;
+      mark.height += missing;
+      mark.width = Math.max(MIN_BOX, mark.width);
+      place(mark);
+      keepInside(mark);
+      select(mark);
+      setText($("boxStatus"), t.marks.boxAdded(open.page));
+      onChange();
+    } else if (wasFree) addBox(fromX, fromY);
+  };
+}
+
+$("btnBoxAdd").addEventListener("click", () => {
+  addBox(0.5, 0.2 + (boxesOf(open.item).length % 20) * 0.03); // Varios seguidos no deben quedar encimados.
+  nodeOf(selected).focus({ preventScroll: true });
+  layer.scrollIntoView({ block: "nearest" });
+});
+$("btnBoxRemove").addEventListener("click", () => selected && remove(selected));
+for (const input of [boxWidth, boxHeight]) {
+  input.addEventListener("input", () => {
+    if (!selected) return;
+    resizeBox(selected, boxWidth.valueAsNumber / 100, boxHeight.valueAsNumber / 100);
+    onChange();
+  });
 }
 
 const newText = (text) => ({
@@ -133,22 +207,24 @@ const newText = (text) => ({
 
 layer.addEventListener("pointerdown", (event) => {
   const node = event.target.closest(".mark");
-  if (!node) return select(null);
-  if (event.button) return;
+  if (event.button || layer.onpointermove) return; // Con un recuadro a medio dibujar, otro dedo no empieza nada.
+  if (!node) return open.covering ? drawBox(event) : select(null);
   event.preventDefault(); // Arrastrar no debe seleccionar texto ni desplazar la página.
   const { mark } = node;
   select(mark);
   node.focus({ preventScroll: true });
   const page = layer.getBoundingClientRect();
-  const from = { px: event.clientX, py: event.clientY, x: mark.x, y: mark.y, width: mark.width };
+  const from = { px: event.clientX, py: event.clientY, x: mark.x, y: mark.y, width: mark.width, height: mark.height };
   const resizing = event.target.classList.contains("mark-grip");
   node.setPointerCapture(event.pointerId);
   node.onpointermove = (move) => {
     const dx = (move.clientX - from.px) / page.width;
-    if (resizing) resize(mark, from.width + dx);
+    const dy = (move.clientY - from.py) / page.height;
+    if (resizing && isBox(mark)) resizeBox(mark, from.width + dx, from.height + dy);
+    else if (resizing) resize(mark, from.width + dx);
     else {
       mark.x = from.x + dx;
-      mark.y = from.y + (move.clientY - from.py) / page.height;
+      mark.y = from.y + dy;
       keepInside(mark);
     }
   };
@@ -162,7 +238,10 @@ layer.addEventListener("keydown", (event) => {
   const { mark } = event.target;
   if (!mark) return;
   const move = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }[event.key];
-  if (move) {
+  if (move && event.shiftKey && isBox(mark)) {
+    resizeBox(mark, mark.width + move[0], mark.height + move[1]);
+    onChange();
+  } else if (move) {
     mark.x += move[0];
     mark.y += move[1];
     keepInside(mark);
@@ -309,19 +388,20 @@ $("signFile").addEventListener("change", async () => {
 export function startMarks({ first, changed }) {
   onChange = changed;
   showKind(first);
-  $("signOptions").inert = true;
+  $("signOptions").inert = $("redactOptions").inert = true;
 }
 
-/** Pone sobre la página los elementos de este archivo, o los retira si no se está firmando. */
+/** Pone sobre la página los elementos de este archivo, o los retira si no se está firmando ni censurando. */
 export function showMarks(next) {
-  if (open?.item === next?.item && open?.page === next?.page && (!next || layer.parentNode === next.stage)) return;
+  if (open?.item === next?.item && open?.page === next?.page && open?.covering === next?.covering && (!next || layer.parentNode === next.stage)) return;
   if (selected) select(null);
   open = next;
-  $("signOptions").inert = !next; // Mientras se dibuja otra página no hay dónde poner nada.
+  $("signOptions").inert = $("redactOptions").inert = !next; // Mientras se dibuja otra página no hay dónde poner nada.
   layer.remove();
   if (!next) return;
   const { width, height } = next.stage.querySelector("canvas");
   layer.style.setProperty("--ratio", width / height);
+  layer.classList.toggle("is-covering", next.covering);
   layer.setAttribute("aria-label", next.label);
   layer.setAttribute("role", "group");
   layer.replaceChildren();
@@ -361,7 +441,7 @@ export async function marksToStamp(item, sizeOf) {
     if (mark.kind === "sign") {
       if (!signatures.has(image)) signatures.set(image, await pngOf(image));
       result.push({ ...mark, png: signatures.get(image) });
-    } else if (mark.text.trim()) result.push(fitsStandardFont(mark.text) ? mark : { ...mark, ...(await textAsImage(mark, await sizeOf(mark.page))) });
+    } else if (mark.kind === "text" && mark.text.trim()) result.push(fitsStandardFont(mark.text) ? mark : { ...mark, ...(await textAsImage(mark, await sizeOf(mark.page))) });
   }
   return result;
 }

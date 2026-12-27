@@ -5,7 +5,7 @@ Hoy todas las herramientas funcionan en el navegador.
 ## Herramientas
 - **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes, con recorte, fundidos, y cambio de velocidad y tono. Mide los BPM, une varios audios en uno y saca el audio de un video.
 - **Video:** convierte, comprime, recorta y gira MP4, MOV, M4V, MKV, WebM y TS, y puede quitarles el sonido o ponerles otro audio.
-- **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar, agregar texto, numerar páginas, y proteger o desbloquear con contraseña.
+- **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar, agregar texto, censurar, numerar páginas, y proteger o desbloquear con contraseña.
 - **Imagen:** comprime, cambia el tamaño y convierte JPG, PNG, WEBP, HEIC y AVIF a JPG, PNG o WEBP, en lotes y con el resultado a la vista.
 
 ## Stack
