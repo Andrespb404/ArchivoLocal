@@ -38,6 +38,7 @@ import { applyTrimPoint, dragTrimPoint, formatTime, parseTime, trimmedDuration }
 import { PEAKS, addPeaks, delayPeaks, drawTimeline, shapePeaks } from "./timeline.js";
 import { audioSettings } from "./settings-audio.js";
 import { videoSettings } from "./settings-video.js";
+import { exceeds } from "./fit.js";
 import { actionLabel, compresses, doesTask, shrinks, staysSame, usedFeatures } from "./task.js";
 import { $, UserError, animateRowOut, bindFilePicker, setRowButton, setText, showRun, showToast } from "./shared-ui.js";
 
@@ -189,8 +190,8 @@ function updateAllRows() {
 }
 
 // ==================== TAREA DE LA PÁGINA ====================
-const estimateKey = ({ trim }, { container, quality, height, rotate, mute }) => JSON.stringify([container, quality, height, rotate, mute, trim]);
-/** Lo que se midió con estos mismos ajustes: { key, bytes }, sin bytes mientras se mide. */
+const estimateKey = ({ trim }, { container, quality, height, max, rotate, mute }) => JSON.stringify([container, quality, height, max, rotate, mute, trim]);
+/** Lo que se midió con estos mismos ajustes: { key, bytes, side, error }, sin bytes mientras se mide. */
 const estimateOf = (item, current) => (item.estimate?.key === estimateKey(item, current) ? item.estimate : null);
 
 function taskLead(current) {
@@ -203,12 +204,14 @@ function taskLead(current) {
   }
   if (TASK === "join") return joining(current) ? t.taskLead.join : t.taskIdle.join;
   if (TASK === "trim" && item && !item.streamed) return t.trimUnreadable;
-  if (!item || !doesTask(TASK, [item], current)) return t.taskIdle[TASK];
+  if (!item || !doesTask(TASK, [item], current)) return item?.meta && current.max ? t.alreadyFits(current.max) : t.taskIdle[TASK];
   if (TASK === "trim") return t.taskLead.trim(formatTime(item.trim.start), formatTime(item.trim.end));
   if (TASK !== "compress") return t.taskLead[TASK];
   const estimate = estimateOf(item, current);
+  if (estimate?.error) return estimate.error;
   if (!estimate || estimate.failed) return t.taskLead.compress;
   if (!estimate.bytes) return t.estimating;
+  if (estimate.side) return t.fits(current.max, estimate.side < Math.min(item.meta.width, item.meta.height) && estimate.side);
   const after = formatBytes(estimate.bytes);
   if (!shrinks(estimate.bytes, item.file.size)) return t.notSmaller(after);
   const result = t.estimated(formatBytes(item.file.size), after, Math.round((1 - estimate.bytes / item.file.size) * 100));
@@ -235,18 +238,21 @@ async function estimateSize(item, current) {
   const estimate = { key: estimateKey(item, current), bytes: 0 };
   item.estimate = estimate;
   try {
-    const { estimateVideoBytes } = await loadVideoModule();
-    estimate.bytes = await estimateVideoBytes(item.file, { ...current, trim: item.trim }, item.meta.duration, signal);
+    const { estimateVideoBytes, planVideo } = await loadVideoModule();
+    const options = { ...current, trim: item.trim };
+    if (exceeds(item.file, current.max)) Object.assign(estimate, await planVideo(item.file, options, signal));
+    else estimate.bytes = await estimateVideoBytes(item.file, options, item.meta.duration, signal);
   } catch (err) {
     if (!signal.aborted) console.warn(err);
     estimate.failed = true;
+    if (current.max && err instanceof UserError) estimate.error = err.message;
   }
   if (signal.aborted) {
     if (item.estimate === estimate) item.estimate = null;
     return;
   }
   // Quien entra a comprimir espera un archivo más liviano: si Media no lo logra, se prueba Baja. Con varios, decide el usuario.
-  if (items.length === 1 && estimate.bytes && !shrinks(estimate.bytes, item.file.size)) settings.lowerQuality();
+  if (items.length === 1 && !current.max && estimate.bytes && !shrinks(estimate.bytes, item.file.size)) settings.lowerQuality();
   if (rows.has(item.id)) updateRow(item);
   updateState();
 }
@@ -296,7 +302,8 @@ function updateState() {
     if (!canEncode(settings.get())) blocked = t.joinNeedsFormat;
     else if (pending.filter((item) => item.streamed).length < 2) blocked = t.joinUnreadable;
   }
-  btnConvert.disabled = counts.pending === 0 || needsTwo || waits || Boolean(blocked);
+  const tooLong = pending.length === 1 && estimateOf(pending[0], settings.get())?.error; // Ya lo explica #taskLead
+  btnConvert.disabled = counts.pending === 0 || needsTwo || waits || Boolean(blocked || tooLong);
   let convertLabel = t.convert;
   if (waits) convertLabel = t.analyzing;
   else if (needsTwo) convertLabel = t.joinNeedTwo;
@@ -495,7 +502,7 @@ async function startConversion() {
       }
       // Con margen: cambiar de contenedor sin recodificar puede sumar unos pocos KB, y eso no merece un aviso.
       if (TOOL === "video" && !current.soundtrack && result.blob.size > item.file.size * 1.05) warn(t.largerResult);
-      else if (TASK === "compress" && !current.soundtrack && !shrinks(result.blob.size, item.file.size)) warn(t.sameSize);
+      else if (TASK === "compress" && !current.max && !current.soundtrack && !shrinks(result.blob.size, item.file.size)) warn(t.sameSize);
       return { ...result, warnings, speed: current.speed ?? 1, silent: current.mute || !(item.meta.channels || current.soundtrack), url: URL.createObjectURL(result.blob), name: outputName(item.file.name, result.ext) };
     },
     {

@@ -254,6 +254,7 @@ export function runWorker(worker, job, { onItem = () => {}, onProgress = () => {
 export function resetControls(controls) {
   for (const control of controls) {
     if (control.tagName === "SELECT") control.value = ([...control.options].find((option) => option.defaultSelected) ?? control.options[0]).value;
+    else if (control.type === "number") control.value = control.defaultValue;
     else control.checked = control.defaultChecked;
   }
 }

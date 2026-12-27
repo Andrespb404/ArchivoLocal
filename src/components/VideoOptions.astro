@@ -2,7 +2,7 @@
 import TaskPanel from './TaskPanel.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', name, task, preset, quality: presetQuality, height: presetHeight = 0, rotate } = Astro.props;
+const { lang = 'es', name, task, preset, quality: presetQuality, height: presetHeight = 0, max, rotate } = Astro.props;
 const text = ui[lang].videoOptions;
 const initialContainer = preset ?? 'mp4';
 const initialQuality = presetQuality ?? 'same';
@@ -16,12 +16,12 @@ const rotations = [0, 90, 180, 270];
 const fades = [0, 1, 2, 3, 5];
 // Lo que hace la página va primero; el resto queda a un clic. Sin tarea (o solo con un formato), todo a la vista.
 const layouts = {
-  compress: { main: ['quality', ['resolution'], 'format'], more: [['rotate'], 'sound', 'notes'] },
-  trim: { main: ['format'], more: ['quality', ['resolution', 'rotate'], 'sound', 'notes'] },
-  mute: { main: ['mute', 'format'], more: ['quality', ['resolution', 'rotate'], 'sound', 'notes'] },
-  rotate: { main: [['rotate'], 'format'], more: ['quality', ['resolution'], 'sound', 'notes'] },
+  compress: { main: ['quality', ['resolution', 'size'], 'maxNote', 'format'], more: [['rotate'], 'sound', 'notes'] },
+  trim: { main: ['format'], more: ['quality', ['resolution', 'size'], 'maxNote', ['rotate'], 'sound', 'notes'] },
+  mute: { main: ['mute', 'format'], more: ['quality', ['resolution', 'size'], 'maxNote', ['rotate'], 'sound', 'notes'] },
+  rotate: { main: [['rotate'], 'format'], more: ['quality', ['resolution', 'size'], 'maxNote', 'sound', 'notes'] },
 };
-const { main, more } = layouts[task] ?? { main: ['format', 'quality', ['resolution', 'rotate'], 'sound', 'notes'] };
+const { main, more } = layouts[task] ?? { main: ['format', 'quality', ['resolution', 'size'], 'maxNote', ['rotate'], 'sound', 'notes'] };
 ---
 
 <TaskPanel title={task ? name : text.convertTo} task={task} preset={preset} main={main} more={more} moreLabel={ui[lang].options.more}>
@@ -69,6 +69,17 @@ const { main, more } = layouts[task] ?? { main: ['format', 'quality', ['resoluti
         {heights.map((height) => <option value={height} selected={height === presetHeight}>{height ? `${height}p` : text.originalResolution}</option>)}
       </select>
     </div>
+  </Fragment>
+
+  <Fragment slot="size">
+    <div class="field">
+      <label class="field-label" for="videoMax">{text.max}</label>
+      <input type="number" id="videoMax" min="1" max="4000" step="any" value={max} placeholder={text.noMax} inputmode="decimal" />
+    </div>
+  </Fragment>
+
+  <Fragment slot="maxNote">
+    <p class="note" id="maxNote" hidden>{text.maxNote}</p>
   </Fragment>
 
   <Fragment slot="rotate">
