@@ -1,5 +1,5 @@
 // Un PDF unido o dividido conserva las anotaciones de sus páginas, y un visor podría ejecutar las que traen código.
-import { PDFArray, PDFCatalog, PDFDict, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream } from "@cantoo/pdf-lib";
+import { PDFArray, PDFCatalog, PDFDict, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream, arrayAsString, decodePDFRawStream } from "@cantoo/pdf-lib";
 import { Unzlib } from "fflate";
 
 const DANGEROUS_ACTIONS = new Set(["/JavaScript", "/Launch"]);
@@ -32,6 +32,7 @@ function runsCode(context, action, seen = new Set()) {
 const PARENT = PDFName.of("Parent");
 const SUBTYPE = PDFName.of("Subtype");
 const RESOURCES = PDFName.of("Resources");
+const APPEARANCE = PDFName.of("AP");
 const isDocumentTree = (object) => object instanceof PDFPageLeaf || object instanceof PDFPageTree || object instanceof PDFCatalog;
 
 function annotationsOf(page) {
@@ -39,13 +40,13 @@ function annotationsOf(page) {
   return annotations instanceof PDFArray ? annotations.asArray() : [];
 }
 
-const reachable = new WeakMap(); // Por documento: páginas, anotaciones, campos y catálogo, que una referencia podría arrastrar.
+const reachable = new WeakMap(); // Por documento: páginas, anotaciones, campos y catálogos, que una referencia podría arrastrar.
 
 function reachableRefs(source) {
   if (reachable.has(source)) return reachable.get(source);
   const { context } = source;
   const refs = new Set([context.trailerInfo.Root]);
-  for (const [ref, object] of context.enumerateIndirectObjects()) if (object instanceof PDFPageLeaf) refs.add(ref);
+  for (const [ref, object] of context.enumerateIndirectObjects()) if (object instanceof PDFPageLeaf || object instanceof PDFCatalog) refs.add(ref); // Al unir PDF firmados quedan catálogos de más.
   for (let entry of source.getPages().flatMap(annotationsOf)) {
     // Una anotación y los campos de formulario de los que depende.
     while (entry && !refs.has(entry)) {
@@ -60,13 +61,14 @@ function reachableRefs(source) {
 }
 
 const streamNames = new WeakMap();
+const single = (value) => (value instanceof PDFArray && value.size() === 1 ? value.lookup(0) : value);
 
 /** Lee un contenido. Si está cortado, hasta donde alcance: así lo dibujan los visores. */
 function decode(stream) {
   try {
     return decodePDFRawStream(stream).decode();
   } catch (err) {
-    if (stream.dict.lookup(PDFName.of("Filter")) !== PDFName.of("FlateDecode")) throw err;
+    if (single(stream.dict.lookup(PDFName.of("Filter"))) !== PDFName.of("FlateDecode")) throw err;
     let readable;
     new Unzlib((part) => (readable = part)).push(stream.getContents());
     return readable;
@@ -78,9 +80,9 @@ function namesIn(stream) {
   if (streamNames.has(stream)) return streamNames.get(stream);
   const { dict } = stream;
   const parms = dict.lookup(PDFName.of("DecodeParms"));
-  const hasPredictor = dict.has(PDFName.of("Filter")) && (parms instanceof PDFArray ? parms.asArray().map((item) => dict.context.lookup(item)) : [parms]).some((item) => item?.has?.(PDFName.of("Predictor")));
+  const hasPredictor = dict.has(PDFName.of("Filter")) && (parms instanceof PDFArray ? parms.asArray().map((item) => dict.context.lookup(item)) : [parms]).some((item) => Number(item?.lookup?.(PDFName.of("Predictor")) ?? 1) > 1);
   if (!(stream instanceof PDFRawStream) || hasPredictor) throw new Error("Codificación no admitida"); // pdf-lib no deshace el predictor, ni avisa.
-  const text = new TextDecoder("latin1").decode(decode(stream));
+  const text = arrayAsString(decode(stream) ?? []); // TextDecoder("latin1") cambia los bytes 80 a 9F, y un nombre con É o Ñ ya no coincidiría.
   const names = new Set([...text.matchAll(/\/([^\0\t\n\f\r ()<>[\]{}/%]*)/g)].map(([, name]) => name.replace(/#([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))));
   streamNames.set(stream, names);
   return names;
@@ -91,30 +93,37 @@ const UNNAMED = ["DefaultGray", "DefaultRGB", "DefaultCMYK"]; // Se aplican sin 
 const TYPES = new Set([PDFName.of("Type"), SUBTYPE]);
 
 const isType3 = (dict) => dict.lookup(SUBTYPE) === PDFName.of("Type3");
-const isDrawing = (object) => object instanceof PDFStream && (object.dict.lookup(SUBTYPE) === PDFName.of("Form") || (["PatternType", "BBox"].some((key) => object.dict.has(PDFName.of(key))) && !object.dict.has(PDFName.of("ShadingType"))));
+const isDrawing = (object) => object instanceof PDFStream && (object.dict.has(RESOURCES) || object.dict.lookup(SUBTYPE) === PDFName.of("Form") || (["PatternType", "BBox"].some((key) => object.dict.has(PDFName.of(key))) && !object.dict.has(PDFName.of("ShadingType"))));
+
+const borrowed = new WeakMap(); // Lo que cada uno pide a quien lo llama no depende de qué páginas se copien: basta una vez.
 
 /**
  * Deja en los recursos de una página, un dibujo o una fuente Type3 solo lo que nombra su contenido: muchos PDF comparten
- * una sola lista entre todas las páginas. Ante la duda, un nombre cuenta como usado. Devuelve los dibujos y fuentes con recursos propios que usa.
+ * una sola lista entre todas las páginas. Ante la duda, un nombre cuenta como usado. Devuelve los nombres que no están en sus recursos: los visores los buscan en los de quien lo llama.
  */
 function trimOwner(context, owner) {
+  if (borrowed.has(owner)) return borrowed.get(owner);
+  const missing = new Set();
+  borrowed.set(owner, missing);
   const dict = owner instanceof PDFStream ? owner.dict : owner;
   const resources = owner instanceof PDFPageLeaf ? owner.Resources() : dict.lookup(RESOURCES);
   const lists = LISTS.map((key) => [key, resources?.lookup(key)]).filter(([, list]) => list instanceof PDFDict);
   const values = lists.flatMap(([, list]) => list.entries().map(([name, value]) => [name.decodeText(), value]));
   const names = new Set();
   const seen = new Set();
-  const nested = [];
 
   const use = (name) => {
     if (names.has(name)) return;
     names.add(name);
-    for (const [other, value] of values) if (other === name) visit(value);
+    const found = values.filter(([other]) => other === name);
+    if (!found.length) missing.add(name);
+    for (const [, value] of found) visit(value);
   };
   const read = (value) => {
     const stream = context.lookup(value);
     if (stream instanceof PDFArray) return stream.asArray().forEach(read);
     if (!(stream instanceof PDFStream)) return;
+    if (stream.dict.lookup(RESOURCES) instanceof PDFDict) trimOwner(context, stream); // pdf.js los suma a los de la página.
     try {
       namesIn(stream).forEach(use);
     } catch (err) {
@@ -132,7 +141,7 @@ function trimOwner(context, owner) {
     const entries = object instanceof PDFStream ? object.dict : object;
     if (!(entries instanceof PDFDict)) return;
     const draws = isDrawing(object) || isType3(entries);
-    if (draws && entries.lookup(RESOURCES) instanceof PDFDict) return nested.push(object);
+    if (draws && entries.lookup(RESOURCES) instanceof PDFDict) return trimOwner(context, object).forEach(use);
     if (draws) readDrawing(object); // Sin recursos propios usa los de quien lo llama.
     if (entries.lookup(PDFName.of("Type")) === PDFName.of("Font")) return;
     for (const [key, item] of entries.entries()) if (!TYPES.has(key)) visit(item);
@@ -141,7 +150,12 @@ function trimOwner(context, owner) {
   UNNAMED.forEach(use);
   if (owner instanceof PDFPageLeaf) {
     read(owner.get(PDFName.of("Contents")));
-    for (const entry of annotationsOf({ node: owner })) visit(context.lookup(entry)?.get?.(PDFName.of("AP")));
+    for (const entry of annotationsOf({ node: owner })) {
+      const annotation = context.lookup(entry);
+      if (!(annotation instanceof PDFDict)) continue;
+      for (const key of [APPEARANCE, PDFName.of("RO"), PDFName.of("MK")]) visit(annotation.get(key)); // MK trae los iconos de un botón.
+      visit(annotation.lookup(PDFName.of("Popup"))?.get?.(APPEARANCE)); // El resto lleva a otras notas.
+    }
   } else {
     readDrawing(owner);
   }
@@ -156,19 +170,7 @@ function trimOwner(context, owner) {
     }
     dict.set(RESOURCES, own);
   }
-  return nested;
-}
-
-const trimmed = new WeakSet(); // Lo que usa cada uno no depende de qué páginas se copien: basta una vez.
-
-function trimResources(context, page) {
-  const pending = [page.node];
-  while (pending.length) {
-    const owner = pending.pop();
-    if (trimmed.has(owner)) continue;
-    trimmed.add(owner);
-    pending.push(...trimOwner(context, owner));
-  }
+  return missing;
 }
 
 /** Un destino puede ser una etiqueta o un artículo, que guardan texto de todo el documento. Aquí solo valen las páginas. */
@@ -187,7 +189,7 @@ function dropOtherDestinations(context, holder, seen = new Set()) {
   for (const key of [ACTION, PDFName.of("Next")]) dropOtherDestinations(context, object.get(key), seen);
 }
 
-const [FIELD_TYPE, VALUE, OPTIONS] = ["FT", "V", "Opt"].map((name) => PDFName.of(name));
+const [FIELD_TYPE, VALUE, DEFAULT_VALUE, OPTIONS] = ["FT", "V", "DV", "Opt"].map((name) => PDFName.of(name));
 const FIELD_KEYS = ["T", "FT", "Ff", "DA", "Q", "MaxLen"].map((name) => PDFName.of(name));
 
 /** Si el recuadro de un campo no se ve ni en pantalla ni impreso: marcado como oculto, o sin tamaño. */
@@ -202,14 +204,21 @@ function isInvisible(widget) {
 function detachField(context, widget) {
   const parents = [];
   for (let parent = widget.lookup(PARENT); parent instanceof PDFDict && !parents.includes(parent); parent = parent.lookup(PARENT)) parents.push(parent);
-  const type = [widget, ...parents].find((field) => field.has(FIELD_TYPE))?.lookup(FIELD_TYPE);
-  // El valor de un texto o una lista es el que se ve aquí. El de unos botones puede ser la opción marcada en otra página.
+  const fields = [widget, ...parents];
+  const type = fields.find((field) => field.has(FIELD_TYPE))?.lookup(FIELD_TYPE);
   const written = (type === PDFName.of("Tx") || type === PDFName.of("Ch")) && !isInvisible(widget);
+  const value = fields.some((field) => field.has(VALUE)) ? VALUE : DEFAULT_VALUE;
+  // El valor de un texto o una lista es el que se ve aquí. El de unos botones puede ser la opción marcada en otra página: solo vale si es una de este.
+  const normal = widget.lookup(APPEARANCE)?.lookup?.(PDFName.of("N"));
+  const states = [widget.lookup(PDFName.of("AS")), ...(normal instanceof PDFDict ? normal.keys() : [])].map((state) => state?.decodeText?.());
+  const isShown = (text) => written || (text !== undefined && states.includes(text));
   let child = widget;
   for (const parent of parents) {
     const copy = context.obj({});
-    for (const key of written ? [...FIELD_KEYS, VALUE, OPTIONS] : FIELD_KEYS) if (parent.has(key)) copy.set(key, parent.get(key));
-    if (!written && parent.has(VALUE) && parent.lookup(VALUE) === widget.lookup(PDFName.of("AS"))) copy.set(VALUE, parent.get(VALUE));
+    for (const key of written ? [...FIELD_KEYS, OPTIONS] : FIELD_KEYS) if (parent.has(key)) copy.set(key, parent.get(key));
+    if (parent.has(value) && isShown(parent.lookup(value)?.decodeText?.())) copy.set(value, parent.get(value));
+    // Sin valor, algunos visores la dan por no firmada y no la dibujan. Los datos del firmante no hacen falta.
+    if (type === PDFName.of("Sig") && parent.lookup(VALUE) instanceof PDFDict) copy.set(VALUE, context.obj({ Type: "Sig" }));
     child.set(PARENT, context.register(copy));
     child = copy;
   }
@@ -222,7 +231,8 @@ const PAGE_KEYS = new Set(["Type", "Parent", "MediaBox", "CropBox", "BleedBox", 
  * Al copiar una página, pdf-lib sigue todas sus referencias: un enlace, un campo de formulario, una respuesta a una nota o
  * una lista de imágenes compartida meterían en el archivo nuevo lo de las páginas que el usuario quitó, sin que se vea.
  * Las esconde del original y devuelve la función que las repone.
- * shortcut: queda lo que la propia página dibuja fuera de su borde y las letras de una fuente compartida. Para datos delicados está Censurar.
+ * shortcut: queda lo que la propia página dibuja fuera de su borde, las letras de una fuente compartida, y el video o el campo de
+ * otra página que lleve dentro un botón de esta. Para datos delicados está Censurar.
  */
 export function hideOtherPages(source, indices) {
   const { context } = source;
@@ -241,7 +251,7 @@ export function hideOtherPages(source, indices) {
       dropOtherDestinations(context, annotation);
       if (annotation.lookup(SUBTYPE) === PDFName.of("Widget")) detachField(context, annotation);
     }
-    trimResources(context, page);
+    trimOwner(context, page.node);
   }
 
   const objects = [...hidden].map((ref) => [ref, context.lookup(ref)]);

@@ -355,6 +355,64 @@ test("no se pierde lo que una página usa sin nombrarlo", async () => {
   assert.doesNotMatch(content, /sobra/);
 });
 
+test("un nombre con É o Ñ sin codificar conserva su recurso", async () => {
+  // Bytes 80 a 9F: "Ñ" en UTF-8 es C3 91.
+  const pdf = await sharedPdf(["/DISE\u00c3\u0091O Do", ""], ({ drawing }) => ({ XObject: { "DISE\u00c3\u0091O": drawing("uso-logo"), Dos: drawing("SECRETO") } }));
+  const [{ blob }] = await splitPdf(pdf, [[1]]);
+  const content = await everythingIn(blob);
+  assert.match(content, /uso-logo/);
+  assert.doesNotMatch(content, /SECRETO/);
+});
+
+test("un dibujo al que le faltan recursos los toma de la página", async () => {
+  const pdf = await sharedPdf(["/Marco Do", "/Dos Do /Repetido Do"], ({ drawing }) => {
+    const own = { XObject: { Repetido: drawing("uso-propio") } };
+    return {
+      XObject: {
+        Marco: drawing("/Hondo Do /Repetido Do", { Resources: { ProcSet: ["PDF"], ...own } }),
+        Hondo: drawing("/Fondo Do", { Resources: {} }),
+        Fondo: drawing("uso-fondo"),
+        Repetido: drawing("SECRETO-mismo-nombre"),
+        Dos: drawing("SECRETO-dibujo"),
+      },
+    };
+  });
+  const [{ blob }] = await splitPdf(pdf, [[1]]);
+  const content = await everythingIn(blob);
+  for (const kept of ["fondo", "propio"]) assert.ok(content.includes(`uso-${kept}`), kept);
+  assert.doesNotMatch(content, /SECRETO/); // Lo que ya tiene en su lista no lo pide a la página.
+});
+
+test("la lista compartida no viaja con un icono, un aviso ni un contenido que la lleve", async () => {
+  const pdf = await sharedPdf(["/Uno Do", "/Dos Do"], ({ doc, add, stream, drawing, shared, pages: [first] }) => {
+    const icon = () => drawing("/Uno Do", { Resources: shared });
+    const popup = add({ Type: "Annot", Subtype: "Popup", Rect: [0, 0, 9, 9], AP: { N: icon() } });
+    const button = add({ Type: "Annot", Subtype: "Widget", Rect: [0, 0, 9, 9], MK: { I: icon(), RI: icon(), IX: icon() } });
+    const comment = add({ Type: "Annot", Subtype: "Text", Rect: [0, 0, 9, 9], Popup: popup, RO: icon(), AP: { N: stream("/Uno Do", { Resources: shared }) } });
+    first.node.set(PDFName.of("Annots"), doc.context.obj([button, comment]));
+    first.node.set(PDFName.of("Contents"), doc.context.obj([stream("/Uno Do", { Resources: shared })]));
+    return { XObject: { Uno: drawing("uso-uno"), Dos: drawing("SECRETO") } };
+  });
+  const [{ blob }] = await splitPdf(pdf, [[1]]);
+  const content = await everythingIn(blob);
+  assert.match(content, /uso-uno/);
+  assert.doesNotMatch(content, /SECRETO/);
+});
+
+test("un catálogo que quedó de un PDF unido no arrastra sus marcadores", async () => {
+  const pdf = await sharedPdf(["", ""], ({ doc, add, pages: [first] }) => {
+    const catalog = add({ Type: "Catalog", Outlines: { First: { Title: note("SECRETO") } } });
+    const sign = add({ Type: "Annot", Subtype: "Widget", FT: "Sig", Rect: [0, 0, 9, 9], V: { Type: "Sig", Name: note("uso-firma"), Reference: [{ Data: catalog }] } });
+    first.node.set(PDFName.of("Annots"), doc.context.obj([sign]));
+    return {};
+  });
+  const doc = await PDFDocument.load(await pdf.arrayBuffer());
+  const [{ blob }] = await splitPdf(new File([await doc.save()], "x.pdf"), [[1]]);
+  const content = await everythingIn(blob);
+  assert.match(content, /uso-firma/);
+  assert.doesNotMatch(content, /SECRETO/);
+});
+
 test("un contenido cortado se lee hasta donde alcance, y uno ilegible conserva sus recursos", async (context) => {
   const warn = context.mock.method(console, "warn", () => {});
   const build = async (change) => {
@@ -366,8 +424,12 @@ test("un contenido cortado se lee hasta donde alcance, y uno ilegible conserva s
     return everythingIn(blob);
   };
   const cut = await build((pdfContext, text) => PDFRawStream.of(pdfContext.obj({ Filter: "FlateDecode" }), text.slice(0, -40)));
-  assert.match(cut, /uso-uno/);
-  assert.doesNotMatch(cut, /SECRETO/);
+  const listed = await build((pdfContext, text) => PDFRawStream.of(pdfContext.obj({ Filter: ["FlateDecode"] }), text.slice(0, -40)));
+  const plain = await build((pdfContext, text) => PDFRawStream.of(pdfContext.obj({ Filter: "FlateDecode", DecodeParms: { Predictor: 1 } }), text)); // 1: sin predictor.
+  for (const content of [cut, listed, plain]) {
+    assert.match(content, /uso-uno/);
+    assert.doesNotMatch(content, /SECRETO/);
+  }
   assert.equal(warn.mock.callCount(), 0);
   const unreadable = await build((pdfContext, text) => PDFRawStream.of(pdfContext.obj({ Filter: "FlateDecode", DecodeParms: { Predictor: 12 } }), text));
   assert.match(unreadable, /uso-uno/);
@@ -419,6 +481,13 @@ test("un campo repartido entre páginas conserva lo que se ve en la que queda", 
     const states = (state) => ({ AP: { N: { [state]: add({}), Off: add({}) } } });
     field({ FT: "Btn", T: note("pago"), V: "uso", Ff: 1 << 15 }, [{ AS: "uso", ...states("uso") }, { AS: "Off", ...states("otra") }]);
     field({ FT: "Btn", T: note("plan"), V: "SECRETO", Ff: 1 << 15 }, [{ AS: "Off", ...states("propia") }, { AS: "SECRETO", ...states("SECRETO") }]);
+    const radio = { FT: "Btn", Ff: 1 << 15 };
+    field({ ...radio, V: "uso" }, [states("uso"), {}]); // Sin AS, Firefox marca la que diga el grupo.
+    field({ ...radio, V: note("uso") }, [{ AS: "uso", ...states("uso") }, {}]);
+    field({ ...radio, DV: "uso" }, [states("uso"), {}]);
+    field({ FT: "Tx", DV: note("Ana") }, [{}, {}]);
+    field({ FT: "Tx", V: note("Ana"), DV: note("SECRETO") }, [{}, {}]); // Con un valor escrito, el de fábrica no se ve.
+    field({ FT: "Sig", V: { Type: "Sig", Name: note("SECRETO") } }, [{}, {}]);
     // Aquí no se ve; el valor solo se lee en la página que se quita.
     for (const unseen of [{ F: 2 }, { F: 32 }, { Rect: [5, 5, 5, 5] }]) field({ FT: "Tx", V: note("SECRETO") }, [unseen, {}]);
     pages.forEach(({ node }, index) => node.set(PDFName.of("Annots"), doc.context.obj(names[index])));
@@ -436,6 +505,10 @@ test("un campo repartido entre páginas conserva lo que se ve en la que queda", 
     assert.deepEqual([list.fieldValue, list.options.map(({ displayValue }) => displayValue)], [["co"], ["Colombia"]]);
     assert.equal(on.fieldValue, on.buttonValue);
     assert.notEqual(off.fieldValue, off.buttonValue);
+    for (const radio of fields.slice(4, 7)) assert.deepEqual([radio.buttonValue, radio.fieldValue], ["uso", "uso"]);
+    for (const text of fields.slice(7, 9)) assert.equal(text.fieldValue, "Ana");
+    const signature = (await PDFDocument.load(await blob.arrayBuffer())).getPage(0).node.Annots().lookup(9);
+    assert.equal(String(signature.lookup(PDFName.of("Parent")).lookup(PDFName.of("V")).get(PDFName.of("Type"))), "/Sig"); // Sin valor, algunos visores no la dibujan.
   }
 });
 
