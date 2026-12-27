@@ -3,7 +3,7 @@ import { ui } from '../i18n/ui.js';
 
 const { lang = 'es', preset } = Astro.props;
 const text = ui[lang].pdfOptions;
-const modes = ['sign', 'redact', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
+const modes = ['sign', 'fill', 'redact', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
 ---
 
 <!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. En la página de una tarea van dentro de "Usar otra herramienta". -->
@@ -110,7 +110,7 @@ const modes = ['sign', 'redact', 'to-images', 'from-images', 'merge', 'split', '
     outline-offset: 2px;
   }
 
-  /* En el celular y en el panel del editor, 3 × 3 solo con el nombre: el detalle no cabe. */
+  /* En el celular y en el panel del editor, solo con el nombre: el detalle no cabe. */
   @container (max-width: 520px) {
     .choice-detail {
       display: none;

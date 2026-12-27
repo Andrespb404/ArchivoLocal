@@ -1,6 +1,6 @@
 // Operaciones de PDF en el navegador: pdf.js dibuja las páginas aquí, y pdf-lib crea los archivos nuevos en un worker.
 // La versión "legacy": la otra usa funciones que Safari anterior a 26.2 y Chrome anterior a 145 no tienen, y no dibuja nada.
-import { AnnotationMode, GlobalWorkerOptions, PasswordException, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
+import { AnnotationLayer, AnnotationMode, GlobalWorkerOptions, PasswordException, PermissionFlag, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { t } from "./messages.js";
 import { baseName } from "./ranges.js";
@@ -38,7 +38,19 @@ export async function openWithPdfJs(file) {
   }
 }
 
-/** Páginas y si tiene contraseña o restricciones. Uno con contraseña de apertura no se puede contar: pages es null. */
+const FIELD_TYPES = ["text", "checkbox", "radiobutton", "combobox", "listbox"];
+
+/** Campos que se pueden rellenar: sus páginas, y `computed`, los que otros lectores calculan solos. null si no hay ninguno. */
+async function inspectForm(pdf, permissions) {
+  const computed = (await pdf.getCalculationOrderIds()) ?? [];
+  const fields = [...((await pdf.getFieldObjects())?.values() ?? [])].flat();
+  const usable = fields.filter(({ id, type, page, hidden, editable }) => FIELD_TYPES.includes(type) && page >= 0 && !hidden && (editable || computed.includes(id)));
+  if (!usable.length) return null;
+  const allowed = !permissions || permissions.has(PermissionFlag.FILL_INTERACTIVE_FORMS) || permissions.has(PermissionFlag.MODIFY_ANNOTATIONS);
+  return { pages: [...new Set(usable.map(({ page }) => page + 1))].sort((a, b) => a - b), computed, allowed };
+}
+
+/** Páginas, campos y si tiene contraseña o restricciones. Uno con contraseña de apertura no se puede contar: pages es null. */
 export async function inspectPdf(file) {
   let pdf;
   try {
@@ -48,8 +60,11 @@ export async function inspectPdf(file) {
     throw err;
   }
   try {
+    const permissions = await pdf.getPermissions();
+    const form = await inspectForm(pdf, permissions);
+    const xfa = !form && (await pdf.getMetadata()).info.IsXFAPresent; // Un formulario que solo sabe dibujar Acrobat
     // Sin cifrado no hay permisos: uno que abre sin contraseña pero tiene restricciones también cuenta como cifrado.
-    return { pages: pdf.numPages, encrypted: (await pdf.getPermissions()) !== null };
+    return { pages: pdf.numPages, encrypted: permissions !== null, form, xfa };
   } finally {
     await pdf.loadingTask.destroy();
   }
@@ -158,17 +173,54 @@ export async function redactPdf(file, { boxes }, { onProgress = () => {}, signal
 // Lado mayor en píxeles reales: nítido a unos 100 px en pantallas 2x, y 300 miniaturas ocupan unos 30 MB.
 const THUMB_PIXELS = 200;
 
-/** Dibuja una página en el lienzo, con su propio giro. `pixels` es su lado mayor. */
-export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS) {
+/**
+ * Dibuja una página en el lienzo, con su propio giro. `pixels` es su lado mayor.
+ * Los campos salen con lo que se haya escrito en ellos. Con `boxes`, un Map vacío, no salen: van encima, con drawForm, y ahí quedan dibujadas sus casillas.
+ */
+export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS, boxes = null) {
   const page = await pdf.getPage(number);
   try {
     const natural = page.getViewport({ scale: 1 });
     const viewport = page.getViewport({ scale: pixels / Math.max(natural.width, natural.height) });
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
-    await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport, background: "rgb(255,255,255)" }).promise;
+    const annotationMode = boxes ? AnnotationMode.ENABLE_FORMS : AnnotationMode.ENABLE_STORAGE;
+    await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport, background: "rgb(255,255,255)", annotationMode, annotationCanvasMap: boxes }).promise;
   } finally {
     page.cleanup();
+  }
+}
+
+/** Los campos de una página, listos para escribir en ellos; lo escrito queda en `pdf.annotationStorage`. Devuelve también el ancho de la página en puntos. */
+export async function drawForm(pdf, number, { boxes, computed }) {
+  const page = await pdf.getPage(number);
+  const viewport = page.getViewport({ scale: 1 });
+  const annotations = (await page.getAnnotations()).filter(({ fieldType }) => fieldType).map((field) => {
+    // Un botón se ve, pero no hace nada: enviaría o borraría el formulario.
+    if (field.pushButton) return { ...field, url: null, action: null, attachment: null, setOCGState: null, dest: null, resetForm: null };
+    if (!field.readOnly || !computed.includes(field.id)) return field;
+    boxes.delete(field.id); // Aquí nadie calcula ese total: se debe poder escribir.
+    return { ...field, readOnly: false, hasOwnCanvas: false };
+  });
+  const div = document.createElement("div");
+  const layer = new AnnotationLayer({ div, page, viewport: viewport.clone({ dontFlip: true }), annotationStorage: pdf.annotationStorage, annotationCanvasMap: boxes, linkService: {} });
+  await layer.render({ annotations, fieldObjects: await pdf.getFieldObjects() });
+  for (const { id, fieldName, alternativeText } of annotations) div.querySelector(`[data-element-id="${id}"]`)?.setAttribute("aria-label", alternativeText || fieldName);
+  return { div, width: viewport.width };
+}
+
+/** Guarda lo escrito en los campos: `values` es un Map de su id a { value }. pdf.js lo agrega al final del archivo, sin tocar lo demás. Devuelve { name, blob, note? }. */
+export async function fillPdf(file, values, { signal } = {}) {
+  const pdf = await openWithPdfJs(file);
+  try {
+    for (const [id, entry] of values) pdf.annotationStorage.setValue(id, { ...entry });
+    const filled = new File([await pdf.saveDocument()], file.name, { type: "application/pdf" });
+    return await inWorker("drawFields", [filled, file], { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw friendlyPdfError(err);
+  } finally {
+    await pdf.loadingTask.destroy();
   }
 }
 

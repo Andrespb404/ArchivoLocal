@@ -1201,7 +1201,7 @@ export const conversions = [
   },
   {
     id: 'text-pdf',
-    updated: '2026-12-21',
+    updated: '2026-12-27',
     tool: 'pdf',
     format: 'sign',
     task: 'text',
@@ -1221,7 +1221,7 @@ export const conversions = [
       faq: [
         { question: '¿Puedo cambiar el texto que ya tiene el PDF?', answer: 'No. Esta herramienta agrega texto nuevo; no edita ni borra el que ya está.' },
         { question: '¿Funciona con otros alfabetos y emojis?', answer: 'Sí. Las letras que no trae la fuente estándar de los PDF se guardan como imagen: se ven igual, pero no se pueden seleccionar.' },
-        { question: '¿Y si el PDF tiene campos para rellenar?', answer: 'Rellénalos en tu lector de PDF. Un texto puesto encima de un campo puede quedar tapado por él.' },
+        { question: '¿Y si el PDF tiene campos para rellenar?', answer: 'Usa Rellenar formulario: escribes dentro de cada campo y se pueden volver a cambiar después. Con esta herramienta, un campo que quede debajo del texto pasa a ser parte de la página.' },
       ],
     },
     en: {
@@ -1239,7 +1239,52 @@ export const conversions = [
       faq: [
         { question: 'Can I change the text already in the PDF?', answer: 'No. This tool adds new text; it doesn\'t edit or delete what is already there.' },
         { question: 'Does it work with other alphabets and emoji?', answer: 'Yes. Characters missing from the standard PDF font are saved as an image: they look the same but can\'t be selected.' },
-        { question: 'What if the PDF has fillable fields?', answer: 'Fill them in with your PDF reader. Text placed on top of a field may end up hidden behind it.' },
+        { question: 'What if the PDF has fillable fields?', answer: 'Use Fill in a form: you type inside each field, and the fields can be changed again later. With this tool, a field left under your text becomes part of the page.' },
+      ],
+    },
+  },
+  {
+    id: 'fill-pdf',
+    updated: '2026-12-27',
+    tool: 'pdf',
+    format: 'fill',
+    slugs: { es: 'rellenar-pdf', en: 'fill-pdf' },
+    es: {
+      name: 'Rellenar formularios PDF',
+      title: 'Rellenar un PDF gratis: formularios | ArchivoLocal',
+      description: 'Escribe en los campos de un formulario PDF, marca casillas y elige opciones en tu navegador. Gratis, sin registro y sin subir el documento.',
+      h1: 'Rellenar un formulario PDF gratis',
+      intro: 'Abre el formulario, escribe en sus campos y descárgalo. También puedes marcar casillas y elegir opciones de una lista.',
+      when: [
+        'Te enviaron un formulario en PDF y quieres devolverlo lleno sin imprimirlo.',
+        'Tienes que cambiar un dato en un formulario que ya habías llenado.',
+        'Quieres rellenar un documento y firmarlo en la misma página.',
+      ],
+      expect: 'Lo que escribes se guarda dentro de cada campo, así que después se puede cambiar en cualquier lector de PDF. El resto del documento no se modifica. Los formularios que calculan totales no los calculan aquí: escríbelos tú.',
+      faq: [
+        { question: '¿Y si mi PDF no tiene campos?', answer: 'Pasa cuando es un escaneo o se hizo para imprimir. La herramienta te lo dice y te ofrece Agregar texto, para escribir encima de la página.' },
+        { question: '¿Puedo firmarlo después de rellenarlo?', answer: 'Sí. Cambia a Firmar con el mismo archivo: lo que escribiste pasa con él.' },
+        { question: '¿Sirve cualquier formulario?', answer: 'Casi todos. Unos pocos solo abren en Adobe Acrobat Reader, y otros traen restricciones que no dejan rellenarlos: en los dos casos verás un aviso.' },
+        { question: '¿Mis datos se suben a internet?', answer: 'No. El formulario se abre y se guarda en tu navegador.' },
+      ],
+    },
+    en: {
+      name: 'Fill in PDF forms',
+      title: 'Fill in a PDF form for free | ArchivoLocal',
+      description: 'Type in the fields of a PDF form, tick boxes and choose options in your browser. Free, with no sign-up and no document uploads.',
+      h1: 'Fill in a PDF form for free',
+      intro: 'Open the form, type in its fields and download it. You can also tick boxes and choose options from a list.',
+      when: [
+        'Someone sent you a PDF form and you want to return it without printing it.',
+        'You need to change a detail in a form you already filled in.',
+        'You want to fill in a document and sign it on the same page.',
+      ],
+      expect: 'What you type is saved inside each field, so you can change it later in any PDF reader. The rest of the document stays the same. Forms that work out totals don\'t do it here: type them in yourself.',
+      faq: [
+        { question: 'What if my PDF has no fields?', answer: 'That happens when it is a scan or was made for printing. The tool tells you and offers Add text, so you can write on top of the page.' },
+        { question: 'Can I sign it after filling it in?', answer: 'Yes. Switch to Sign with the same file: what you typed goes with it.' },
+        { question: 'Does it work with any form?', answer: 'With almost all of them. A few only open in Adobe Acrobat Reader, and others have restrictions that block filling: you will see a message in both cases.' },
+        { question: 'Is my data uploaded?', answer: 'No. The form is opened and saved in your browser.' },
       ],
     },
   },

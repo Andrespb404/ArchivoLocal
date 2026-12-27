@@ -22,6 +22,7 @@ import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from
 import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
 import { t } from "./messages.js";
 import { hideOtherPages, stripScripts } from "./pdf-clean.js";
+import { drawAll, leavesFieldsToReader, undrawnFields } from "./pdf-fields.js";
 import { baseName } from "./ranges.js";
 import { UserError } from "./shared-ui.js";
 
@@ -274,6 +275,26 @@ function flattenUnder(page, area) {
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sx, 0, 0, sy, to.left - from.left * sx, to.bottom - from.bottom * sy), drawObject(drawn), popGraphicsState());
     page.node.removeAnnot(ref);
     if (annotation.get(PDFName.of("Subtype")) === PDFName.of("Widget")) dropField(doc, ref);
+  }
+}
+
+/** Dibuja los campos de `file`, recién escritos por pdf.js, que quedaron sin dibujo. Si no falta ninguno, el archivo no cambia. */
+export async function drawFields(file, original) {
+  const asIs = { name: `${baseName(file.name)}-${t.filledSuffix}.pdf`, blob: file };
+  try {
+    const doc = await PDFDocument.load(await file.arrayBuffer(), { password: "", preserveXFA: true, updateMetadata: false });
+    // pdf.js también lo pide si a una fuente le falta una letra. Si ya venía así, lo dibujado puede no ser lo escrito.
+    const all = leavesFieldsToReader(doc) && leavesFieldsToReader(await PDFDocument.load(await original.arrayBuffer(), { password: "" }));
+    const undrawn = undrawnFields(doc, all);
+    if (!undrawn.length) return asIs;
+    // pdf-lib lo guardaría sin sus restricciones, y quitarlas no es lo que se pidió.
+    if (doc.context.isDecrypted) return { ...asIs, note: t.fieldsUndrawn };
+    const note = hasDigitalSignature(doc) ? t.signatureLost : undefined;
+    await drawAll(doc, undrawn);
+    return { ...asIs, blob: pdfBlob(await doc.save({ ...COMPACT, updateFieldAppearances: false })), note };
+  } catch (err) {
+    console.error(err); // Lo escrito ya está guardado: es mejor entregarlo que perderlo.
+    return { ...asIs, note: t.fieldsUndrawn };
   }
 }
 
