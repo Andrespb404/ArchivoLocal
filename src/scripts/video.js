@@ -27,9 +27,10 @@ import {
   getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { FORMAT_MAP, applyFade, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate, wavData, wavHeader } from "./audio.js";
+import { FORMAT_MAP, applyFade, formatBytes, formatDuration, formatLabel, id3HeaderSize, mp3StreamEncoder, targetSampleRate, wavData, wavHeader } from "./audio.js";
 import { BPM_SECONDS, estimateBpm, onsetMeter } from "./bpm.js";
 import { PART_SIZE, writeAt } from "./blob-parts.js";
+import { MB, MIN_BITS_PER_PIXEL, exceeds, fitVideo, tighten } from "./fit.js";
 import { t } from "./messages.js";
 import { UserError, runWorker } from "./shared-ui.js";
 import { addPeaks } from "./timeline.js";
@@ -259,13 +260,11 @@ async function runConversion({ format, soundtrack, ...options }, mime, { onProgr
   return { blob: new Blob(parts, { type: mime }), discarded };
 }
 
-const MIN_BITS_PER_PIXEL = 0.04; // Medido: con menos se nota la pérdida.
-
 /**
  * Bits por segundo de la imagen dentro del recorte: la media del video entero engaña si una parte tiene más movimiento, y obliga a leerlo todo.
  * No baja de un mínimo: el navegador comprime peor que muchos programas y agrega fotogramas completos.
  */
-export async function trimBitrate(track, { start, end }, signal) {
+export async function trimBitrate(track, { start, end }, signal, perPixel = MIN_BITS_PER_PIXEL) {
   const sink = new EncodedPacketSink(track);
   const options = { metadataOnly: true };
   const key = (await sink.getKeyPacket(start, options)) ?? undefined;
@@ -283,17 +282,56 @@ export async function trimBitrate(track, { start, end }, signal) {
     from = Math.min(from, timestamp);
     until = Math.max(until, timestamp + duration);
   }
-  const least = MIN_BITS_PER_PIXEL * frames * track.codedWidth * track.codedHeight;
+  const least = perPixel * frames * track.codedWidth * track.codedHeight;
   return until > from ? Math.max(bytes * 8, least) / (until - from) : 0;
 }
 
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
+const MAX_RETRIES = 2; // Cada intento por no pasar del tamaño máximo tarda lo mismo que convertir.
+
+/** Cómo dejar el video en `settings.max` MB: { bitrate, audio, resound, side, bytes }. Falla si no cabe ni con la menor resolución. */
+export async function planVideo(file, settings, signal) {
+  const input = openInput(file);
+  const soundInput = settings.soundtrack && !settings.mute ? openInput(settings.soundtrack.file) : null;
+  try {
+    const { video, audio } = CONTAINERS[settings.container] ?? CONTAINERS.mp4;
+    const track = await opaqueVideoTrack(input);
+    const bestVideo = await getFirstEncodableVideoCodec(video);
+    if (!bestVideo || !(await track.canDecode())) throw new UserError(t.cannotConvertVideo);
+    const sound = settings.mute ? null : await (soundInput ?? input).getPrimaryAudioTrack();
+    const bestAudio = await getFirstEncodableAudioCodec(audio);
+    const recodesSound = sound && bestAudio && (await sound.canDecode());
+    const kept = recodesSound || audio.includes(await sound?.getCodec()); // Si no se puede leer ni copiar, el resultado va sin sonido.
+    const rate = kept ? (await sound.computePacketStats(300)).averageBitrate : 0;
+    const seconds = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
+    // Leer un archivo entero para medirlo tardaría: sin recorte, basta con su peso. H.264 necesita más que HEVC, VP9 o AV1.
+    const source = (settings.trim && (await trimBitrate(track, settings.trim, signal, 0))) || (file.size * 8) / seconds;
+    const plan = fitVideo({
+      max: settings.max,
+      seconds,
+      width: track.displayWidth,
+      height: track.displayHeight,
+      fps: (await track.computePacketStats(120)).averagePacketRate || 30,
+      source: source * (bestVideo === "avc" && (await track.getCodec()) !== "avc" ? 1.5 : 1),
+      sound: rate,
+      copiesSound: !recodesSound || ((await sound.getCodec()) === audio[0] && !settings.normalize && !settings.fadeIn && !settings.fadeOut),
+      sounds: !recodesSound ? [] : bestAudio === "aac" ? [128_000, 96_000] : [128_000, 96_000, 64_000], // Los navegadores no codifican AAC por debajo de 96
+      limit: settings.height || undefined,
+    });
+    if (!plan.side) throw new UserError(t.maxTooSmall(settings.max, plan.longest >= 1 && formatDuration(plan.longest)));
+    return plan;
+  } finally {
+    input.dispose();
+    soundInput?.dispose();
+  }
+}
 
 export async function convertVideo(file, settings, { onProgress = () => {}, onWarning = () => {}, signal } = {}) {
   const input = openInput(file);
   const soundInput = settings.soundtrack && !settings.mute ? openInput(settings.soundtrack.file) : null;
   try {
     const container = CONTAINERS[settings.container] ?? CONTAINERS.mp4;
+    const plan = settings.plan ?? (exceeds(file, settings.max) ? await planVideo(file, settings, signal) : null);
     const track = await opaqueVideoTrack(input);
     // Mediabunny gira antes de redimensionar: el tamaño final se calcula sobre la imagen ya girada.
     const rotate = settings.rotate || 0;
@@ -301,7 +339,8 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const sourceWidth = turned ? track.displayHeight : track.displayWidth;
     const sourceHeight = turned ? track.displayWidth : track.displayHeight;
     const shortSide = Math.min(sourceWidth, sourceHeight); // "1080p" de un video vertical es 1080 de ancho
-    const scale = settings.height && settings.height < shortSide ? settings.height / shortSide : 1;
+    const side = plan?.side ?? settings.height;
+    const scale = side && side < shortSide ? side / shortSide : 1;
 
     // "Igual" con un códec que el contenedor admite: se copia sin recodificar, y sin pérdida.
     // Salvo de WebM o MKV a MP4: VP9, AV1 y Opus caben en un MP4, pero muchos equipos no los abren ahí. Si el navegador no puede recodificarlos, se copian igual.
@@ -310,7 +349,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const videoCodec = await track.getCodec();
     const recodes = async () => (await track.canDecode()) && canEncodeVideo(bestVideo, { width: even(sourceWidth), height: even(sourceHeight) });
     const keeps = !strict || !bestVideo || ["avc", "hevc", bestVideo].includes(videoCodec) || !(await recodes());
-    const copies = scale === 1 && !QUALITIES[settings.quality] && container.video.includes(videoCodec) && keeps;
+    const copies = !plan && scale === 1 && !QUALITIES[settings.quality] && container.video.includes(videoCodec) && keeps;
     // Copiar empieza en un fotograma completo, anterior al corte: lo que el usuario quitó quedaría dentro del archivo.
     const cutsStart = copies && settings.trim?.start > (await track.getFirstTimestamp());
     const copy = copies && !(cutsStart && bestVideo && (await recodes()));
@@ -320,7 +359,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const soundCodec = await sound?.getCodec();
     const bestAudio = await getFirstEncodableAudioCodec(container.audio);
     // El preferido del formato se copia siempre, aunque la imagen se recodifique: no todos los navegadores saben codificar AAC.
-    const copyAudio = container.audio.includes(soundCodec) && (!bestAudio || soundCodec === container.audio[0] || (copy && !strict) || !(await sound.canDecode()));
+    const copyAudio = !plan?.resound && container.audio.includes(soundCodec) && (!bestAudio || soundCodec === container.audio[0] || (copy && !strict) || !(await sound.canDecode()));
     if (soundInput && !sound) throw new UserError(t.noAudioTrack);
     let total = settings.trim ? settings.trim.end - settings.trim.start : await input.computeDuration();
     let soundTrim = settings.trim;
@@ -332,11 +371,12 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     }
     const video = copy ? {} : { codec: bestVideo, forceTranscode: true };
     const trim = settings.trim ? { trim: settings.trim } : {};
+    const soundQuality = plan?.resound ? { quality: new Quality({ bitrate: plan.resound }) } : {};
     let audio = {};
     let start = 0;
     let soundUnchanged = false;
     if (settings.mute) audio = { discard: true };
-    else if (!copyAudio && bestAudio) audio = { codec: bestAudio };
+    else if (!copyAudio && bestAudio) audio = { codec: bestAudio, ...soundQuality, ...(plan?.resound && { forceTranscode: true }) };
     if (sound && (settings.normalize || settings.fadeIn > 0 || settings.fadeOut > 0)) {
       if (bestAudio && (await sound.canDecode())) {
         // Los fundidos terminan donde acaba el sonido, que puede durar menos que la imagen.
@@ -347,7 +387,7 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
         if (settings.normalize) start = 30;
         if (gain !== 1 || settings.fadeIn > 0 || settings.fadeOut > 0) {
           const fade = { fadeIn: settings.fadeIn, fadeOut: settings.fadeOut, duration };
-          audio = { codec: bestAudio, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
+          audio = { codec: bestAudio, ...soundQuality, forceTranscode: true, process: (sample) => applyGain(sample, gain, fade) };
         }
       } else soundUnchanged = true;
     }
@@ -358,7 +398,8 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
     const width = copy ? sourceWidth : even(sourceWidth * scale);
     const height = copy ? sourceHeight : even(sourceHeight * scale);
     if (width !== sourceWidth || height !== sourceHeight) Object.assign(video, { width, height, fit: "fill" });
-    if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
+    if (plan) video.quality = new Quality({ bitrate: plan.bitrate });
+    else if (QUALITIES[settings.quality]) video.quality = QUALITIES[settings.quality];
     else if (cutsStart && !copy) {
       // Se recodifica solo para quitar el inicio: con la tasa que elige Mediabunny, el fragmento podía pesar más que el video entero.
       const bitrate = await trimBitrate(track, settings.trim, signal);
@@ -369,7 +410,14 @@ export async function convertVideo(file, settings, { onProgress = () => {}, onWa
 
     const format = container.format(file.size);
     const soundtrack = soundInput && { input: soundInput, trim: soundTrim };
-    const { blob, discarded } = await runConversion({ input, format, video, audio, soundtrack, ...trim }, container.mime, { onProgress, signal, start }, t.converting);
+    const { blob, discarded } = await runConversion({ input, format, video, audio, soundtrack, ...trim }, container.mime, { onProgress, signal, start }, plan?.retries ? t.adjustingSize : t.converting);
+    if (settings.max && blob.size > settings.max * MB) {
+      if ((plan?.retries ?? 0) < MAX_RETRIES && bestVideo) {
+        const next = plan ? tighten(plan, { max: settings.max, seconds: total, bytes: blob.size }) : { ...(await planVideo(file, settings, signal)), retries: 1 };
+        return await convertVideo(file, { ...settings, plan: next }, { onProgress, onWarning, signal });
+      }
+      onWarning(t.overMax(settings.max, formatBytes(blob.size)));
+    }
     if (discarded.some(({ track: lost, reason }) => lost.isAudioTrack() && reason !== "discarded_by_user")) onWarning(t.audioDropped);
     else {
       if (soundUnchanged) onWarning(t.soundUnchanged);
@@ -397,7 +445,7 @@ export async function estimateVideoBytes(file, settings, duration, signal) {
   let bytes = 0;
   for (const place of [0.1, 0.5, 0.9]) {
     const from = start + place * (end - start - span);
-    const sample = { ...settings, soundtrack: null, normalize: false, fadeIn: 0, fadeOut: 0, trim: { start: from, end: from + span } };
+    const sample = { ...settings, max: 0, soundtrack: null, normalize: false, fadeIn: 0, fadeOut: 0, trim: { start: from, end: from + span } };
     bytes += (await convertVideo(file, sample, { signal })).blob.size;
   }
   return (bytes / (3 * span)) * (end - start);

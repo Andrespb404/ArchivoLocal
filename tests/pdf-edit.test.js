@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { zlibSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, pagesFromImages, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
 import { BASELINE, fitsStandardFont, inkBox } from "../src/scripts/marks.js";
 import { t } from "../src/scripts/messages.js";
 import { pageOrder } from "../src/scripts/ranges.js";
@@ -282,6 +282,22 @@ test("una página quitada no queda escondida en el archivo", async () => {
   assert.doesNotMatch(second, /-uno/);
   for (const content of [second, await everythingIn(both.blob)]) {
     for (const expected of ["SECRETO-imagen", "SECRETO-texto", "SECRETO-campo"]) assert.ok(content.includes(expected), expected);
+  }
+});
+
+// JPG de 40 × 20 sin datos: pdf-lib solo lee su tamaño.
+const JPG = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 20, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9])]);
+
+test("al censurar, el PDF nuevo solo tiene una imagen por página, en orden y con su tamaño", async () => {
+  const { blob, name } = await pagesFromImages("extracto.pdf", [{ jpg: JPG, width: 100, height: 500 }, { jpg: JPG, width: 300, height: 200 }]);
+  assert.equal(name, `extracto-${t.redactedSuffix}.pdf`);
+  const doc = await PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false });
+  assert.deepEqual(doc.getPages().map((page) => page.getSize()), [{ width: 100, height: 500 }, { width: 300, height: 200 }]);
+  assert.equal(doc.getTitle(), undefined);
+  for (const { node } of doc.getPages()) {
+    assert.equal(node.Annots()?.size() ?? 0, 0);
+    assert.equal(node.Resources().get(PDFName.of("Font"))?.keys().length ?? 0, 0);
+    assert.equal(node.Resources().get(PDFName.of("XObject")).keys().length, 1);
   }
 });
 

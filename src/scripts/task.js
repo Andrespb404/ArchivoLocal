@@ -1,8 +1,9 @@
 // Qué hace la página de una tarea ("Comprimir video") con los ajustes de este momento. Sin DOM, para probarlo con node --test.
+import { exceeds } from "./fit.js";
 import { t } from "./messages.js";
 
 /** Con calidad "Igual" y un tamaño que no baja, el video se copia: no hay nada que comprimir. */
-export const compresses = ({ meta }, { quality, height }) => quality !== "same" || (height > 0 && height < Math.min(meta.width, meta.height));
+export const compresses = ({ file, meta }, { quality, height, max }) => quality !== "same" || (height > 0 && height < Math.min(meta.width, meta.height)) || exceeds(file, max);
 
 /** ¿El video saldría casi igual que el original? Solo podrían cambiar los sonidos que el formato no copia. */
 export const staysSame = (item, settings) =>
@@ -13,7 +14,7 @@ export const shrinks = (bytes, original) => bytes < original * 0.95;
 
 const DOES = {
   // `sizeOf` da el peso medido de un video, si ya se midió.
-  compress: (items, settings, sizeOf) => items.every((item) => compresses(item, settings) && (!sizeOf?.(item) || shrinks(sizeOf(item), item.file.size))),
+  compress: (items, settings, sizeOf) => items.every((item) => compresses(item, settings) && (!sizeOf?.(item) || exceeds(item.file, settings.max) || shrinks(sizeOf(item), item.file.size))),
   trim: (items) => items.every((item) => item.trim),
   mute: (items, { mute }) => mute,
   rotate: (items, { rotate }) => rotate !== 0,
@@ -24,7 +25,7 @@ const DOES = {
 export const doesTask = (task, items, settings, sizeOf) => Boolean(DOES[task]?.(items, settings, sizeOf));
 
 /** Funciones que esta conversión usa de verdad, con los nombres de src/data/steps.js. */
-export function usedFeatures(items, { join, speed = 1, semitones = 0, normalize, fadeIn, fadeOut, mute, rotate, soundtrack }) {
+export function usedFeatures(items, { join, speed = 1, semitones = 0, normalize, fadeIn, fadeOut, mute, rotate, soundtrack, max }) {
   const used = {
     trim: items.some((item) => item.trim),
     join,
@@ -35,6 +36,7 @@ export function usedFeatures(items, { join, speed = 1, semitones = 0, normalize,
     mute,
     rotate,
     soundtrack,
+    size: items.some(({ file }) => exceeds(file, max)),
   };
   return Object.keys(used).filter((name) => used[name]);
 }

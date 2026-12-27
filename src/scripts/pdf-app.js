@@ -11,6 +11,7 @@ import {
   organizePdf,
   pdfToImages,
   protectPdf,
+  redactPdf,
   renderPage,
   splitPdf,
   stampPdf,
@@ -20,7 +21,7 @@ import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { toolLink } from "./handoff.js";
 import { imageForPdf } from "./open-image.js";
-import { hasMarks, marksOf, marksToStamp, showMarks, startMarks } from "./pdf-marks.js";
+import { boxesOf, hasMarks, marksOf, marksToStamp, showMarks, startMarks } from "./pdf-marks.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, moveItemUp, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
 import { $, UserError, animateRowOut, bindFilePicker, pickable, resetControls, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
@@ -36,11 +37,14 @@ const MODES = {
   compress: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   number: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   sign: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
+  redact: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   protect: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   unlock: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
 };
 // Modos con su propio panel de opciones (id `${modo}Options`).
-const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "protect", "unlock"];
+const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "redact", "protect", "unlock"];
+// Modos en los que se pone algo sobre la página, y si un archivo ya lo tiene.
+const ON_PAGE = { sign: hasMarks, redact: (item) => boxesOf(item).length > 0 };
 
 const tool = document.querySelector(".converter");
 const modeRadios = [...document.querySelectorAll('input[name="pdfMode"]')];
@@ -226,13 +230,13 @@ function updateState() {
   $("menuDrop").disabled = $("btnAddMore").hidden = running && mode().ordered; // Agregar uno ahora anularía el resultado.
 
   const currentModeName = currentMode();
-  const signing = currentModeName === "sign";
+  const onPage = Boolean(ON_PAGE[currentModeName]);
   syncView();
   syncMarks();
   if (tool.dataset.mode !== currentModeName) {
     tool.dataset.mode = currentModeName;
-    // Para firmar, en una columna, la página va antes que las opciones: es lo que se está editando.
-    tool.querySelector(".side")[signing ? "before" : "after"]($("pdfEditor"));
+    // Para firmar o censurar, en una columna, la página va antes que las opciones: es lo que se está editando.
+    tool.querySelector(".side")[onPage ? "before" : "after"]($("pdfEditor"));
   }
   $("pdfEditor").hidden = !view || state !== "queue" || (running && editing);
   $("pagesPanel").hidden = !pageGrid.children.length;
@@ -271,13 +275,13 @@ function updateState() {
     (currentModeName === "protect" && (!password.value || password.value !== passwordRepeat.value)) ||
     (currentModeName === "number" && (!numberStart.value || !numberStart.checkValidity()));
   const unmarked = findUnmarked();
-  const waits = (signing || mode().ordered) && counts.analyzing > 0; // Uno sin revisar todavía no tiene firma, y quedaría fuera de la unión.
+  const waits = (onPage || mode().ordered) && counts.analyzing > 0; // Uno sin revisar todavía no tiene nada puesto, y quedaría fuera de la unión.
   btnConvert.disabled = counts.pending === 0 || waits || needsTwo || Boolean(badRanges) || badOptions;
   let action = t.pdfActions[shownMode()];
   if (currentModeName === "to-images") action = t.convertTo(1, imageFormatRadios.find((radio) => radio.checked).value.toUpperCase());
   // Uno con contraseña o dañado no entra: el botón lo dice antes de crear el archivo.
   else if (mode().ordered && counts.error) action = (currentModeName === "merge" ? t.joinMany : t.imagesSome)(counts.pending, counts.pending + counts.error);
-  setText(btnConvert, waits ? t.analyzing : needsTwo ? t.needTwo : unmarked ? t.needMarks : signing && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
+  setText(btnConvert, waits ? t.analyzing : needsTwo ? t.needTwo : unmarked ? t.needMarks[currentModeName] : currentModeName === "sign" && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
   if (preset) {
     setText($("taskTitle"), t.pdfActions[shownMode()]);
     setText($("taskLead"), `${t.pdfDrop[shownMode()].hint}.`);
@@ -296,7 +300,7 @@ function updateState() {
 
   // Al unir no hace falta: todos terminan en el mismo archivo.
   $("queueHint").hidden = items.length < 2 || state !== "queue" || running || mode().ordered;
-  setText($("queueHint"), unmarked ? t.marksMissing(unmarked.file.name) : currentModeName === "organize" ? t.pdfOrganizeHint : t.pdfSeveralHint);
+  setText($("queueHint"), unmarked ? t.marksMissing[currentModeName](unmarked.file.name) : currentModeName === "organize" ? t.pdfOrganizeHint : t.pdfSeveralHint);
 
   let title = t.files;
   if (state === "done") title = combined && counts.error ? t.partReady(counts.error) : counts.done === 1 || combined ? t.oneReady : t.manyReady(counts.done);
@@ -433,7 +437,7 @@ function isArranged(item) {
   const pages = arrangement(item);
   return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
 }
-/** Resultados con los que se siguió, firmas, textos y cambios de páginas que todavía no están en ningún PDF guardado. */
+/** Resultados con los que se siguió, firmas, textos, recuadros y cambios de páginas que todavía no están en ningún PDF guardado. */
 const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => {
   const done = item.status === STATUS.DONE;
   if (undelivered.has(item.file) && (!done || item.result?.partial)) return true;
@@ -467,14 +471,16 @@ function syncView() {
   editing = canEdit;
 }
 
-/** Al firmar, el primer PDF que todavía no tiene nada puesto. */
-const findUnmarked = () => currentMode() === "sign" && items.find((item) => item.status === STATUS.PENDING && !hasMarks(item));
+/** Al firmar o censurar, el primer PDF que todavía no tiene nada puesto. */
+const findUnmarked = () => ON_PAGE[currentMode()] && items.find((item) => item.status === STATUS.PENDING && !ON_PAGE[currentMode()](item));
 
-/** Las firmas y los textos solo se ven al firmar, y sobre la página que ya está dibujada. */
+/** Lo puesto solo se ve al firmar o censurar, y sobre la página que ya está dibujada. */
 function syncMarks() {
-  const ready = currentMode() === "sign" && view?.pdf && !view.item.meta.encrypted && view.shown === view.page && previewStage.querySelector("canvas");
-  showMarks(ready ? { item: view.item, page: view.page, stage: previewStage, label: t.pageOf(view.page, view.item.meta.pages) } : null);
-  $("pdfEditor").inert = currentMode() === "sign" && Boolean(converting);
+  const onPage = Boolean(ON_PAGE[currentMode()]);
+  // En un PDF ya hecho, lo que se ponga no llegaría a su resultado.
+  const ready = onPage && view?.pdf && view.item.status !== STATUS.DONE && !view.item.meta.encrypted && view.shown === view.page && previewStage.querySelector("canvas");
+  showMarks(ready ? { item: view.item, page: view.page, stage: previewStage, covering: currentMode() === "redact", label: t.pageOf(view.page, view.item.meta.pages) } : null);
+  $("pdfEditor").inert = onPage && Boolean(converting);
 }
 
 function closeView() {
@@ -616,14 +622,15 @@ async function paintPage(state) {
       if (!state.closed && page === state.page) {
         showMarks(null);
         swapPage(canvas);
+        state.shown = page;
       }
     } catch (err) {
       if (!state.closed) {
         console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
         showNoPreview();
       }
+      state.shown = page;
     }
-    state.shown = page;
   }
   state.painting = false;
   if (!state.closed) syncMarks();
@@ -780,11 +787,20 @@ const stampsOf = (item) =>
     return { width, height };
   });
 
-/** El archivo como entra en la conversión. Un PDF, con sus firmas y textos: también van en lo que sale de las demás herramientas. */
-async function sourceOf(item) {
-  if (!hasMarks(item)) return item.meta.source ?? item.file;
-  const { blob } = await stampPdf(item.file, { marks: await stampsOf(item) });
-  return new File([blob], item.file.name, { type: "application/pdf" });
+const asPdf = (item, { blob }) => new File([blob], item.file.name, { type: "application/pdf" });
+
+/** El PDF con sus firmas y textos y, después, con lo tapado ya borrado: así tampoco queda lo escrito debajo de un recuadro. null si no tiene nada puesto. */
+async function editedPdf(item, report) {
+  const stamped = hasMarks(item) ? await stampPdf(item.file, { marks: await stampsOf(item) }, report) : null;
+  if (!ON_PAGE.redact(item)) return stamped;
+  const redacted = await redactPdf(stamped ? asPdf(item, stamped) : item.file, { boxes: boxesOf(item) }, report);
+  return { ...redacted, note: stamped?.note };
+}
+
+/** El archivo como entra en la conversión. Lo puesto sobre un PDF también va en lo que sale de las demás herramientas. */
+async function sourceOf(item, report) {
+  const edited = await editedPdf(item, report);
+  return edited ? asPdf(item, edited) : (item.meta.source ?? item.file);
 }
 
 async function perFile(name, signal) {
@@ -803,14 +819,14 @@ async function perFile(name, signal) {
         },
       };
       let outputs;
-      const file = name === "sign" ? item.file : await sourceOf(item);
+      const file = ON_PAGE[name] ? null : await sourceOf(item, report);
       const arranged = name === "organize" && organizePages(item, settings);
       if (arranged && arranged.some(({ rotate }) => rotate)) countStep("use", "rotate");
       // Con solo una parte de las páginas, descargar el resultado no guarda el documento.
       const partial = arranged ? new Set(arranged.map(({ page }) => page)).size < item.meta.pages : name === "split" || name === "to-images";
-      if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
+      if (ON_PAGE[name]) outputs = [await editedPdf(item, report)];
+      else if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
       else if (name === "organize") outputs = [await organizePdf(file, { pages: arranged }, report)];
-      else if (name === "sign") outputs = [await stampPdf(file, { marks: await stampsOf(item) }, report)];
       else if (SINGLE_OUTPUT[name]) outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
       else {
         const ranges = pagesFrom(parseRanges, settings.ranges, item);
@@ -824,7 +840,7 @@ async function perFile(name, signal) {
     },
     {
       signal,
-      ready: (item) => name !== "sign" || hasMarks(item), // Uno agregado mientras se guarda no debe salir sin firmar.
+      ready: ON_PAGE[name] ?? (() => true), // Uno agregado mientras se guarda no debe salir sin firmar o sin censurar.
       onChange: (item) => {
         if (item.status === STATUS.ERROR) countError("fail", item.error);
         updateRow(item);
@@ -855,7 +871,7 @@ async function combine(name, signal) {
     const files = [];
     for (const item of pending) {
       currentIndex = files.length;
-      files.push(await sourceOf(item));
+      files.push(await sourceOf(item, { signal }));
     }
     const blob = name === "merge" ? await mergePdfs(files, report) : await imagesToPdf(files, { size: $("pdfPageSize").value }, report);
     pending.forEach((item) => Object.assign(item, { status: STATUS.DONE, progress: 100 }));
@@ -872,10 +888,14 @@ async function combine(name, signal) {
   }
 }
 
-/** Lleva a donde se firma: en pantallas angostas queda debajo de la página. */
+/** Lleva a donde se firma: en pantallas angostas queda debajo de la página. Los recuadros se dibujan en la página. */
 function goToMarks(item) {
   chosen = item;
   updateState();
+  if (currentMode() === "redact") {
+    $("pdfEditor").scrollIntoView({ block: "nearest" });
+    return $("btnBoxAdd").focus({ preventScroll: true });
+  }
   $("signOptions").scrollIntoView({ block: "center" });
   document.querySelector('[data-mark-kind][aria-pressed="true"]').focus({ preventScroll: true });
 }
@@ -953,13 +973,13 @@ function loadSettings() {
 
 /** Los archivos que no sirven para el nuevo modo se apartan, sin perderlos: un PDF no sirve para "imagen a PDF". */
 function changeMode() {
-  // Las firmas pasan a la otra herramienta; las páginas movidas o giradas, no.
+  // Las firmas y los recuadros pasan a la otra herramienta; las páginas movidas o giradas, no.
   const losesPages = changeMode.previous === "organize" && items.some((item) => item.status !== STATUS.DONE && isArranged(item));
   if ((hasUnsaved() && !confirm(t.confirmRestart)) || (losesPages && !confirm(t.confirmEdits))) {
     modeRadios.find((radio) => radio.value === changeMode.previous).checked = true;
     return;
   }
-  if (changeMode.previous === "sign" && mode().kind === "pdf" && items.some(hasMarks)) showToast(t.marksKept);
+  if (ON_PAGE[changeMode.previous] && mode().kind === "pdf" && items.some(ON_PAGE[changeMode.previous])) showToast(t.marksKept[changeMode.previous]);
   changeMode.previous = currentMode();
   const joined = combined;
   combined = null;
@@ -992,8 +1012,8 @@ function changeMode() {
   updateAllRows();
   updateState();
   if (newlyParked) showToast(t.filesParked(newlyParked));
-  // Al elegir firmar, la hoja se mueve encima de las herramientas, o el recuadro queda más abajo en el panel: se lleva la vista ahí.
-  if (currentMode() === "sign") $(matchMedia("(min-width: 1200px)").matches ? "signOptions" : "pdfEditor").scrollIntoView({ block: "nearest" });
+  // Al elegir firmar o censurar, la hoja se mueve encima de las herramientas, o las opciones quedan más abajo en el panel: se lleva la vista ahí.
+  if (ON_PAGE[currentMode()]) $(matchMedia("(min-width: 1200px)").matches ? `${currentMode()}Options` : "pdfEditor").scrollIntoView({ block: "nearest" });
 }
 
 queueList.addEventListener("click", (event) => {

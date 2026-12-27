@@ -9,6 +9,7 @@ const { preset, task } = $("optionsSection").dataset; // Vacíos en la página g
 const containerRadios = [...document.querySelectorAll('input[name="videoContainer"]')];
 const qualityRadios = [...document.querySelectorAll('input[name="videoQuality"]')];
 const heightSelect = $("videoHeight");
+const maxInput = $("videoMax"); // Tampoco se guarda: es el límite de un envío
 // Girar y los cambios del sonido no se guardan: son ediciones de un video, no preferencias.
 const rotateSelect = $("videoRotate");
 const muteCheckbox = $("videoMute");
@@ -81,13 +82,14 @@ for (const radio of qualityRadios) radio.addEventListener("change", () => (quali
 heightSelect?.addEventListener("change", () => videoSettings.restoreQuality());
 
 export const videoSettings = {
-  controls: [...containerRadios, ...qualityRadios, heightSelect, rotateSelect, muteCheckbox, ...soundEdits],
+  controls: [...containerRadios, ...qualityRadios, heightSelect, maxInput, rotateSelect, muteCheckbox, ...soundEdits],
 
   get() {
     return {
       container: checked(containerRadios),
-      quality: checked(qualityRadios),
+      quality: maxInput.value ? "same" : checked(qualityRadios), // Con un tamaño máximo, la calidad sale de él
       height: Number(heightSelect.value),
+      max: Number(maxInput.value),
       rotate: Number(rotateSelect.value),
       mute: muteCheckbox.checked,
       normalize: normalizeCheckbox.checked,
@@ -116,7 +118,8 @@ export const videoSettings = {
 
   save() {
     if (preset) return; // Lo elegido en la página de una conversión no es una preferencia para las demás.
-    const { container, quality, height } = this.get();
+    const { container, height } = this.get();
+    const quality = checked(qualityRadios);
     try {
       localStorage.setItem(STORE, JSON.stringify({ container, quality, height }));
     } catch (err) {
@@ -157,6 +160,9 @@ export const videoSettings = {
 
   sync() {
     for (const control of soundEdits) control.disabled = muteCheckbox.checked;
+    if (!maxInput.validity.valid) maxInput.value = maxInput.validity.badInput ? "" : maxInput.validity.rangeOverflow ? maxInput.max : maxInput.min;
+    for (const radio of qualityRadios) radio.disabled = Boolean(maxInput.value);
+    $("maxNote").hidden = !maxInput.value;
     $("btnSoundtrack").hidden = Boolean(soundtrack);
     $("soundtrackChosen").hidden = !soundtrack;
     setText($("soundtrackName"), soundtrack?.file.name ?? "");

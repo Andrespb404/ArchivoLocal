@@ -55,6 +55,45 @@ export async function inspectPdf(file) {
   }
 }
 
+/** Dibuja una página en un lienzo nuevo, tal como se ve en pantalla. Devuelve también su tamaño en puntos. */
+async function drawPage(pdf, number, dpi) {
+  const page = await pdf.getPage(number);
+  try {
+    const { width, height } = page.getViewport({ scale: 1 });
+    // El tope evita agotar la memoria con páginas enormes, como planos.
+    const viewport = page.getViewport({ scale: Math.min(dpi / POINTS_PER_INCH, MAX_CANVAS_SIDE / Math.max(width, height)) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; // JPG no tiene transparencia, y el fondo de un PDF se ve blanco.
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    // "print" evita requestAnimationFrame, que se detiene en pestañas ocultas y pausaría la conversión.
+    const intent = "print";
+    // Al imprimir cambian las notas, los campos y las capas que salen. En la imagen debe salir lo que se ve en pantalla, ni más ni menos.
+    const shown = new Set((await page.getAnnotations({ intent: "display" })).map(({ id }) => id));
+    for (const { id, annotationFlags } of await page.getAnnotations({ intent: "any" })) {
+      const noPrint = !shown.has(id) || Boolean(annotationFlags & (2 | 32)); // Los campos ocultos también vienen en la lista.
+      pdf.annotationStorage.setValue(id, { noPrint });
+    }
+    const layers = await pdf.getOptionalContentConfig({ intent });
+    for (const [id, { visible }] of await pdf.getOptionalContentConfig({ intent: "display" })) layers.setVisibility(id, visible, false);
+    await page.render({ canvas, canvasContext: context, viewport, background: "rgb(255,255,255)", intent, annotationMode: AnnotationMode.ENABLE_STORAGE, optionalContentConfigPromise: Promise.resolve(layers) }).promise;
+    return { canvas, width, height };
+  } finally {
+    page.cleanup();
+  }
+}
+
+/** El lienzo como archivo. Lo vacía: así libera la memoria sin esperar al recolector. */
+async function canvasToBlob(canvas, mime) {
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((result) => (result ? resolve(result) : reject(new RangeError("canvas"))), mime, 0.92);
+  });
+  canvas.width = 0;
+  return blob;
+}
+
 /** Las páginas pedidas, a JPG o PNG. Devuelve [{ name, blob }]. */
 export async function pdfToImages(file, { format, dpi, pages }, { onProgress = () => {}, signal } = {}) {
   const pdf = await openWithPdfJs(file);
@@ -65,30 +104,49 @@ export async function pdfToImages(file, { format, dpi, pages }, { onProgress = (
     for (const [index, number] of pages.entries()) {
       signal?.throwIfAborted();
       onProgress(Math.round((index / pages.length) * 100), t.renderingPage(index + 1, pages.length));
-      const page = await pdf.getPage(number);
-      const natural = page.getViewport({ scale: 1 });
-      // El tope evita agotar la memoria con páginas enormes, como planos.
-      const scale = Math.min(dpi / POINTS_PER_INCH, MAX_CANVAS_SIDE / Math.max(natural.width, natural.height));
-      const viewport = page.getViewport({ scale });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      const context = canvas.getContext("2d");
-      context.fillStyle = "#fff"; // JPG no tiene transparencia, y el fondo de un PDF se ve blanco.
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      // Al imprimir se omiten las notas y los campos que no son para papel, pero en la imagen debe salir lo que se ve en pantalla.
-      for (const { id } of await page.getAnnotations({ intent: "display" })) pdf.annotationStorage.setValue(id, { noPrint: false });
-      // "print" evita requestAnimationFrame, que se detiene en pestañas ocultas y pausaría la conversión.
-      await page.render({ canvas, canvasContext: context, viewport, background: "rgb(255,255,255)", intent: "print", annotationMode: AnnotationMode.ENABLE_STORAGE }).promise;
-      const blob = await new Promise((resolve, reject) => {
-        canvas.toBlob((result) => (result ? resolve(result) : reject(new RangeError("canvas"))), mime, 0.92);
-      });
-      page.cleanup();
-      canvas.width = 0; // Libera la memoria del lienzo sin esperar al recolector.
+      const blob = await canvasToBlob((await drawPage(pdf, number, dpi)).canvas, mime);
       const suffix = String(number).padStart(String(pdf.numPages).length, "0");
       images.push({ name: `${base}-${suffix}.${format}`, blob });
     }
     return images;
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw friendlyPdfError(err);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+const REDACT_DPI = 200; // Nítido al leer y al imprimir, y una hoja pesa menos de 1 MB.
+
+/** Una página en JPG con sus recuadros pintados de negro: lo que tapan ya no está en los píxeles. */
+async function drawCovered(pdf, number, boxes) {
+  const { canvas, width, height } = await drawPage(pdf, number, REDACT_DPI);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#000";
+  for (const box of boxes) {
+    // Hacia afuera, para que en el borde no asome un resto de letra.
+    const [left, top] = [Math.floor(box.x * canvas.width) - 1, Math.floor(box.y * canvas.height) - 1];
+    context.fillRect(left, top, Math.ceil((box.x + box.width) * canvas.width) + 1 - left, Math.ceil((box.y + box.height) * canvas.height) + 1 - top);
+  }
+  return { jpg: await canvasToBlob(canvas, "image/jpeg"), width, height };
+}
+
+/**
+ * Borra lo que tapan los recuadros: `boxes` es [{ page, x, y, width, height }], en fracciones de la página como se ve.
+ * Todas las páginas pasan a ser una imagen: un PDF comparte cosas entre páginas de tantas formas que copiar las demás podría traer algo de lo tapado.
+ */
+export async function redactPdf(file, { boxes }, { onProgress = () => {}, signal } = {}) {
+  const pdf = await openWithPdfJs(file);
+  const images = [];
+  try {
+    for (let number = 1; number <= pdf.numPages; number++) {
+      signal?.throwIfAborted();
+      onProgress(Math.round(((number - 1) / pdf.numPages) * 90), t.renderingPage(number, pdf.numPages));
+      images.push(await drawCovered(pdf, number, boxes.filter(({ page }) => page === number)));
+    }
+    onProgress(90, t.processing);
+    return await inWorker("pagesFromImages", [file.name, images], { signal });
   } catch (err) {
     if (signal?.aborted) throw err;
     throw friendlyPdfError(err);

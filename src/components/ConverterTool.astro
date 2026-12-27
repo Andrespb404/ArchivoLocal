@@ -17,7 +17,7 @@ import PdfOptions from './PdfOptions.astro';
 import PdfPages from './PdfPages.astro';
 import { ui } from '../i18n/ui.js';
 
-const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate } = Astro.props;
+const { lang, title, tool = 'audio', name, task, preset, quality, height, max, rotate } = Astro.props;
 ---
 
 <script is:inline src="/js/load-check.js"></script>
@@ -31,7 +31,7 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
   <div class="side">
     {tool === 'pdf' && !preset && <PdfModes lang={lang} />}
     {tool === 'audio' && <Options lang={lang} name={name} task={task} preset={preset} quality={quality} />}
-    {tool === 'video' && <VideoOptions lang={lang} name={name} task={task} preset={preset} quality={quality} height={height} rotate={rotate} />}
+    {tool === 'video' && <VideoOptions lang={lang} name={name} task={task} preset={preset} quality={quality} height={height} max={max} rotate={rotate} />}
     {tool === 'image' && <ImageOptions lang={lang} name={name} task={task} preset={preset} quality={quality} />}
     {tool === 'pdf' && <PdfOptions lang={lang} task={task} preset={preset} />}
     {
@@ -130,13 +130,13 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, rotate
       scroll-padding-block-start: 140px;
     }
 
-    /* Al firmar, la acción se queda abajo: mientras falta algo, lleva a donde se firma. */
-    .converter[data-mode='sign'] :global(#actions) {
+    /* Al firmar o censurar, la acción se queda abajo: mientras falta algo, lleva a donde se pone. */
+    .converter:is([data-mode='sign'], [data-mode='redact']) :global(#actions) {
       top: auto;
       bottom: 0;
     }
 
-    :global(html:has([data-mode='sign'])) {
+    :global(html:has(:is([data-mode='sign'], [data-mode='redact']))) {
       scroll-padding-block: 0 140px;
     }
   }

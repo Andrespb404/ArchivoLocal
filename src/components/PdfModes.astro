@@ -3,7 +3,7 @@ import { ui } from '../i18n/ui.js';
 
 const { lang = 'es', preset } = Astro.props;
 const text = ui[lang].pdfOptions;
-const modes = ['sign', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
+const modes = ['sign', 'redact', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
 ---
 
 <!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. En la página de una tarea van dentro de "Usar otra herramienta". -->
@@ -43,7 +43,7 @@ const modes = ['sign', 'to-images', 'from-images', 'merge', 'split', 'organize',
     font-weight: 600;
   }
 
-  /* La primera ocupa una fila, y las otras nueve, 3 × 3. Si un nombre ocupa dos líneas, todas las filas crecen igual. */
+  /* La primera ocupa dos columnas: su nombre es el más largo. Si un nombre ocupa dos líneas, todas las filas crecen igual. */
   .mode-grid {
     clear: both;
     display: grid;
@@ -58,7 +58,7 @@ const modes = ['sign', 'to-images', 'from-images', 'merge', 'split', 'organize',
   }
 
   label:first-child {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 
   .choice-box {

@@ -314,6 +314,20 @@ export async function stampPdf(file, { marks }) {
   }
 }
 
+/** Un PDF nuevo solo con estas imágenes, una por página: [{ jpg, width, height }], en puntos. No recibe el PDF original, así que nada suyo puede quedar dentro. */
+export async function pagesFromImages(name, images) {
+  try {
+    const output = await PDFDocument.create();
+    for (const { jpg, width, height } of images) {
+      const image = await output.embedJpg(await jpg.arrayBuffer());
+      output.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height });
+    }
+    return { name: `${baseName(name)}-${t.redactedSuffix}.pdf`, blob: pdfBlob(await output.save()) };
+  } catch (err) {
+    throw friendlyPdfError(err);
+  }
+}
+
 /** Pide la contraseña para abrir el PDF. El archivo se guarda tal cual: marcadores y formularios se conservan. */
 export async function protectPdf(file, { password }) {
   if (!password) throw new UserError(t.passwordMissing);
