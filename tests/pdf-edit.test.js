@@ -301,6 +301,144 @@ test("al censurar, el PDF nuevo solo tiene una imagen por página, en orden y co
   }
 });
 
+/** Un PDF de `total` páginas que comparten la misma lista de recursos. `contents` es lo que dibuja cada una. */
+async function sharedPdf(contents, fill) {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const add = (object) => context.register(context.obj(object));
+  const stream = (text, dict) => context.register(context.stream(text, dict));
+  const drawing = (text, dict) => stream(text, { Type: "XObject", Subtype: "Form", BBox: [0, 0, 9, 9], ...dict });
+  const shared = context.nextRef();
+  const pages = contents.map(() => doc.addPage([100, 500]));
+  pages.forEach(({ node }, index) => {
+    node.set(PDFName.of("Resources"), shared);
+    node.set(PDFName.of("Contents"), stream(contents[index]));
+  });
+  context.assign(shared, context.obj(fill({ doc, add, stream, drawing, shared, pages })));
+  return new File([await doc.save()], "x.pdf");
+}
+const note = (text) => PDFString.of(text);
+
+test("de una lista compartida solo queda lo que usa cada página, dibujo o fuente", async () => {
+  const pdf = await sharedPdf(["/Hoja Do /P1 gs /S1 sh /C1 cs /Span /M1 BDC EMC /A\u00f1o Do", "/Dos Do /P2 gs /S2 sh /C2 cs /Span /M2 BDC EMC"], ({ add, drawing, shared }) => ({
+    XObject: { Hoja: drawing("/Uno Do", { Resources: shared }), Uno: drawing("uso-dibujo"), Dos: drawing("SECRETO-dibujo"), "A\u00f1o": drawing("uso-raro"), "Otro#": drawing("SECRETO-raro") },
+    ExtGState: { P1: add({ uso: note("uso-estado") }), P2: add({ uso: note("SECRETO-estado") }) },
+    Shading: { S1: add({ uso: note("uso-degradado") }), S2: add({ uso: note("SECRETO-degradado") }) },
+    ColorSpace: { C1: ["Separation", "uso-color", "DeviceGray", null], C2: ["Separation", "SECRETO-color", "DeviceGray", null] },
+    Properties: { M1: add({ ActualText: note("uso-marca") }), M2: add({ ActualText: note("SECRETO-marca") }) },
+    Font: { F2: add({ Type: "Font", Subtype: "Type1", BaseFont: "SECRETO-fuente" }) },
+  }));
+  const [first, second] = await splitPdf(pdf, [[1], [2]]);
+  const content = await everythingIn(first.blob);
+  assert.doesNotMatch(content, /SECRETO/);
+  for (const kept of ["dibujo", "raro", "estado", "degradado", "color", "marca"]) assert.ok(content.includes(`uso-${kept}`), kept);
+  // Cada parte sale del mismo original: recortar la primera no le quita nada a la segunda.
+  const rest = await everythingIn(second.blob);
+  for (const kept of ["dibujo", "estado", "degradado", "color", "marca"]) assert.ok(rest.includes(`SECRETO-${kept}`), kept);
+  assert.doesNotMatch(rest, /uso-|SECRETO-(raro|fuente)/);
+});
+
+test("no se pierde lo que una página usa sin nombrarlo", async () => {
+  const type3 = (stream) => ({ Type: "Font", Subtype: "Type3", CharProcs: { a: stream("/EnLetra Do") } });
+  const pdf = await sharedPdf(["/Sin Do /Foto Do BT /T3 9 Tf (a) Tj ET", "/Sobra Do"], ({ add, stream, drawing, pages }) => {
+    pages[0].node.set(PDFName.of("Annots"), add([add({ Type: "Annot", Subtype: "Stamp", Rect: [0, 0, 9, 9], AP: { N: drawing("/EnNota Do") } })]));
+    return {
+      // Un dibujo, una letra o una nota sin recursos propios usan los de la página.
+      XObject: { Sin: drawing("/Hondo Do"), Hondo: drawing("uso-hondo"), EnLetra: drawing("uso-letra"), EnNota: drawing("uso-nota"), Sobra: drawing("sobra"), Foto: stream("0", { Type: "XObject", Subtype: "Image", ColorSpace: "Tinta" }) },
+      ColorSpace: { DefaultRGB: ["Separation", "uso-defecto", "DeviceGray", null], Tinta: ["Separation", "uso-tinta", "DeviceGray", null] },
+      Font: { T3: add(type3(stream)) },
+    };
+  });
+  const [{ blob }] = await splitPdf(pdf, [[1]]);
+  const content = await everythingIn(blob);
+  for (const kept of ["hondo", "letra", "nota", "defecto", "tinta"]) assert.ok(content.includes(`uso-${kept}`), kept);
+  assert.doesNotMatch(content, /sobra/);
+});
+
+test("un contenido cortado se lee hasta donde alcance, y uno ilegible conserva sus recursos", async (context) => {
+  const warn = context.mock.method(console, "warn", () => {});
+  const build = async (change) => {
+    const pdf = await sharedPdf(["", "/Dos Do"], ({ drawing }) => ({ XObject: { Uno: drawing("uso-uno"), Dos: drawing("SECRETO") } }));
+    const doc = await PDFDocument.load(await pdf.arrayBuffer());
+    const text = zlibSync(new TextEncoder().encode(`/Uno Do ${Array.from({ length: 300 }, (_, index) => `${index * 7919} 0 m `).join("")}`));
+    doc.getPage(0).node.set(PDFName.of("Contents"), doc.context.register(change(doc.context, text)));
+    const [{ blob }] = await splitPdf(new File([await doc.save()], "x.pdf"), [[1]]);
+    return everythingIn(blob);
+  };
+  const cut = await build((pdfContext, text) => PDFRawStream.of(pdfContext.obj({ Filter: "FlateDecode" }), text.slice(0, -40)));
+  assert.match(cut, /uso-uno/);
+  assert.doesNotMatch(cut, /SECRETO/);
+  assert.equal(warn.mock.callCount(), 0);
+  const unreadable = await build((pdfContext, text) => PDFRawStream.of(pdfContext.obj({ Filter: "FlateDecode", DecodeParms: { Predictor: 12 } }), text));
+  assert.match(unreadable, /uso-uno/);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test("los campos, notas y enlaces de una página no traen los de las que se quitaron", async () => {
+  const pdf = await sharedPdf(["", ""], ({ doc, add, drawing, pages: [first, second] }) => {
+    const set = (page, key, value) => page.node.set(PDFName.of(key), doc.context.obj(value));
+    const group = doc.context.nextRef();
+    const option = (page, state) => add({ Type: "Annot", Subtype: "Widget", Parent: group, P: page.ref, Rect: [0, 0, 9, 9], AS: "Off", AP: { N: { [state]: drawing(state), Off: drawing("no") } } });
+    const options = [option(first, "uso-opcion"), option(second, "SECRETO-opcion")];
+    doc.context.assign(group, doc.context.obj({ FT: "Btn", Ff: 49152, T: note("uso-grupo"), V: "SECRETO-valor", Opt: [note("SECRETO-lista")], Kids: options }));
+    const comment = add({ Type: "Annot", Subtype: "Text", Contents: note("SECRETO-nota"), Rect: [0, 0, 9, 9] });
+    const tag = add({ Type: "StructElem", ActualText: note("SECRETO-etiqueta") });
+    const article = add({ Type: "Thread", I: { Title: note("SECRETO-articulo") } });
+    const bead = add({ Type: "Bead", T: article });
+    const link = (action) => add({ Type: "Annot", Subtype: "Link", Rect: [0, 0, 9, 9], ...action });
+    const web = link({ A: { S: "URI", URI: note("https://uso-web.test") } });
+    const reply = add({ Type: "Annot", Subtype: "Text", Contents: note("uso-respuesta"), IRT: comment, Rect: [0, 0, 9, 9] });
+    set(first, "Annots", [options[0], reply, web, link({ Dest: [tag, "Fit"] }), link({ A: { S: "Hide", T: comment } }), link({ A: { S: "Thread", D: article, B: bead } }), link({ A: { S: "GoTo", D: [first.ref, "Fit"] } })]);
+    set(second, "Annots", [options[1], comment]);
+    set(first, "B", [bead]);
+    set(first, "PieceInfo", { Otro: note("SECRETO-programa") });
+    return {};
+  });
+  const [{ blob }] = await splitPdf(pdf, [[1]]);
+  const content = await everythingIn(blob);
+  assert.doesNotMatch(content, /SECRETO/);
+  // Sin el nombre del grupo, algunos visores no dibujan el botón.
+  for (const kept of ["opcion", "grupo", "respuesta", "web"]) assert.ok(content.includes(`uso-${kept}`), kept);
+  const links = (await PDFDocument.load(await blob.arrayBuffer())).getPage(0).node.Annots();
+  assert.equal(links.size(), 7);
+  assert.ok(links.lookup(6).lookup(PDFName.of("A")).has(PDFName.of("D"))); // El destino que sí es una página se queda.
+});
+
+test("un campo repartido entre páginas conserva lo que se ve en la que queda", async () => {
+  const pdf = await sharedPdf(["", ""], ({ doc, add, pages }) => {
+    const names = [[], []];
+    const field = (values, widgets) => {
+      const group = doc.context.nextRef();
+      const top = add({ T: note("persona") });
+      const kids = widgets.map((extra, index) => add({ Type: "Annot", Subtype: "Widget", Parent: group, P: pages[index].ref, Rect: [0, 0, 9, 9], ...extra }));
+      kids.forEach((kid, index) => names[index].push(kid));
+      doc.context.assign(group, doc.context.obj({ Parent: top, Kids: kids, ...values }));
+    };
+    field({ FT: "Tx", T: note("nombre"), V: note("Ana"), MaxLen: 8, Ff: 1 << 24 }, [{}, {}]);
+    field({ FT: "Ch", T: note("pais"), V: note("co"), Opt: [[note("co"), note("Colombia")]], Ff: 1 << 17 }, [{}, {}]);
+    const states = (state) => ({ AP: { N: { [state]: add({}), Off: add({}) } } });
+    field({ FT: "Btn", T: note("pago"), V: "uso", Ff: 1 << 15 }, [{ AS: "uso", ...states("uso") }, { AS: "Off", ...states("otra") }]);
+    field({ FT: "Btn", T: note("plan"), V: "SECRETO", Ff: 1 << 15 }, [{ AS: "Off", ...states("propia") }, { AS: "SECRETO", ...states("SECRETO") }]);
+    // Aquí no se ve; el valor solo se lee en la página que se quita.
+    for (const unseen of [{ F: 2 }, { F: 32 }, { Rect: [5, 5, 5, 5] }]) field({ FT: "Tx", V: note("SECRETO") }, [unseen, {}]);
+    pages.forEach(({ node }, index) => node.set(PDFName.of("Annots"), doc.context.obj(names[index])));
+    return {};
+  });
+  // Dos veces la misma página: la segunda parte sale de un original ya recortado.
+  for (const { blob } of await splitPdf(pdf, [[1], [1]])) {
+    assert.doesNotMatch(await everythingIn(blob), /SECRETO/);
+    const task = getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: 0 });
+    const fields = await (await (await task.promise).getPage(1)).getAnnotations(); // Lo que Firefox usa para dibujarlos.
+    await task.destroy();
+    assert.deepEqual(fields.slice(0, 4).map(({ fieldName }) => fieldName), ["persona.nombre", "persona.pais", "persona.pago", "persona.plan"]);
+    const [text, list, on, off] = fields;
+    assert.deepEqual([text.fieldValue, text.maxLen, text.comb], ["Ana", 8, true]);
+    assert.deepEqual([list.fieldValue, list.options.map(({ displayValue }) => displayValue)], [["co"], ["Colombia"]]);
+    assert.equal(on.fieldValue, on.buttonValue);
+    assert.notEqual(off.fieldValue, off.buttonValue);
+  }
+});
+
 test("si un dibujo usa las imágenes de la página, se conservan todas", async () => {
   const doc = await PDFDocument.create();
   const { context } = doc;
