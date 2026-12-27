@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { zlibSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, protectPdf, replacePages, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, pagesFromImages, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
 import { BASELINE, fitsStandardFont, inkBox } from "../src/scripts/marks.js";
 import { t } from "../src/scripts/messages.js";
 import { pageOrder } from "../src/scripts/ranges.js";
@@ -287,80 +287,18 @@ test("una página quitada no queda escondida en el archivo", async () => {
 
 // JPG de 40 × 20 sin datos: pdf-lib solo lee su tamaño.
 const JPG = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 20, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9])]);
-const asImage = (page) => ({ page, jpg: JPG, width: 200, height: 500 });
 
-test("al censurar, nada de esa página queda en el archivo y las demás conservan lo suyo", async () => {
-  const pdf = await linkedPdf();
-  const original = await everythingIn(pdf);
-  for (const secret of ["imagen", "texto", "campo", "marcador", "etiqueta"]) assert.ok(original.includes(`SECRETO-${secret}`), secret);
-  const { blob, name } = await replacePages(pdf, { images: [asImage(2)], total: 2 });
-  assert.equal(name, `enlazado-${t.redactedSuffix}.pdf`);
-  const content = await everythingIn(blob);
-  assert.doesNotMatch(content, /SECRETO/);
-  for (const expected of ["imagen-uno", "texto-uno", "campo-uno"]) assert.ok(content.includes(expected), expected);
-  const doc = await PDFDocument.load(await blob.arrayBuffer());
-  assert.deepEqual(doc.getPages().map((page) => page.getWidth()), [100, 200]);
-
-  // En el orden original, y sin abrir el PDF si todas van como imagen.
-  const all = await replacePages(new File(["no es un pdf"], "x.pdf"), { images: [asImage(1), { ...asImage(2), width: 300 }], total: 2 });
-  assert.deepEqual((await PDFDocument.load(await all.blob.arrayBuffer())).getPages().map((page) => page.getWidth()), [200, 300]);
-});
-
-test("al censurar, si otra página podría traer algo de lo tapado, no se copia ninguna", async (context) => {
-  context.mock.method(console, "warn", () => {});
-  const build = async (fill) => {
-    const doc = await PDFDocument.create();
-    const pages = [doc.addPage([100, 500]), doc.addPage([200, 500]), doc.addPage([200, 500])];
-    const stream = (text, dict) => doc.context.register(doc.context.stream(text, dict));
-    const drawing = (text) => stream(text, { Type: "XObject", Subtype: "Form", BBox: [0, 0, 9, 9] });
-    const set = (index, resources, contents) => {
-      pages[index].node.set(PDFName.of("Resources"), resources);
-      pages[index].node.set(PDFName.of("Contents"), contents);
-    };
-    fill({ doc, stream, drawing, set });
-    return replacePages(new File([await doc.save()], "x.pdf"), { images: [asImage(2)], total: 3 });
-  };
-  const font = (doc, name) => doc.context.obj({ Type: "Font", Subtype: "Type1", BaseFont: name });
-
-  // Dos mitades de un mismo dibujo: la otra página lo trae entero, aunque solo muestre su parte.
-  const halves = await build(({ doc, drawing, stream, set }) => {
-    const sheet = doc.context.obj({ XObject: { Hoja: drawing("SECRETO") } });
-    set(0, sheet, stream("1 0 0 1 -100 0 cm /Hoja Do"));
-    set(1, sheet, stream("/Hoja Do"));
-  });
-  assert.equal(halves, null);
-
-  // Un nombre que otra página usa para algo suyo: la lista compartida arrastraría el de la página censurada.
-  const sameName = await build(({ doc, drawing, stream, set }) => {
-    const shared = doc.context.register(doc.context.obj({ XObject: { Uno: drawing("uno"), Dos: drawing("SECRETO") } }));
-    set(0, shared, stream("/Uno Do"));
-    set(1, shared, stream("/Dos Do"));
-    set(2, doc.context.obj({ XObject: { Dos: drawing("propio") } }), stream("/Dos Do % tres"));
-  });
-  assert.equal(sameName, null);
-
-  // Un contenido que no se puede leer: no se sabe qué usa.
-  const unreadable = await build(({ doc, drawing, stream, set }) => {
-    const shared = doc.context.register(doc.context.obj({ XObject: { Uno: drawing("uno"), Dos: drawing("SECRETO") } }));
-    set(0, shared, stream("/Uno Do", { DecodeParms: { Predictor: 12 } }));
-    set(1, shared, stream("/Dos Do"));
-  });
-  assert.equal(unreadable, null);
-
-  // Una copia no guarda qué capas estaban ocultas: aparecerían.
-  const layers = await build(({ doc }) => doc.catalog.set(PDFName.of("OCProperties"), doc.context.obj({ OCGs: [] })));
-  assert.equal(layers, null);
-
-  // Separadas de verdad, sí se copian: sin la fuente que solo usaba la censurada, y sin contar el contenido vacío que comparten.
-  const apart = await build(({ doc, stream, set }) => {
-    const shared = doc.context.register(doc.context.obj({ Font: { F1: font(doc, "Helvetica"), F2: font(doc, "SECRETO-Bold") } }));
-    const save = stream("q");
-    set(0, shared, doc.context.obj([save, stream("BT /F1 12 Tf (hola) Tj ET Q")]));
-    set(1, shared, doc.context.obj([save, stream("BT /F2 12 Tf (SECRETO) Tj ET Q")]));
-  });
-  const content = await everythingIn(apart.blob);
-  assert.match(content, /hola/);
-  assert.doesNotMatch(content, /SECRETO/);
+test("al censurar, el PDF nuevo solo tiene una imagen por página, en orden y con su tamaño", async () => {
+  const { blob, name } = await pagesFromImages("extracto.pdf", [{ jpg: JPG, width: 100, height: 500 }, { jpg: JPG, width: 300, height: 200 }]);
+  assert.equal(name, `extracto-${t.redactedSuffix}.pdf`);
+  const doc = await PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false });
+  assert.deepEqual(doc.getPages().map((page) => page.getSize()), [{ width: 100, height: 500 }, { width: 300, height: 200 }]);
+  assert.equal(doc.getTitle(), undefined);
+  for (const { node } of doc.getPages()) {
+    assert.equal(node.Annots()?.size() ?? 0, 0);
+    assert.equal(node.Resources().get(PDFName.of("Font"))?.keys().length ?? 0, 0);
+    assert.equal(node.Resources().get(PDFName.of("XObject")).keys().length, 1);
+  }
 });
 
 test("si un dibujo usa las imágenes de la página, se conservan todas", async () => {

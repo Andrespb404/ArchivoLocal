@@ -21,7 +21,7 @@ import { unzlibSync } from "fflate";
 import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from "./exif.js";
 import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
 import { t } from "./messages.js";
-import { drawnBy, hideOtherPages, stripScripts } from "./pdf-clean.js";
+import { hideOtherPages, stripScripts } from "./pdf-clean.js";
 import { baseName } from "./ranges.js";
 import { UserError } from "./shared-ui.js";
 
@@ -57,10 +57,10 @@ async function openWithPdfLib(file) {
   }
 }
 
-async function copyPagesTo(output, source, indices, options) {
+async function copyPagesTo(output, source, indices) {
   // Antes de copiar: lo que se quite después ya estaría guardado en el archivo nuevo.
   for (const index of indices) stripScripts(source.getPage(index));
-  const restore = hideOtherPages(source, indices, options);
+  const restore = hideOtherPages(source, indices);
   const pages = await output.copyPages(source, indices).finally(restore); // Dividir reutiliza el original.
   for (const page of pages) output.addPage(page);
   return pages;
@@ -314,39 +314,15 @@ export async function stampPdf(file, { marks }) {
   }
 }
 
-const sameBytes = (a, b) => a.length === b.length && a.every((byte, index) => byte === b[index]);
-
-/** Copia estas páginas y comprueba que no traigan nada de lo que dibujan las `replaced`. */
-async function copyWithout(output, file, indices, replaced) {
-  const source = await openWithPdfLib(file);
-  if (source.getPageCount() !== indices.length + replaced.length) return false;
-  if (source.catalog.has(PDFName.of("OCProperties"))) return false; // Al copiar se pierde qué capas estaban ocultas, y aparecerían.
-  const secrets = drawnBy(source, replaced).map((stream) => stream.getContents());
-  await copyPagesTo(output, source, indices, { fonts: true });
-  // shortcut: un logo repetido en todas las páginas también cuenta. Para dejarlo pasar habría que saber qué parte de él se ve en cada una.
-  return !output.context.enumerateIndirectObjects().some(([, object]) => object instanceof PDFStream && secrets.some((secret) => sameBytes(secret, object.getContents())));
-}
-
-/**
- * Un PDF nuevo de `total` páginas con las censuradas como imagen: `images` es [{ page, jpg, width, height }] en orden, con lo tapado ya pintado.
- * Las demás se copian. Devuelve null si con ellas podría venir algo de lo censurado: entonces todas deben ir como imagen.
- */
-export async function replacePages(file, { images, total }) {
-  const output = await PDFDocument.create();
-  const replaced = images.map(({ page }) => page - 1);
-  const kept = Array.from({ length: total }, (_, index) => index).filter((index) => !replaced.includes(index));
+/** Un PDF nuevo solo con estas imágenes, una por página: [{ jpg, width, height }], en puntos. No recibe el PDF original, así que nada suyo puede quedar dentro. */
+export async function pagesFromImages(name, images) {
   try {
-    if (kept.length && !(await copyWithout(output, file, kept, replaced))) return null;
-  } catch (err) {
-    console.warn("No se pueden copiar las demás páginas: van como imagen.", err);
-    return null;
-  }
-  try {
-    for (const { page, jpg, width, height } of images) {
+    const output = await PDFDocument.create();
+    for (const { jpg, width, height } of images) {
       const image = await output.embedJpg(await jpg.arrayBuffer());
-      output.insertPage(page - 1, [width, height]).drawImage(image, { x: 0, y: 0, width, height });
+      output.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height });
     }
-    return { name: `${baseName(file.name)}-${t.redactedSuffix}.pdf`, blob: pdfBlob(await output.save(COMPACT)) };
+    return { name: `${baseName(name)}-${t.redactedSuffix}.pdf`, blob: pdfBlob(await output.save()) };
   } catch (err) {
     throw friendlyPdfError(err);
   }

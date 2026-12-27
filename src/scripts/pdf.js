@@ -129,31 +129,24 @@ async function drawCovered(pdf, number, boxes) {
     const [left, top] = [Math.floor(box.x * canvas.width) - 1, Math.floor(box.y * canvas.height) - 1];
     context.fillRect(left, top, Math.ceil((box.x + box.width) * canvas.width) + 1 - left, Math.ceil((box.y + box.height) * canvas.height) + 1 - top);
   }
-  return { page: number, jpg: await canvasToBlob(canvas, "image/jpeg"), width, height };
+  return { jpg: await canvasToBlob(canvas, "image/jpeg"), width, height };
 }
 
 /**
  * Borra lo que tapan los recuadros: `boxes` es [{ page, x, y, width, height }], en fracciones de la página como se ve.
- * Esas páginas pasan a ser una imagen; las demás se copian si no comparten nada con ellas. Devuelve { name, blob, note? }.
+ * Todas las páginas pasan a ser una imagen: un PDF comparte cosas entre páginas de tantas formas que copiar las demás podría traer algo de lo tapado.
  */
 export async function redactPdf(file, { boxes }, { onProgress = () => {}, signal } = {}) {
   const pdf = await openWithPdfJs(file);
-  const total = pdf.numPages;
-  const all = Array.from({ length: total }, (_, index) => index + 1);
-  const covered = all.filter((number) => boxes.some(({ page }) => page === number));
   const images = [];
-  const draw = async (numbers) => {
-    for (const [index, number] of numbers.entries()) {
+  try {
+    for (let number = 1; number <= pdf.numPages; number++) {
       signal?.throwIfAborted();
-      onProgress(Math.round((index / numbers.length) * 90), t.renderingPage(index + 1, numbers.length));
+      onProgress(Math.round(((number - 1) / pdf.numPages) * 90), t.renderingPage(number, pdf.numPages));
       images.push(await drawCovered(pdf, number, boxes.filter(({ page }) => page === number)));
     }
     onProgress(90, t.processing);
-    images.sort((a, b) => a.page - b.page);
-    return inWorker("replacePages", [file, { images, total }], { signal });
-  };
-  try {
-    return (await draw(covered)) ?? { ...(await draw(all.filter((number) => !covered.includes(number)))), note: t.allPagesImages };
+    return await inWorker("pagesFromImages", [file.name, images], { signal });
   } catch (err) {
     if (signal?.aborted) throw err;
     throw friendlyPdfError(err);

@@ -1260,9 +1260,9 @@ export const conversions = [
         'Vas a compartir un extracto o un contrato sin los números de cuenta ni las direcciones.',
         'Necesitas publicar un documento sin los nombres de otras personas.',
       ],
-      expect: 'Las páginas con recuadros quedan como imagen, así que su texto ya no se puede seleccionar. Las demás conservan el suyo, salvo que el PDF repita un logo o tenga capas: entonces todas pasan a ser imagen, para no dejar nada de lo tapado. El PDF pierde los marcadores y los campos para rellenar.',
+      expect: 'Todas las páginas quedan como imagen, también las que no tienen recuadros: así no queda nada de lo tapado en ninguna parte del archivo. El texto ya no se puede seleccionar, se pierden los enlaces, los marcadores y los campos para rellenar, y el PDF puede pesar más.',
       faq: [
-        { question: '¿Se puede recuperar lo que tapé?', answer: 'Del PDF nuevo, no. Un rectángulo negro dibujado en un editor común deja el texto debajo; aquí la página se vuelve a crear como imagen con el recuadro ya pintado. Tu archivo original no cambia: no compartas ese.' },
+        { question: '¿Se puede recuperar lo que tapé?', answer: 'Del PDF nuevo, no. Un rectángulo negro dibujado en un editor común deja el texto debajo; aquí el PDF se crea de nuevo con una imagen de cada página y los recuadros ya pintados. Tu archivo original no cambia: no compartas ese.' },
         { question: '¿Busca los datos por mí?', answer: 'No. Tapa cada dato en todas las páginas donde aparezca y revisa el PDF antes de enviarlo.' },
         { question: '¿Mi documento se sube a internet?', answer: 'No. Tu navegador hace todo el trabajo en tu equipo.' },
       ],
@@ -1278,9 +1278,9 @@ export const conversions = [
         'You are sharing a statement or a contract without account numbers or addresses.',
         'You need to publish a document without other people\'s names.',
       ],
-      expect: 'Pages with boxes become images, so their text can no longer be selected. The other pages keep theirs, unless the PDF repeats a logo or has layers: in that case every page becomes an image, so nothing you covered is left behind. The PDF loses its bookmarks and fillable fields.',
+      expect: 'Every page becomes an image, including the ones without boxes, so nothing you covered is left anywhere in the file. The text can no longer be selected, links, bookmarks and fillable fields are lost, and the PDF may be larger.',
       faq: [
-        { question: 'Can someone recover what I covered?', answer: 'Not from the new PDF. A black rectangle drawn in a regular editor leaves the text underneath; here the page is created again as an image with the box already painted on it. Your original file doesn\'t change, so don\'t share that one.' },
+        { question: 'Can someone recover what I covered?', answer: 'Not from the new PDF. A black rectangle drawn in a regular editor leaves the text underneath; here the PDF is created again from an image of each page, with the boxes already painted on. Your original file doesn\'t change, so don\'t share that one.' },
         { question: 'Does it find the data for me?', answer: 'No. Cover each detail on every page where it appears, and check the PDF before you send it.' },
         { question: 'Is my document uploaded?', answer: 'No. Your browser does all the work on your device.' },
       ],
