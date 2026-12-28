@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, decodePDFRawStream } from "@cantoo/pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { prepareField, saveValues } from "../src/scripts/form-values.js";
-import { drawFields } from "../src/scripts/pdf-edit.js";
+import { drawFields, unansweredFields } from "../src/scripts/pdf-edit.js";
 import { t } from "../src/scripts/messages.js";
 
 const NEED_APPEARANCES = PDFName.of("NeedAppearances");
@@ -125,7 +125,7 @@ async function fill(file, values) {
   const fields = await pdf.getFieldObjects();
   const entries = Object.entries(values).flatMap(([name, value]) => fields.get(name).filter(({ page }) => page >= 0).map(({ id }, index) => [id, { value: Array.isArray(value) ? value[index] : value }]));
   await pdf.loadingTask.destroy();
-  const { filled, written } = await saveValues(file, new Map(entries), opened);
+  const { filled, written } = await saveValues(file, new Map(entries), { open: opened, unanswered: (ids) => unansweredFields(file, ids) });
   const { blob, note } = await drawFields(filled, file, written);
   assert.equal(note, undefined);
   return PDFDocument.load(await blob.arrayBuffer());
@@ -178,6 +178,35 @@ test("lo que el formulario propone y se ve en pantalla también se guarda", asyn
   assert.equal(doc.getForm().getTextField("pais").getText(), "Colombia");
 });
 
+test("lo que ya venía escrito igual a la propuesta conserva su dibujo, y una pregunta sin dibujo, su opción marcada", async () => {
+  const file = await formWith((form, page) => {
+    form.createTextField("nombre").addToPage(page, NAME);
+    const total = form.createTextField("total");
+    total.setText("$1,500.00");
+    total.addToPage(page, { ...NAME, y: 250 });
+    total.updateAppearances(form.getDefaultFont());
+    const country = form.createDropdown("moneda");
+    country.setOptions(["COP", "Pesos (COP)"]);
+    country.select("Pesos (COP)");
+    country.addToPage(page, { ...NAME, y: 200 });
+    country.updateAppearances(form.getDefaultFont());
+    for (const [name, value] of [["total", "1500"], ["moneda", "COP"]]) for (const key of ["V", "DV"]) form.getField(name).acroField.dict.set(PDFName.of(key), PDFString.of(value));
+    const sex = form.createRadioGroup("sexo");
+    ["F", "M"].forEach((option, index) => sex.addOptionToPage(option, page, { x: 20 + index * 60, y: 150, width: 16, height: 16 }));
+    sex.select("M");
+    sex.acroField.dict.set(PDFName.of("DV"), sex.acroField.dict.get(PDFName.of("V")));
+    sex.acroField.dict.delete(PDFName.of("V"));
+    for (const widget of sex.acroField.getWidgets()) widget.dict.delete(PDFName.of("AP"));
+  });
+  const before = await PDFDocument.load(await file.arrayBuffer());
+  const doc = await fill(file, { nombre: "Ana" });
+  assert.equal(doc.getForm().getTextField("nombre").getText(), "Ana");
+  assert.equal(textIn(doc, "total"), "$1,500.00");
+  assert.equal(textIn(doc, "moneda"), "Pesos (COP)");
+  const states = (source) => fieldOf(source, "sexo").getWidgets().map((widget) => String(widget.getAppearanceState()));
+  assert.deepEqual(states(doc), states(before));
+});
+
 test("con una fuente recortada, lo escrito se dibuja con otra que tiene todas las letras", async () => {
   const file = await formWith((form, page) => {
     const field = form.createTextField("nombre");
@@ -204,12 +233,12 @@ test("una casilla que no trae dibujo queda marcada a la vista", async () => {
   assert.equal(doc.getForm().getCheckBox("acepto").isChecked(), true);
 });
 
-const listWith = (options) =>
+const listWith = (options, look = Tf) =>
   formWith((form, page) => {
     const field = form.createOptionList("plan");
     field.setOptions(options);
     field.addToPage(page, { ...NAME, height: 60 });
-    field.acroField.dict.set(DEFAULT_LOOK, PDFString.of(Tf));
+    field.acroField.dict.set(DEFAULT_LOOK, PDFString.of(look));
   });
 
 test("una lista con signos como el euro los muestra bien", async () => {
@@ -220,8 +249,10 @@ test("una lista con signos como el euro los muestra bien", async () => {
 
 test("en una lista larga se ve la opción elegida", async () => {
   const options = Array.from({ length: 20 }, (_, index) => `Opción € ${index + 1}`);
-  const doc = await fill(await listWith(options), { plan: options[17] });
-  assert.equal(textIn(doc, "plan").split("|")[0], options[17]);
+  for (const look of [Tf, "0 g /Helvetica 0 Tf"]) {
+    const doc = await fill(await listWith(options, look), { plan: options[17] });
+    assert.equal(textIn(doc, "plan").split("|")[0], options[17], look);
+  }
 });
 
 test("al volver a una página, un campo muestra lo recién escrito y una lista, la respuesta que no está entre sus opciones", () => {

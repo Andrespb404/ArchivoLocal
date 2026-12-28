@@ -230,7 +230,8 @@ export async function drawForm(pdf, number, { boxes, computed }) {
 /** Guarda lo escrito en los campos: `values` es un Map de su id a { value }. pdf.js lo agrega al final del archivo, sin tocar lo demás. Devuelve { name, blob, note? }. */
 export async function fillPdf(file, values, { signal } = {}) {
   try {
-    const { filled, written } = await saveValues(file, values, openWithPdfJs);
+    const unanswered = (ids) => inWorker("unansweredFields", [file, ids], { signal });
+    const { filled, written } = await saveValues(file, values, { open: openWithPdfJs, unanswered });
     return await inWorker("drawFields", [filled, file, written], { signal });
   } catch (err) {
     if (signal?.aborted) throw err;

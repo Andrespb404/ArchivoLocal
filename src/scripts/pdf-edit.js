@@ -8,6 +8,7 @@ import {
   PDFName,
   PDFNumber,
   PDFRawStream,
+  PDFRef,
   PDFStream,
   StandardFonts,
   concatTransformationMatrix,
@@ -275,6 +276,22 @@ function flattenUnder(page, area) {
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sx, 0, 0, sy, to.left - from.left * sx, to.bottom - from.bottom * sy), drawObject(drawn), popGraphicsState());
     page.node.removeAnnot(ref);
     if (annotation.get(PDFName.of("Subtype")) === PDFName.of("Widget")) dropField(doc, ref);
+  }
+}
+
+/** Cuáles de estos campos no tienen respuesta guardada. `ids`: como los nombra pdf.js, «12R» o «12R1». */
+export async function unansweredFields(file, ids) {
+  const isAnswered = (field) => field.get(PDFName.of("V")) !== undefined || (field.has(PDFName.of("Parent")) && isAnswered(field.lookup(PDFName.of("Parent"), PDFDict)));
+  try {
+    const { context } = await PDFDocument.load(await file.arrayBuffer(), { password: "", updateMetadata: false });
+    return ids.filter((id) => {
+      const [number, generation] = id.split("R").map(Number);
+      const field = context.lookup(PDFRef.of(number, generation));
+      return field instanceof PDFDict && !isAnswered(field);
+    });
+  } catch (err) {
+    console.error(err); // Lo escrito se guarda igual: solo queda sin guardar lo que el formulario proponía.
+    return [];
   }
 }
 

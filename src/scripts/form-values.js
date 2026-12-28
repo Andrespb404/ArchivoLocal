@@ -19,14 +19,18 @@ export function prepareField(field, { storage, boxes, computed }) {
 }
 
 /** Valores que el formulario propone y que pdf.js muestra como si ya estuvieran escritos: se guardan para que el archivo diga lo que se vio. */
-function proposedValues(fields) {
-  const proposed = fields.filter(({ hidden, value, defaultValue, numItems }) => !hidden && value && value !== "Off" && value === defaultValue && !(numItems > 1));
+async function proposedValues(fields, unanswered) {
+  // Un botón sin dibujo tiene exportValues en null: no se sabe qué opción es.
+  const proposed = fields.filter(({ hidden, value, defaultValue, numItems, exportValues }) => !hidden && value && value !== "Off" && value === defaultValue && !(numItems > 1) && exportValues !== null);
+  if (!proposed.length) return [];
+  // pdf.js no distingue una propuesta de una respuesta igual a ella. Esa ya está dibujada, quizá con formato ($1,500.00), y no se debe tocar.
+  const missing = new Set(await unanswered(proposed.map(({ id }) => id)));
   // Con `rotation`, pdf.js escribe el valor aunque le parezca que no cambió.
-  return proposed.map(({ id, type, value, exportValues, rotation }) => [id, { value: ["checkbox", "radiobutton"].includes(type) ? exportValues === value : value, rotation }]);
+  return proposed.filter(({ id }) => missing.has(id)).map(({ id, type, value, exportValues, rotation }) => [id, { value: ["checkbox", "radiobutton"].includes(type) ? exportValues === value : value, rotation }]);
 }
 
-/** Lo escrito en `values`, guardado en el PDF con pdf.js, que abre `open`. Devuelve también los ids de los campos guardados. */
-export async function saveValues(file, values, open) {
+/** Lo escrito en `values`, guardado en el PDF con pdf.js, que abre `open`. `unanswered(ids)` dice qué campos no tienen respuesta en el archivo. Devuelve también los ids de los campos guardados. */
+export async function saveValues(file, values, { open, unanswered }) {
   let pdf = await open(file);
   const write = async (entries) => {
     for (const [id, entry] of entries) pdf.annotationStorage.setValue(id, { ...entry });
@@ -34,7 +38,7 @@ export async function saveValues(file, values, open) {
   };
   try {
     const groups = [...((await pdf.getFieldObjects())?.values() ?? [])].map((group) => group.filter(({ page }) => page >= 0));
-    const all = new Map([...proposedValues(groups.flat()), ...values]);
+    const all = new Map([...(await proposedValues(groups.flat(), unanswered)), ...values]);
     // Al cambiar de una casilla a otra de la misma pregunta, pdf.js guarda solo la primera escritura, la que desmarca: la respuesta quedaría vacía. Se desmarca antes, aparte.
     const has = (value) => ({ id, type }) => type === "checkbox" && all.get(id)?.value === value;
     const cleared = groups.filter((group) => group.some(has(true))).flatMap((group) => group.filter(has(false)));

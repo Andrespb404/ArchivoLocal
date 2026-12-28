@@ -106,7 +106,7 @@ async function drawWidget(doc, font, field, widget) {
   const options = () => {
     const names = field.getOptions();
     const chosen = names.indexOf(lines[0]);
-    const room = widget.getRectangle().height / (font.heightAtSize(sizeIn(look)) * 1.2); // Con tamaño automático caben todas.
+    const room = widget.getRectangle().height / (font.heightAtSize(sizeIn(look) || 4) * 1.2); // Con tamaño automático, pdf-lib achica la letra hasta 4 puntos, más o menos.
     return isList && chosen + 1 > room ? names.slice(chosen) : names;
   };
   // pdf-lib no lee los campos con formato enriquecido y muestra la clave de una opción en vez de su nombre: se le da el texto ya leído.
