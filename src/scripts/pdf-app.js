@@ -3,6 +3,8 @@ import { formatBytes } from "./audio.js";
 import { t } from "./messages.js";
 import {
   compressPdf,
+  drawForm,
+  fillPdf,
   imagesToPdf,
   inspectPdf,
   mergePdfs,
@@ -21,6 +23,7 @@ import { countConversions, countError, countStep } from "./counter.js";
 import { createDownloads } from "./downloads.js";
 import { toolLink } from "./handoff.js";
 import { imageForPdf } from "./open-image.js";
+import { goToForm, hasValues, restoreValues, showForm, startFill, valuesOf } from "./pdf-fill.js";
 import { boxesOf, hasMarks, marksOf, marksToStamp, showMarks, startMarks } from "./pdf-marks.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, moveItemUp, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
@@ -38,13 +41,14 @@ const MODES = {
   number: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   sign: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   redact: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
+  fill: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   protect: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   unlock: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
 };
 // Modos con su propio panel de opciones (id `${modo}Options`).
-const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "redact", "protect", "unlock"];
+const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "redact", "fill", "protect", "unlock"];
 // Modos en los que se pone algo sobre la página, y si un archivo ya lo tiene.
-const ON_PAGE = { sign: hasMarks, redact: (item) => boxesOf(item).length > 0 };
+const ON_PAGE = { sign: hasMarks, redact: (item) => boxesOf(item).length > 0, fill: hasValues };
 
 const tool = document.querySelector(".converter");
 const modeRadios = [...document.querySelectorAll('input[name="pdfMode"]')];
@@ -76,6 +80,8 @@ const pagesLabel = $("pageGridLabel").textContent;
 const MAX_THUMBS = 500;
 // Lado mayor de la página a la vista: nítida en pantallas 2x, y unos 7 MB de memoria.
 const PREVIEW_PIXELS = 1600;
+// Al rellenar, la página ocupa todo el ancho, para poder leer los campos.
+const FORM_PIXELS = 2400;
 const ANY_ACCEPT = pickable($("fileInput").accept); // Sin archivos, sirve cualquiera: la herramienta se elige después.
 const queueList = $("queueList");
 const rowTemplate = $("queueRowTemplate");
@@ -96,7 +102,7 @@ let earlier = new Set(); // Los que ya estaban listos cuando empezó
 let combined = null; // Resultado único de "unir" e "imágenes a PDF": { blob, name, downloaded }
 let parked = []; // Archivos que no sirven para el modo actual: vuelven si el usuario regresa a uno que los admita.
 let chosen = null; // Archivo elegido con "Ver" cuando hay varios.
-let view = null; // Documento a la vista: { item, pdf, page, shown, observer, near, removed, closed, drawing, painting }
+let view = null; // Documento a la vista: { item, pdf, page, shown, asForm, form, observer, near, removed, closed, drawing, painting }
 let editing = false; // Organizar: las miniaturas del PDF a la vista se pueden mover, girar y quitar.
 let announceTimer = null;
 let dragged = null;
@@ -131,7 +137,7 @@ function rowMeta(item) {
     const size = before ? `${formatBytes(blob.size)} (${t.before(formatBytes(before))})` : formatBytes(blob.size);
     return [`${t.filesCreated(count)} · ${size}`, note].filter(Boolean).join(" · ");
   }
-  return [item.meta?.pages && t.pagesCount(item.meta.pages), item.meta?.encrypted && t.pdfLocked, size].filter(Boolean).join(" · ");
+  return [item.meta?.pages && t.pagesCount(item.meta.pages), item.meta?.encrypted && (item.meta.pages === null ? t.pdfLocked : t.pdfRestricted), size].filter(Boolean).join(" · ");
 }
 
 function createRow(item, order = 0) {
@@ -235,7 +241,7 @@ function updateState() {
   syncMarks();
   if (tool.dataset.mode !== currentModeName) {
     tool.dataset.mode = currentModeName;
-    // Para firmar o censurar, en una columna, la página va antes que las opciones: es lo que se está editando.
+    // Para firmar, censurar o rellenar, en una columna, la página va antes que las opciones: es lo que se está editando.
     tool.querySelector(".side")[onPage ? "before" : "after"]($("pdfEditor"));
   }
   $("pdfEditor").hidden = !view || state !== "queue" || (running && editing);
@@ -251,6 +257,7 @@ function updateState() {
   $("optionsSection").hidden = state !== "queue" || running || !items.some((item) => item.meta) || (!preset && (byThumbs || currentModeName === "merge"));
   for (const panel of OPTION_PANELS) $(`${panel}Options`).hidden = currentModeName !== panel;
   $("organizeOptions").hidden ||= byThumbs;
+  if (currentModeName === "fill") showFillOptions();
   rangesJoin.disabled = !rangesInput.value.trim(); // Todas las páginas en un solo PDF es el mismo archivo.
 
   btnConvert.hidden = running || !hasWork;
@@ -281,7 +288,7 @@ function updateState() {
   if (currentModeName === "to-images") action = t.convertTo(1, imageFormatRadios.find((radio) => radio.checked).value.toUpperCase());
   // Uno con contraseña o dañado no entra: el botón lo dice antes de crear el archivo.
   else if (mode().ordered && counts.error) action = (currentModeName === "merge" ? t.joinMany : t.imagesSome)(counts.pending, counts.pending + counts.error);
-  setText(btnConvert, waits ? t.analyzing : needsTwo ? t.needTwo : unmarked ? t.needMarks[currentModeName] : currentModeName === "sign" && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
+  setText(btnConvert, waits ? t.analyzing : needsTwo ? t.needTwo : unmarked ? t.needMarks[currentModeName] : ["sign", "fill"].includes(currentModeName) && counts.pending ? t.savePdf : counts.pending === 0 && counts.analyzing ? t.analyzing : action);
   if (preset) {
     setText($("taskTitle"), t.pdfActions[shownMode()]);
     setText($("taskLead"), `${t.pdfDrop[shownMode()].hint}.`);
@@ -320,17 +327,36 @@ function updateState() {
   renderRun();
 }
 
+/** Panel de Rellenar: cómo se hace o, en un PDF sin campos, la herramienta que sí sirve. */
+function showFillOptions() {
+  const item = view?.item;
+  const form = item && isForm(item) ? item.meta.form : null;
+  const writable = Boolean(item) && !item.meta.form && !item.meta.xfa && !item.meta.encrypted;
+  $("fillFields").hidden = !form;
+  $("fillEmpty").hidden = !writable;
+  if (!form && !writable && !preset) $("optionsSection").hidden = true;
+  $("btnFillText").classList.toggle("btn-primary", !items.some((candidate) => candidate.status === STATUS.PENDING));
+  $("fillPages").hidden = !form || form.pages.length === item.meta.pages;
+  if (form) setText($("fillPages"), t.fillPages(form.pages));
+  $("fillComputed").hidden = !form?.computed.length;
+}
+
 /**
- * Un PDF con contraseña o restricciones sirve para Desbloquear, y para PDF a imagen si abre sin contraseña (pdf.js lo dibuja igual).
- * En los demás modos queda en error, pero no se borra al cambiar de modo.
+ * Por qué un PDF no sirve para la herramienta elegida, o null si sirve. Con contraseña o restricciones sirve para Desbloquear;
+ * si abre sin contraseña, también para PDF a imagen (pdf.js lo dibuja igual) y para rellenarlo, cuando su autor lo permite.
  */
-function applyLock(item) {
-  const usable = currentMode() === "unlock" || (currentMode() === "to-images" && item.meta.pages !== null);
-  if (usable) Object.assign(item, { status: STATUS.PENDING, error: null });
-  else {
-    Object.assign(item, { status: STATUS.ERROR, error: t.pdfEncrypted, retryable: false });
-    countError("reject", t.pdfEncrypted);
-  }
+function misfit({ encrypted, pages, form, xfa }) {
+  const name = currentMode();
+  const opens = pages !== null;
+  if (name === "fill" && opens && !form) return xfa ? t.pdfOnlyAcrobat : t.pdfNoFields;
+  const usable = !encrypted || name === "unlock" || (opens && (name === "to-images" || (name === "fill" && form.allowed)));
+  return usable ? null : t.pdfEncrypted;
+}
+
+/** Un PDF que no sirve queda en error, pero no se borra al cambiar de herramienta. */
+function checkFit(item) {
+  const error = misfit(item.meta);
+  Object.assign(item, error ? { status: STATUS.ERROR, error, retryable: false } : { status: STATUS.PENDING, error: null });
 }
 
 async function analyze(item) {
@@ -340,7 +366,7 @@ async function analyze(item) {
     const meta = isImage ? { source: imageCopies.get(item.file) ?? (await imageForPdf(item.file, item.reading.signal)) } : await inspectPdf(item.file);
     if (isImage) imageCopies.set(item.file, meta.source);
     Object.assign(item, { status: STATUS.PENDING, meta });
-    if (meta.encrypted) applyLock(item);
+    if (!isImage) checkFit(item);
   } catch (err) {
     if (!items.includes(item)) return; // Lo quitaron mientras se abría
     if (!(err instanceof UserError)) console.error(err);
@@ -437,11 +463,11 @@ function isArranged(item) {
   const pages = arrangement(item);
   return Boolean(pages) && (pages.length !== item.meta.pages || pages.some(({ page, rotate }, index) => page !== index + 1 || rotate));
 }
-/** Resultados con los que se siguió, firmas, textos, recuadros y cambios de páginas que todavía no están en ningún PDF guardado. */
+/** Resultados con los que se siguió, firmas, textos, recuadros, campos escritos y cambios de páginas que todavía no están en ningún PDF guardado. */
 const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => {
   const done = item.status === STATUS.DONE;
   if (undelivered.has(item.file) && (!done || item.result?.partial)) return true;
-  return !done && (marksOf(item).length > 0 || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
+  return !done && (marksOf(item).length > 0 || hasValues(item) || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
 });
 
 // ==================== PÁGINAS A LA VISTA ====================
@@ -471,15 +497,24 @@ function syncView() {
   editing = canEdit;
 }
 
-/** Al firmar o censurar, el primer PDF que todavía no tiene nada puesto. */
+/** Al firmar, censurar o rellenar, el primer PDF que todavía no tiene nada puesto. */
 const findUnmarked = () => ON_PAGE[currentMode()] && items.find((item) => item.status === STATUS.PENDING && !ON_PAGE[currentMode()](item));
 
-/** Lo puesto solo se ve al firmar o censurar, y sobre la página que ya está dibujada. */
+/** ¿Los campos van sobre la página, para escribir en ellos? En las demás herramientas son parte del dibujo. */
+const isForm = ({ meta, status }) => currentMode() === "fill" && Boolean(meta.form) && status !== STATUS.ERROR;
+/** ¿La página dibujada es la pedida, y como la necesita esta herramienta? */
+const isPainted = ({ item, page, shown, asForm }) => shown === page && asForm === isForm(item);
+
+/** Lo puesto solo se ve en su herramienta, y sobre la página que ya está dibujada. */
 function syncMarks() {
   const onPage = Boolean(ON_PAGE[currentMode()]);
+  const painted = view && isPainted(view);
   // En un PDF ya hecho, lo que se ponga no llegaría a su resultado.
-  const ready = onPage && view?.pdf && view.item.status !== STATUS.DONE && !view.item.meta.encrypted && view.shown === view.page && previewStage.querySelector("canvas");
-  showMarks(ready ? { item: view.item, page: view.page, stage: previewStage, covering: currentMode() === "redact", label: t.pageOf(view.page, view.item.meta.pages) } : null);
+  const ready = onPage && view?.pdf && view.item.status !== STATUS.DONE && painted && previewStage.querySelector("canvas");
+  const label = ready && t.pageOf(view.page, view.item.meta.pages);
+  showMarks(ready && currentMode() !== "fill" && !view.item.meta.encrypted ? { item: view.item, page: view.page, stage: previewStage, covering: currentMode() === "redact", label } : null);
+  showForm(ready && view.form ? { item: view.item, pdf: view.pdf, form: view.form, stage: previewStage, label } : null);
+  if (view?.pdf && !painted) paintPage(view);
   $("pdfEditor").inert = onPage && Boolean(converting);
 }
 
@@ -492,6 +527,7 @@ function closeView() {
   pageGrid.replaceChildren();
   previewStage.replaceChildren();
   view = null;
+  showForm(null);
 }
 
 function createThumb(page) {
@@ -507,9 +543,12 @@ function createThumb(page) {
   return node;
 }
 
+/** Al rellenar se empieza en la primera página con campos. */
+const firstPage = (item) => (isForm(item) ? item.meta.form.pages[0] : 1);
+
 async function openView(item) {
   const pages = item.meta.pages ?? 1; // Una imagen es una sola página y no necesita miniaturas.
-  const state = { item, pdf: null, page: 1, shown: null, near: new Set(), removed: new Map(), closed: false, drawing: false, painting: false };
+  const state = { item, pdf: null, page: 1, shown: null, asForm: false, form: null, near: new Set(), removed: new Map(), closed: false, drawing: false, painting: false };
   view = state;
   const nodes = hasThumbs(item) ? Array.from({ length: pages }, (_, index) => createThumb(index + 1)) : [];
   if (item.layout) {
@@ -534,11 +573,12 @@ async function openView(item) {
   );
   nodes.forEach((node) => state.observer.observe(node));
   $("previewBar").hidden = pages === 1;
-  showPage(1);
+  showPage(firstPage(item));
   if (!item.meta.pages) return paintPage(state);
   try {
     const pdf = await openWithPdfJs(item.file);
     if (state.closed) return pdf.loadingTask.destroy();
+    restoreValues(item, pdf);
     state.pdf = pdf;
     paintPage(state);
     drawThumbs(state);
@@ -580,7 +620,6 @@ function showPage(number) {
     if (current && !editing) revealThumb(node);
   }
   syncMarks(); // Lo que se ponga antes de ver la página nueva no debe quedar en la anterior.
-  if (view.pdf) paintPage(view);
 }
 
 /** En la primera o la última página, el botón usado se desactiva: el foco pasa al otro. */
@@ -611,25 +650,31 @@ function swapPage(canvas) {
 async function paintPage(state) {
   if (state.painting) return;
   state.painting = true;
-  while (!state.closed && state.shown !== state.page) {
+  while (!state.closed && !isPainted(state)) {
     const { page } = state;
+    const asForm = isForm(state.item);
+    const boxes = asForm ? new Map() : null;
+    let form = null;
     const canvas = document.createElement("canvas");
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", `${state.item.file.name}, ${t.pageNumber(page)}`);
     try {
-      if (state.pdf) await renderPage(state.pdf, page, canvas, PREVIEW_PIXELS);
+      if (state.pdf) await renderPage(state.pdf, page, canvas, asForm ? FORM_PIXELS : PREVIEW_PIXELS, boxes);
       else await paintImage(state.item.meta.source, canvas);
-      if (!state.closed && page === state.page) {
+      if (asForm) form = await drawForm(state.pdf, page, { boxes, computed: state.item.meta.form.computed });
+      if (!state.closed && page === state.page && asForm === isForm(state.item)) {
         showMarks(null);
+        showForm(null);
+        previewStage.classList.toggle("is-form", asForm);
         swapPage(canvas);
-        state.shown = page;
+        Object.assign(state, { shown: page, asForm, form });
       }
     } catch (err) {
       if (!state.closed) {
         console.warn(err); // Al cerrar, el dibujo en curso falla a propósito.
         showNoPreview();
       }
-      state.shown = page;
+      Object.assign(state, { shown: page, asForm, form: null });
     }
   }
   state.painting = false;
@@ -789,18 +834,26 @@ const stampsOf = (item) =>
 
 const asPdf = (item, { blob }) => new File([blob], item.file.name, { type: "application/pdf" });
 
-/** El PDF con sus firmas y textos y, después, con lo tapado ya borrado: así tampoco queda lo escrito debajo de un recuadro. null si no tiene nada puesto. */
-async function editedPdf(item, report) {
-  const stamped = hasMarks(item) ? await stampPdf(item.file, { marks: await stampsOf(item) }, report) : null;
-  if (!ON_PAGE.redact(item)) return stamped;
-  const redacted = await redactPdf(stamped ? asPdf(item, stamped) : item.file, { boxes: boxesOf(item) }, report);
-  return { ...redacted, note: stamped?.note };
+/** El PDF con lo escrito en sus campos, con sus firmas y textos y, al final, con lo tapado ya borrado: así tampoco queda lo escrito debajo de un recuadro. null si no tiene nada puesto. */
+async function editedPdf(item, report, file = item.file) {
+  let edited = null;
+  const notes = new Set();
+  const apply = async (edit, settings) => {
+    edited = await edit(edited ? asPdf(item, edited) : file, settings, report);
+    if (edited.note) notes.add(edited.note);
+  };
+  if (hasValues(item)) await apply(fillPdf, valuesOf(item));
+  if (hasMarks(item)) await apply(stampPdf, { marks: await stampsOf(item) });
+  if (ON_PAGE.redact(item)) await apply(redactPdf, { boxes: boxesOf(item) });
+  return edited && { ...edited, note: [...notes].join(" · ") };
 }
 
 /** El archivo como entra en la conversión. Lo puesto sobre un PDF también va en lo que sale de las demás herramientas. */
 async function sourceOf(item, report) {
-  const edited = await editedPdf(item, report);
-  return edited ? asPdf(item, edited) : (item.meta.source ?? item.file);
+  // Estas herramientas no conservan las restricciones de un PDF. Con ellas, los campos de letras que su fuente no tiene quedarían sin dibujar.
+  const file = item.meta.encrypted && hasValues(item) ? asPdf(item, await unlockPdf(item.file, {})) : (item.meta.source ?? item.file);
+  const edited = await editedPdf(item, report, file);
+  return edited ? asPdf(item, edited) : file;
 }
 
 async function perFile(name, signal) {
@@ -827,7 +880,10 @@ async function perFile(name, signal) {
       if (ON_PAGE[name]) outputs = [await editedPdf(item, report)];
       else if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
       else if (name === "organize") outputs = [await organizePdf(file, { pages: arranged }, report)];
-      else if (SINGLE_OUTPUT[name]) outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
+      else if (SINGLE_OUTPUT[name]) {
+        outputs = [await SINGLE_OUTPUT[name](file, settings, report)];
+        if (name === "unlock" && item.meta.encrypted) delete outputs[0].note; // «No tenía contraseña»: sí tenía, y se quitó antes de escribir en sus campos.
+      }
       else {
         const ranges = pagesFrom(parseRanges, settings.ranges, item);
         outputs = await splitPdf(file, settings.join ? [ranges.flat()] : ranges, report);
@@ -888,10 +944,14 @@ async function combine(name, signal) {
   }
 }
 
-/** Lleva a donde se firma: en pantallas angostas queda debajo de la página. Los recuadros se dibujan en la página. */
+/** Lleva a donde se firma: en pantallas angostas queda debajo de la página. Los recuadros y los campos están en la página. */
 function goToMarks(item) {
   chosen = item;
   updateState();
+  if (currentMode() === "fill") {
+    if (!item.meta.form.pages.includes(view.page)) showPage(firstPage(item));
+    return goToForm();
+  }
   if (currentMode() === "redact") {
     $("pdfEditor").scrollIntoView({ block: "nearest" });
     return $("btnBoxAdd").focus({ preventScroll: true });
@@ -973,7 +1033,7 @@ function loadSettings() {
 
 /** Los archivos que no sirven para el nuevo modo se apartan, sin perderlos: un PDF no sirve para "imagen a PDF". */
 function changeMode() {
-  // Las firmas y los recuadros pasan a la otra herramienta; las páginas movidas o giradas, no.
+  // Las firmas, los recuadros y los campos escritos pasan a la otra herramienta; las páginas movidas o giradas, no.
   const losesPages = changeMode.previous === "organize" && items.some((item) => item.status !== STATUS.DONE && isArranged(item));
   if ((hasUnsaved() && !confirm(t.confirmRestart)) || (losesPages && !confirm(t.confirmEdits))) {
     modeRadios.find((radio) => radio.value === changeMode.previous).checked = true;
@@ -986,9 +1046,10 @@ function changeMode() {
   let newlyParked = 0;
   [...items].forEach((item) => {
     const invalid = validate(item.file);
-    if (!invalid && item.meta?.encrypted) {
+    if (!invalid && item.meta?.pages !== undefined) {
       if (item.status === STATUS.DONE) reopen(item, joined);
-      applyLock(item);
+      checkFit(item);
+      if (item.status === STATUS.ERROR) countError("reject", item.error);
     } else if (invalid || item.status === STATUS.ERROR) {
       // Uno en error se vuelve a agregar: lo que no servía antes puede servir ahora.
       parked.push(item.file);
@@ -1012,7 +1073,8 @@ function changeMode() {
   updateAllRows();
   updateState();
   if (newlyParked) showToast(t.filesParked(newlyParked));
-  // Al elegir firmar o censurar, la hoja se mueve encima de las herramientas, o las opciones quedan más abajo en el panel: se lleva la vista ahí.
+  if (view && isForm(view.item) && !view.item.meta.form.pages.includes(view.page)) showPage(firstPage(view.item));
+  // Al elegir firmar, censurar o rellenar, la hoja se mueve encima de las herramientas, o las opciones quedan más abajo en el panel: se lleva la vista ahí.
   if (ON_PAGE[currentMode()]) $(matchMedia("(min-width: 1200px)").matches ? `${currentMode()}Options` : "pdfEditor").scrollIntoView({ block: "nearest" });
 }
 
@@ -1147,6 +1209,12 @@ btnAgain.addEventListener("click", () => {
   updateState();
   goToModes();
 });
+// Un PDF sin campos se puede completar escribiendo encima.
+$("btnFillText").addEventListener("click", () => {
+  modeRadios.find((radio) => radio.value === "sign").checked = true;
+  changeMode();
+  if (currentMode() === "sign") document.querySelector('[data-mark-kind="text"]').click();
+});
 $("btnNext").addEventListener("click", () => {
   const { blob, name, downloaded } = nextResult();
   if (losesEdits() && !confirm(t.confirmEdits)) return; // Las de un archivo que quedó con error
@@ -1181,6 +1249,7 @@ addEventListener("beforeunload", (event) => {
 // ==================== INICIO ====================
 loadSettings();
 startMarks({ first: task === "text" ? "text" : "sign", changed: updateState });
+startFill(updateState);
 if (preset) syncDropText(); // En la página general, el texto vale para todas las herramientas.
 changeMode.previous = currentMode();
 bindFilePicker(addFiles, t.dropHere);

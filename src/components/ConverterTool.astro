@@ -130,13 +130,13 @@ const { lang, title, tool = 'audio', name, task, preset, quality, height, max, r
       scroll-padding-block-start: 140px;
     }
 
-    /* Al firmar o censurar, la acción se queda abajo: mientras falta algo, lleva a donde se pone. */
-    .converter:is([data-mode='sign'], [data-mode='redact']) :global(#actions) {
+    /* Al firmar, censurar o rellenar, la acción se queda abajo: mientras falta algo, lleva a donde se pone. */
+    .converter:is([data-mode='sign'], [data-mode='redact'], [data-mode='fill']) :global(#actions) {
       top: auto;
       bottom: 0;
     }
 
-    :global(html:has(:is([data-mode='sign'], [data-mode='redact']))) {
+    :global(html:has(:is([data-mode='sign'], [data-mode='redact'], [data-mode='fill']))) {
       scroll-padding-block: 0 140px;
     }
   }

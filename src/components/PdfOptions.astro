@@ -181,6 +181,18 @@ const text = ui[lang].pdfOptions;
     <p class="sr-only" id="boxStatus" role="status"></p>
   </div>
 
+  <div class="sign" id="fillOptions" hidden>
+    <div class="sign" id="fillFields">
+      <p class="hint">{text.fillHint}</p>
+      <p class="hint" id="fillPages" hidden></p>
+      <p class="hint" id="fillComputed" hidden>{text.fillComputed}</p>
+    </div>
+    <div class="sign" id="fillEmpty" hidden>
+      <p class="hint">{text.fillEmpty}</p>
+      <button type="button" class="btn full" id="btnFillText">{text.fillText}</button>
+    </div>
+  </div>
+
   <div id="protectOptions" hidden>
     <div class="field">
       <label class="field-label" for="pdfPassword">{text.password}</label>
@@ -223,8 +235,8 @@ const text = ui[lang].pdfOptions;
     font-size: 0.875rem;
   }
 
-  /* ---------- Firmar, escribir y censurar ---------- */
-  :global([data-mode='sign']) .task-lead {
+  /* ---------- Firmar, escribir, rellenar y censurar ---------- */
+  :global(:is([data-mode='sign'], [data-mode='fill'])) .task-lead {
     display: none; /* Las opciones ya lo dicen, y así el botón para poner la firma no queda cortado. */
   }
 

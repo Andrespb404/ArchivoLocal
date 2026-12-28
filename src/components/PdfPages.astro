@@ -150,8 +150,8 @@ const text = ui[lang].pdfOptions;
       min-height: 260px;
     }
 
-    /* Para poner una firma o un recuadro en su sitio hay que ver la página. */
-    :global(:is([data-mode='sign'], [data-mode='redact'])) .preview {
+    /* Para poner una firma o un recuadro en su sitio, o leer un campo, hay que ver la página. */
+    :global(:is([data-mode='sign'], [data-mode='redact'], [data-mode='fill'])) .preview {
       height: 62dvh;
     }
   }
@@ -327,6 +327,135 @@ const text = ui[lang].pdfOptions;
     aspect-ratio: var(--ratio);
     margin: auto;
     overflow: hidden;
+  }
+
+  /* ---------- Rellenar: la página va a lo ancho y se desplaza, para poder leer los campos ---------- */
+  .preview-stage.is-form {
+    isolation: isolate; /* pdf.js pone los campos en capas: sin esto taparían la barra de la acción en el celular. */
+    overflow: auto;
+    scrollbar-gutter: stable; /* Sin esto, la barra vertical le quita ancho a la página y aparece otra horizontal. */
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  .is-form > :is(canvas, .form-layer) {
+    --page: max(clamp(600px, 100cqw, 960px), min(var(--points, 0) * 1px, 1400px)); /* Las hojas apaisadas, a su tamaño: más chicas no se leen. */
+    inline-size: var(--page);
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0 auto;
+  }
+
+  .form-layer {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: var(--ratio);
+    overflow: hidden;
+    color-scheme: only light; /* La hoja es blanca en los dos temas. */
+    --scale-round-x: 1px; /* Lo que usa pdf.js para medir la capa y cada campo */
+    --scale-round-y: 1px;
+    --field-tint: rgb(17 17 18 / 0.07);
+  }
+
+  .form-layer > div {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+  }
+
+  .form-layer :is(section, [data-main-rotation]) {
+    transform-origin: 0 0;
+  }
+
+  .form-layer [data-main-rotation='90'] {
+    transform: rotate(90deg) translateY(-100%);
+  }
+
+  .form-layer [data-main-rotation='180'] {
+    transform: rotate(180deg) translate(-100%, -100%);
+  }
+
+  .form-layer [data-main-rotation='270'] {
+    transform: rotate(270deg) translateX(-100%);
+  }
+
+  .form-layer section {
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: auto;
+  }
+
+  .form-layer :is(input, textarea, select) {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    padding: 0 2px;
+    border: 1px solid #8a8a8e;
+    border-radius: 0;
+    background-image: linear-gradient(var(--field-tint) 0 0); /* pdf.js pone el color de fondo del campo en el propio elemento. */
+    color: #111112;
+    font: calc(9px * var(--total-scale-factor)) Arial, Helvetica, sans-serif;
+  }
+
+  .form-layer textarea {
+    line-height: 1.35;
+    resize: none;
+  }
+
+  .form-layer :is(input, textarea, select):hover:enabled {
+    border-color: #111112;
+  }
+
+  .form-layer :is(input, textarea, select):focus {
+    outline: 2px solid var(--red);
+    outline-offset: 0;
+    background-image: none;
+  }
+
+  .form-layer :disabled {
+    border-color: transparent;
+    background-image: none;
+  }
+
+  /* Una casilla por letra */
+  .form-layer .comb {
+    --comb-letter-spacing: calc(var(--comb-width, 0px) - 1ch);
+    overflow-x: hidden;
+    padding: 0;
+    font-family: monospace;
+    letter-spacing: var(--comb-letter-spacing);
+    text-indent: calc(var(--comb-offset, 0) * var(--comb-width, 0px) + var(--comb-letter-spacing) / 2);
+  }
+
+  /* pdf.js dibuja cada casilla como es en el PDF, marcada y sin marcar. */
+  .preview-stage .form-layer canvas {
+    position: absolute;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    border-radius: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  .form-layer section:has([data-canvas-name]) input {
+    position: relative;
+    appearance: none; /* Con borde: en algunos PDF la casilla sin marcar no se ve. */
+  }
+
+  .form-layer [type='radio'] {
+    border-radius: 50%;
+  }
+
+  .form-layer section:has(input:checked) [data-canvas-name='unchecked'],
+  .form-layer section:has(input:not(:checked)) [data-canvas-name='checked'],
+  .form-layer .hasOwnCanvas :is(input, textarea) {
+    display: none;
   }
 
   .mark {

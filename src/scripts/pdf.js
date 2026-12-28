@@ -1,7 +1,8 @@
 // Operaciones de PDF en el navegador: pdf.js dibuja las páginas aquí, y pdf-lib crea los archivos nuevos en un worker.
 // La versión "legacy": la otra usa funciones que Safari anterior a 26.2 y Chrome anterior a 145 no tienen, y no dibuja nada.
-import { AnnotationMode, GlobalWorkerOptions, PasswordException, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
+import { AnnotationLayer, AnnotationMode, GlobalWorkerOptions, PasswordException, PermissionFlag, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { isFillable, prepareField, saveValues } from "./form-values.js";
 import { t } from "./messages.js";
 import { baseName } from "./ranges.js";
 import { UserError, runWorker } from "./shared-ui.js";
@@ -38,7 +39,19 @@ export async function openWithPdfJs(file) {
   }
 }
 
-/** Páginas y si tiene contraseña o restricciones. Uno con contraseña de apertura no se puede contar: pages es null. */
+const FIELD_TYPES = ["text", "checkbox", "radiobutton", "combobox", "listbox"];
+
+/** Campos que se pueden rellenar: sus páginas, y `computed`, los que otros lectores calculan solos. null si no hay ninguno. */
+async function inspectForm(pdf, permissions) {
+  const computed = (await pdf.getCalculationOrderIds()) ?? [];
+  const fields = [...((await pdf.getFieldObjects())?.values() ?? [])].flat();
+  const usable = fields.filter((field) => FIELD_TYPES.includes(field.type) && isFillable(field) && field.page >= 0 && !field.hidden && (field.editable || computed.includes(field.id)));
+  if (!usable.length) return null;
+  const allowed = !permissions || permissions.has(PermissionFlag.FILL_INTERACTIVE_FORMS) || permissions.has(PermissionFlag.MODIFY_ANNOTATIONS);
+  return { pages: [...new Set(usable.map(({ page }) => page + 1))].sort((a, b) => a - b), computed, allowed };
+}
+
+/** Páginas, campos y si tiene contraseña o restricciones. Uno con contraseña de apertura no se puede contar: pages es null. */
 export async function inspectPdf(file) {
   let pdf;
   try {
@@ -48,8 +61,11 @@ export async function inspectPdf(file) {
     throw err;
   }
   try {
+    const permissions = await pdf.getPermissions();
+    const form = await inspectForm(pdf, permissions);
+    const xfa = !form && (await pdf.getMetadata()).info.IsXFAPresent; // Un formulario que solo sabe dibujar Acrobat
     // Sin cifrado no hay permisos: uno que abre sin contraseña pero tiene restricciones también cuenta como cifrado.
-    return { pages: pdf.numPages, encrypted: (await pdf.getPermissions()) !== null };
+    return { pages: pdf.numPages, encrypted: permissions !== null, form, xfa };
   } finally {
     await pdf.loadingTask.destroy();
   }
@@ -158,17 +174,68 @@ export async function redactPdf(file, { boxes }, { onProgress = () => {}, signal
 // Lado mayor en píxeles reales: nítido a unos 100 px en pantallas 2x, y 300 miniaturas ocupan unos 30 MB.
 const THUMB_PIXELS = 200;
 
-/** Dibuja una página en el lienzo, con su propio giro. `pixels` es su lado mayor. */
-export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS) {
+/**
+ * Dibuja una página en el lienzo, con su propio giro. `pixels` es su lado mayor.
+ * Los campos salen con lo que se haya escrito en ellos. Con `boxes`, un Map vacío, no salen: van encima, con drawForm, y ahí quedan dibujadas sus casillas.
+ */
+export async function renderPage(pdf, number, canvas, pixels = THUMB_PIXELS, boxes = null) {
   const page = await pdf.getPage(number);
   try {
     const natural = page.getViewport({ scale: 1 });
     const viewport = page.getViewport({ scale: pixels / Math.max(natural.width, natural.height) });
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
-    await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport, background: "rgb(255,255,255)" }).promise;
+    const annotationMode = boxes ? AnnotationMode.ENABLE_FORMS : AnnotationMode.ENABLE_STORAGE;
+    await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport, background: "rgb(255,255,255)", annotationMode, annotationCanvasMap: boxes }).promise;
   } finally {
     page.cleanup();
+  }
+}
+
+/** Los campos de una página, listos para escribir en ellos; lo escrito queda en `pdf.annotationStorage`. Devuelve también el ancho de la página en puntos. */
+export async function drawForm(pdf, number, { boxes, computed }) {
+  const page = await pdf.getPage(number);
+  const viewport = page.getViewport({ scale: 1 });
+  const storage = pdf.annotationStorage;
+  const fieldObjects = await pdf.getFieldObjects();
+  const sameField = (name) => (fieldObjects?.get(name) ?? []).filter((field) => field.page >= 0);
+  const annotations = (await page.getAnnotations()).filter(({ fieldType }) => fieldType).map((field) => prepareField(field, { storage, boxes, computed }));
+  const div = document.createElement("div");
+  const layer = new AnnotationLayer({ div, page, viewport: viewport.clone({ dontFlip: true }), annotationStorage: storage, annotationCanvasMap: boxes, linkService: {} });
+  await layer.render({ annotations, fieldObjects });
+
+  const control = (id) => div.querySelector(`[data-element-id="${id}"]`);
+  for (const { id, fieldName, alternativeText, radioButton, buttonValue, exportValue } of annotations) {
+    // Las opciones de una misma pregunta comparten el nombre: cada una debe decir cuál es.
+    const isOption = radioButton || new Set(sameField(fieldName).map(({ exportValues }) => exportValues)).size > 1;
+    control(id)?.setAttribute("aria-label", [alternativeText || fieldName, isOption && (buttonValue ?? exportValue)].filter(Boolean).join(": "));
+  }
+  const choose = (select, value) => [...select.options].forEach((option) => (option.selected = [value].flat().includes(option.value)));
+  for (const select of div.querySelectorAll("select")) {
+    const written = () => storage.getRawValue(select.dataset.elementId)?.value;
+    // pdf.js marca toda opción que sea parte de la elegida: con «Norte de Santander» mostraría «Santander».
+    if (written() !== undefined) choose(select, written());
+    // Un campo puede estar en varias páginas. pdf.js copia lo escrito en los de texto, pero no lo elegido en las listas.
+    select.addEventListener("input", () => {
+      for (const { id } of sameField(select.name)) {
+        if (id === select.dataset.elementId) continue;
+        storage.setValue(id, { value: written() });
+        if (control(id)) choose(control(id), written());
+      }
+    });
+  }
+  return { div, width: viewport.width };
+}
+
+/** Guarda lo escrito en los campos: `values` es un Map de su id a { value }. pdf.js lo agrega al final del archivo, sin tocar lo demás. Devuelve { name, blob, note? }. */
+export async function fillPdf(file, values, { signal } = {}) {
+  try {
+    const unanswered = (ids) => inWorker("unansweredFields", [file, ids], { signal });
+    const { filled, written } = await saveValues(file, values, { open: openWithPdfJs, unanswered });
+    return await inWorker("drawFields", [filled, file, written], { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw friendlyPdfError(err);
   }
 }
 

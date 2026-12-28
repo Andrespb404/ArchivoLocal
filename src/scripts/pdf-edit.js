@@ -8,6 +8,7 @@ import {
   PDFName,
   PDFNumber,
   PDFRawStream,
+  PDFRef,
   PDFStream,
   StandardFonts,
   concatTransformationMatrix,
@@ -22,6 +23,7 @@ import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from
 import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
 import { t } from "./messages.js";
 import { hideOtherPages, stripScripts } from "./pdf-clean.js";
+import { drawAll, leavesFieldsToReader, undrawnFields } from "./pdf-fields.js";
 import { baseName } from "./ranges.js";
 import { UserError } from "./shared-ui.js";
 
@@ -274,6 +276,42 @@ function flattenUnder(page, area) {
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sx, 0, 0, sy, to.left - from.left * sx, to.bottom - from.bottom * sy), drawObject(drawn), popGraphicsState());
     page.node.removeAnnot(ref);
     if (annotation.get(PDFName.of("Subtype")) === PDFName.of("Widget")) dropField(doc, ref);
+  }
+}
+
+/** Cuáles de estos campos no tienen respuesta guardada. `ids`: como los nombra pdf.js, «12R» o «12R1». */
+export async function unansweredFields(file, ids) {
+  const isAnswered = (field) => field.get(PDFName.of("V")) !== undefined || (field.has(PDFName.of("Parent")) && isAnswered(field.lookup(PDFName.of("Parent"), PDFDict)));
+  try {
+    const { context } = await PDFDocument.load(await file.arrayBuffer(), { password: "", updateMetadata: false });
+    return ids.filter((id) => {
+      const [number, generation] = id.split("R").map(Number);
+      const field = context.lookup(PDFRef.of(number, generation));
+      return field instanceof PDFDict && !isAnswered(field);
+    });
+  } catch (err) {
+    console.error(err); // Lo escrito se guarda igual: solo queda sin guardar lo que el formulario proponía.
+    return [];
+  }
+}
+
+/** Dibuja los campos de `file` que pdf.js dejó sin dibujo o mal dibujados. `written` son los ids de los que acaba de escribir. Si no hay ninguno, el archivo no cambia. */
+export async function drawFields(file, original, written = []) {
+  const asIs = { name: `${baseName(file.name)}-${t.filledSuffix}.pdf`, blob: file };
+  try {
+    const doc = await PDFDocument.load(await file.arrayBuffer(), { password: "", preserveXFA: true, updateMetadata: false });
+    // pdf.js también lo pide si a una fuente le falta una letra. Si ya venía así, lo dibujado puede no ser lo escrito.
+    const all = leavesFieldsToReader(doc) && leavesFieldsToReader(await PDFDocument.load(await original.arrayBuffer(), { password: "" }));
+    const undrawn = undrawnFields(doc, { all, written });
+    if (!undrawn.length) return asIs;
+    // pdf-lib lo guardaría sin sus restricciones, y quitarlas no es lo que se pidió.
+    if (doc.context.isDecrypted) return { ...asIs, note: t.fieldsUndrawn };
+    const note = hasDigitalSignature(doc) ? t.signatureLost : undefined;
+    await drawAll(doc, undrawn);
+    return { ...asIs, blob: pdfBlob(await doc.save({ ...COMPACT, updateFieldAppearances: false })), note };
+  } catch (err) {
+    console.error(err); // Lo escrito ya está guardado: es mejor entregarlo que perderlo.
+    return { ...asIs, note: t.fieldsUndrawn };
   }
 }
 
