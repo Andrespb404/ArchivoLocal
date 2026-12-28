@@ -1,11 +1,13 @@
 // Lo que hay que corregirle a pdf.js al leer y guardar los campos de un formulario. Sin documento, para poder probarlo en Node.
 
+/** ¿Se puede guardar lo que se ponga en el campo? pdf.js no guarda las contraseñas, o las deja a la vista. De un botón de opción sin dibujo no se sabe qué opción es: su valor es null. */
+export const isFillable = ({ password, radioButton, buttonValue, exportValues }) => !password && exportValues !== null && !(radioButton && buttonValue === null);
+
 /** Corrige lo que pdf.js haría mal con un campo al ponerlo en la página, o al volver a ella después de escribir. */
 export function prepareField(field, { storage, boxes, computed }) {
   // Un botón se ve, pero no hace nada: enviaría o borraría el formulario.
   if (field.pushButton) return { ...field, url: null, action: null, attachment: null, setOCGState: null, dest: null, resetForm: null };
-  // Sin dibujo no se sabe qué opción es: lo marcado no se podría guardar.
-  if (field.radioButton && field.buttonValue === null) return { ...field, readOnly: true };
+  if (!isFillable(field)) return { ...field, readOnly: true };
   const ready = { ...field };
   if (storage.has(field.id)) ready.textContent = null; // pdf.js prefiere el texto que traía el archivo a lo que se acaba de escribir.
   const [value] = field.combo ? field.fieldValue : [];
@@ -20,8 +22,7 @@ export function prepareField(field, { storage, boxes, computed }) {
 
 /** Valores que el formulario propone y que pdf.js muestra como si ya estuvieran escritos: se guardan para que el archivo diga lo que se vio. */
 async function proposedValues(fields, unanswered) {
-  // Un botón sin dibujo tiene exportValues en null: no se sabe qué opción es.
-  const proposed = fields.filter(({ hidden, value, defaultValue, numItems, exportValues }) => !hidden && value && value !== "Off" && value === defaultValue && !(numItems > 1) && exportValues !== null);
+  const proposed = fields.filter((field) => isFillable(field) && !field.hidden && field.value && field.value !== "Off" && field.value === field.defaultValue && !(field.numItems > 1));
   if (!proposed.length) return [];
   // pdf.js no distingue una propuesta de una respuesta igual a ella. Esa ya está dibujada, quizá con formato ($1,500.00), y no se debe tocar.
   const missing = new Set(await unanswered(proposed.map(({ id }) => id)));

@@ -2,7 +2,7 @@
 // La versión "legacy": la otra usa funciones que Safari anterior a 26.2 y Chrome anterior a 145 no tienen, y no dibuja nada.
 import { AnnotationLayer, AnnotationMode, GlobalWorkerOptions, PasswordException, PermissionFlag, getDocument } from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { prepareField, saveValues } from "./form-values.js";
+import { isFillable, prepareField, saveValues } from "./form-values.js";
 import { t } from "./messages.js";
 import { baseName } from "./ranges.js";
 import { UserError, runWorker } from "./shared-ui.js";
@@ -45,7 +45,7 @@ const FIELD_TYPES = ["text", "checkbox", "radiobutton", "combobox", "listbox"];
 async function inspectForm(pdf, permissions) {
   const computed = (await pdf.getCalculationOrderIds()) ?? [];
   const fields = [...((await pdf.getFieldObjects())?.values() ?? [])].flat();
-  const usable = fields.filter(({ id, type, page, hidden, editable }) => FIELD_TYPES.includes(type) && page >= 0 && !hidden && (editable || computed.includes(id)));
+  const usable = fields.filter((field) => FIELD_TYPES.includes(field.type) && isFillable(field) && field.page >= 0 && !field.hidden && (field.editable || computed.includes(field.id)));
   if (!usable.length) return null;
   const allowed = !permissions || permissions.has(PermissionFlag.FILL_INTERACTIVE_FORMS) || permissions.has(PermissionFlag.MODIFY_ANNOTATIONS);
   return { pages: [...new Set(usable.map(({ page }) => page + 1))].sort((a, b) => a - b), computed, allowed };

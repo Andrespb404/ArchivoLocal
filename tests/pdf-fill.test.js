@@ -264,4 +264,5 @@ test("al volver a una página, un campo muestra lo recién escrito y una lista, 
   assert.equal(prepareField({ id: "3R", readOnly: true }, settings).readOnly, false);
   assert.equal(settings.boxes.size, 0);
   assert.equal(prepareField({ id: "5R", radioButton: true, buttonValue: null }, settings).readOnly, true);
+  assert.equal(prepareField({ id: "6R", password: true }, settings).readOnly, true); // Se perdería o quedaría a la vista
 });
