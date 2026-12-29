@@ -510,7 +510,7 @@ function syncMarks() {
   const onPage = Boolean(ON_PAGE[currentMode()]);
   const painted = view && isPainted(view);
   // Una firma que llegara ahora no entraría en el PDF que se guarda, o saldría puesta en otro.
-  if (converting || !items.length || currentMode() !== "sign") stopPhone();
+  if (converting || currentMode() !== "sign" || view?.item.status !== STATUS.PENDING || view.item.meta.encrypted) stopPhone();
   // En un PDF ya hecho, lo que se ponga no llegaría a su resultado.
   const ready = onPage && view?.pdf && view.item.status !== STATUS.DONE && painted && previewStage.querySelector("canvas");
   const label = ready && t.pageOf(view.page, view.item.meta.pages);

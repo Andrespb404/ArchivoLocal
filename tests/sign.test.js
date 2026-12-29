@@ -5,6 +5,7 @@ import decodeQR from "qr/decode.js";
 import { POST } from "../api/sign.js";
 import { createLink, readHash, seal, toHash, unseal } from "../src/scripts/sign-link.js";
 import { createPad } from "../src/scripts/sign-pad.js";
+import { receiveSignature } from "../src/scripts/sign-phone.js";
 import { ui } from "../src/i18n/ui.js";
 
 process.env.KV_REST_API_URL = "https://redis.test";
@@ -13,6 +14,7 @@ process.env.KV_REST_API_URL = "https://redis.test";
 const saved = new Map();
 let now = 0;
 globalThis.fetch = async (url, { body }) => {
+  if (url === "/api/sign") return post(body);
   const [name, key, ...options] = JSON.parse(body);
   const old = saved.get(key)?.until > now ? saved.get(key).value : null;
   const until = now + options.at(-1);
@@ -29,6 +31,15 @@ globalThis.fetch = async (url, { body }) => {
 const post = (body, origin = "https://sitio.test") =>
   POST(new Request("https://sitio.test/api/sign", { method: "POST", headers: { host: "sitio.test", origin }, body: typeof body === "string" ? body : JSON.stringify(body) }));
 const ask = async (id, done) => (await (await post({ id, done })).json()).data;
+
+/** Lee un código QR como lo haría una cámara. */
+function scan(size, isDark) {
+  const scale = 5;
+  const side = size * scale;
+  const data = new Uint8Array(side * side * 4).fill(255);
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) if (isDark(Math.floor(x / scale), Math.floor(y / scale))) data.fill(0, (y * side + x) * 4, (y * side + x) * 4 + 3);
+  return decodeQR({ width: side, height: side, data });
+}
 
 const drawing = { width: 1372, height: 823, line: 9.6, strokes: [[10, 20, 30, 40], [5, 5]] };
 
@@ -107,6 +118,33 @@ test("cada dedo dibuja su propio trazo", () => {
   assert.deepEqual(drawing().strokes, []);
 });
 
+test("cada espera usa otro código, y al cancelar no se pierde lo que el teléfono dio por enviado", async () => {
+  const dark = new Set();
+  const ink = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillRect: (x, y, width) => (width > 1 ? dark.clear() : dark.add(`${x},${y}`)) };
+  const newCanvas = () => ({ style: {}, getContext: () => ink });
+  globalThis.document = { createElement: newCanvas };
+  globalThis.location = { origin: "https://sitio.test" };
+  const wait = async (sends) => {
+    const code = newCanvas();
+    const stop = new AbortController();
+    let link;
+    let status;
+    const result = await receiveSignature(code, "/firma.html", stop.signal, async () => {
+      link = readHash(new URL(scan(code.width, (x, y) => dark.has(`${x},${y}`))).hash);
+      if (sends) ({ status } = await post({ id: link.id, data: await seal(drawing, link.key) }));
+      stop.abort();
+    });
+    assert.equal((await post({ id: link.id, data: "abc" })).status, 410, "después de cancelar, el teléfono lo sabe");
+    return { result, link, status };
+  };
+  const first = await wait(true);
+  assert.equal(first.status, 204);
+  assert.equal(first.result.width, drawing.width);
+  const second = await wait(false);
+  assert.equal(second.result, null);
+  assert.notEqual(second.link.id, first.link.id);
+});
+
 test("el enlace solo vale si viene completo", () => {
   const hash = toHash(createLink());
   assert.ok(readHash(hash));
@@ -117,9 +155,6 @@ test("un lector abre el código QR con el enlace exacto", () => {
   for (const lang of ["es", "en"]) {
     const url = `https://archivolocal.com${ui[lang].pdfOptions.phonePath}${toHash(createLink())}`;
     const rows = encodeQR(url, "raw", { ecc: "medium", border: 4 });
-    const [scale, size] = [5, rows.length * 5];
-    const data = new Uint8Array(size * size * 4).fill(255);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (rows[Math.floor(y / scale)][Math.floor(x / scale)]) data.fill(0, (y * size + x) * 4, (y * size + x) * 4 + 3);
-    assert.equal(decodeQR({ width: size, height: size, data }), url);
+    assert.equal(scan(rows.length, (x, y) => rows[y][x]), url);
   }
 });

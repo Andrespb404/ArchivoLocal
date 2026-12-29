@@ -328,8 +328,8 @@ function addSignature(source, { x = 0, y = 0, width = source.width, height = sou
   const share = Math.min(SIGN_WIDTH, (0.3 * page.height * image.width) / (image.height * page.width));
   const { page: number } = open;
   add({ kind: "sign", page: number, image, photo, x: 0.33, y: 0.62, width: share }, chosen);
+  if (!chosen) return showToast(t.marks.added(number));
   setText($("markStatus"), t.marks.added(number));
-  if (!chosen) return;
   nodeOf(selected).focus({ preventScroll: true });
   layer.scrollIntoView({ block: "nearest" });
 }
@@ -358,16 +358,15 @@ $("signFile").addEventListener("change", async () => {
 });
 
 // ==================== FIRMAR CON EL TELÉFONO ====================
-let waiting = null; // AbortController mientras se espera la firma
+let waiting = null; // El AbortController de la espera, o null si lo que llegue ya no tiene dónde ponerse
 let arrived = null; // La firma del teléfono, hasta que haya una página donde ponerla: puede llegar mientras se pasa de una a otra.
 
 function placeArrived() {
   if (!arrived || !open || open.covering) return;
   const drawing = arrived;
   arrived = null;
-  // Puede llegar mientras se escribe un texto o se mueve otra cosa: las teclas siguientes no deben caer en la firma.
-  const focused = document.activeElement;
-  addDrawing(drawing, !focused || focused === document.body || $("signPhone").contains(focused));
+  // Si se está escribiendo o moviendo algo, las teclas siguientes no deben caer en la firma.
+  addDrawing(drawing, !document.activeElement?.closest("input, textarea, .mark"));
 }
 
 function showPhone(shown) {
@@ -378,7 +377,7 @@ function showPhone(shown) {
 }
 
 $("btnSignPhone").addEventListener("click", async () => {
-  const { signal } = (waiting = new AbortController());
+  const mine = (waiting = new AbortController());
   showPhone(true);
   $("btnPhoneCancel").focus({ preventScroll: true });
   const ready = () => {
@@ -386,37 +385,41 @@ $("btnSignPhone").addEventListener("click", async () => {
     $("phoneCode").scrollIntoView({ block: "nearest" });
     setText($("phoneWait"), $("phoneWait").dataset.ready);
   };
-  let problem;
+  let drawing = null;
+  let problem = t.marks.phoneExpired;
   try {
     const { receiveSignature } = await import("./sign-phone.js");
-    const drawing = await receiveSignature($("phoneCode"), $("signPhone").dataset.path, signal, ready);
-    if (signal.aborted) return;
-    arrived = drawing;
-    if (arrived) countStep("use", "phone");
-    else problem = t.marks.phoneExpired;
+    drawing = await receiveSignature($("phoneCode"), $("signPhone").dataset.path, mine.signal, ready);
   } catch (err) {
-    if (signal.aborted) return;
     console.warn(err);
     problem = t.marks.phoneFailed;
   }
-  const hadFocus = $("signPhone").contains(document.activeElement);
-  showPhone(false);
-  if (problem) {
-    showToast(problem, "error");
-    if (hadFocus) $("btnSignPhone").focus({ preventScroll: true });
+  if (!mine.signal.aborted) {
+    const hadFocus = $("signPhone").contains(document.activeElement);
+    showPhone(false);
+    if (!drawing) {
+      showToast(problem, "error");
+      if (hadFocus) $("btnSignPhone").focus({ preventScroll: true });
+    }
   }
+  if (!drawing) return;
+  countStep("use", "phone");
+  if (waiting !== mine) return showToast(t.marks.phoneLate, "warning");
+  arrived = drawing;
   placeArrived();
 });
 $("btnPhoneCancel").addEventListener("click", () => {
-  stopPhone();
+  waiting.abort();
+  showPhone(false);
   $("btnSignPhone").focus();
 });
 
 // ==================== LO QUE USA pdf-app.js ====================
-/** Deja de esperar la firma del teléfono, que lo sabrá si la envía después. */
+/** Deja de esperar la firma del teléfono: ya no hay un PDF donde ponerla. */
 export function stopPhone() {
   waiting?.abort();
-  arrived = null;
+  if (arrived) showToast(t.marks.phoneLate, "warning");
+  waiting = arrived = null;
   showPhone(false);
 }
 

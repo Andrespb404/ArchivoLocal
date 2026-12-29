@@ -4,11 +4,10 @@ import { createLink, relay, toHash, unseal } from "./sign-link.js";
 import { paintDrawing } from "./sign-pad.js";
 
 const ASK_EVERY_MS = 2000;
+const ASK_LIMIT_MS = 8000; // Con la pausa, menos de los 15 s que api/sign.js guarda lo que la computadora ya leyó.
 const GIVE_UP_MS = 5 * 60_000;
 const MAX_FAILURES = 5; // Seguidos: una red que parpadea no debe cerrar el código.
 const MODULE_PX = 5;
-
-const link = createLink(); // El mismo mientras la página siga abierta: desde el teléfono se puede mandar otra firma sin escanear de nuevo.
 
 function drawCode(canvas, text) {
   const rows = encodeQR(text, "raw", { ecc: "medium", border: 4 });
@@ -21,51 +20,42 @@ function drawCode(canvas, text) {
   rows.forEach((row, y) => row.forEach((dark, x) => dark && context.fillRect(x, y, 1, 1)));
 }
 
-const ask = async (message) => {
-  const response = await relay({ id: link.id, ...message });
-  if (!response.ok) throw new Error(`/api/sign respondió ${response.status}`);
-  return (await response.json()).data;
-};
-
-/** Pregunta hasta que llega la firma. Devuelve null si se acaba el tiempo. */
-async function wait(code, path, signal, ready) {
+/**
+ * La firma, en un lienzo, o null si no llegó. `ready` avisa que el código ya se puede escanear.
+ * Al cancelar también puede devolver una: la que el teléfono ya había dado por enviada.
+ */
+export async function receiveSignature(code, path, signal, ready) {
+  const link = createLink(); // Uno por espera: con el mismo, el cierre de una se cruzaría con la siguiente.
+  const ask = async (done) => {
+    const response = await relay({ id: link.id, done }, ASK_LIMIT_MS);
+    if (!response.ok) throw new Error(`/api/sign respondió ${response.status}`);
+    return (await response.json()).data;
+  };
   const stopped = new Promise((resolve) => signal.addEventListener("abort", resolve));
   const end = Date.now() + GIVE_UP_MS;
-  let waiting = false;
+  let data = null;
+  let problem;
+  let shown = false;
   let failures = 0;
-  while (Date.now() < end) {
-    let data;
+  while (!signal.aborted && Date.now() < end) {
     try {
       data = await ask();
       failures = 0;
     } catch (err) {
-      if (!waiting || ++failures === MAX_FAILURES) throw err;
+      if (!shown) throw err; // Nadie ha visto el código: no hay nada que cerrar.
+      if (++failures === MAX_FAILURES) problem = err;
     }
-    signal.throwIfAborted();
-    if (data) return data;
-    if (!waiting) {
+    if (data || problem || signal.aborted) break;
+    if (!shown) {
       drawCode(code, new URL(path + toHash(link), location.origin).href);
       ready();
-      waiting = true;
+      shown = true;
     }
     await Promise.race([stopped, new Promise((resolve) => setTimeout(resolve, ASK_EVERY_MS))]);
-    signal.throwIfAborted();
   }
-  return null;
-}
-
-let closing; // El cierre de una espera no debe llevarse la firma de la siguiente.
-
-/** La firma, en un lienzo, o null si no llegó a tiempo. `ready` avisa que el código ya se puede escanear. */
-export async function receiveSignature(code, path, signal, ready) {
-  await closing;
-  let data;
-  try {
-    data = await wait(code, path, signal, ready);
-  } finally {
-    // Sin este aviso, el teléfono daría por enviada una firma que ya nadie recoge.
-    closing = ask({ done: true }).catch(() => null);
-  }
-  data ??= await closing; // Pudo llegar justo al final.
+  // Avisa que ya nadie espera, para que el teléfono no dé por enviada una firma que no se recogería, y trae la que llegó justo al final.
+  const last = ask(true).catch(() => null);
+  data ??= await last;
+  if (problem && !data) throw problem;
   return data && paintDrawing(await unseal(data, link.key));
 }

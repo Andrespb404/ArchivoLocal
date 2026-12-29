@@ -13,7 +13,7 @@ function prepare(canvas, { width, height, line }) {
 function drawPart(ink, fromX, fromY, x, y) {
   ink.beginPath();
   ink.moveTo(fromX, fromY);
-  ink.lineTo(x, y);
+  ink.lineTo(x + 0.01, y); // Safari no pinta un tramo sin largo.
   ink.stroke();
 }
 
@@ -48,7 +48,9 @@ export function createPad(canvas, changed) {
   });
   canvas.addEventListener("pointermove", (event) => {
     const stroke = active.get(event.pointerId);
-    if (stroke) for (const point of event.getCoalescedEvents?.() ?? [event]) extend(stroke, point);
+    if (!stroke) return;
+    const points = event.getCoalescedEvents?.(); // Puede venir vacía
+    for (const point of points?.length ? points : [event]) extend(stroke, point);
   });
   canvas.addEventListener("lostpointercapture", (event) => active.delete(event.pointerId));
   return { clear, drawing: () => drawing };
