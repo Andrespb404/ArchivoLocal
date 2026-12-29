@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confidenceOf, linesOf, turnPixels, withoutWritten } from "../src/scripts/ocr-text.js";
+import { bestReading, confidenceOf, linesOf, turnPixels, withoutWritten } from "../src/scripts/ocr-text.js";
 
 /** Una imagen de 2 × 3 con un número distinto en cada píxel. */
 const image = { data: new Uint8ClampedArray(new Uint32Array([1, 2, 3, 4, 5, 6]).buffer), width: 2, height: 3 };
@@ -21,6 +21,25 @@ test("las palabras se agrupan en líneas, sin las manchas leídas como letras", 
   assert.deepEqual(lines[0][0], { text: "Hola", confidence: 0.9, x: 0.1, y: 0.1, width: 0.2, height: 0.05 });
   assert.ok(Math.abs(confidenceOf(lines) - (0.9 * 4 + 0.8 * 5 + 0.7 * 3) / 12) < 1e-9);
   assert.equal(confidenceOf([]), 0);
+});
+
+test("la página se lee derecha aunque el lector proponga otro giro", () => {
+  /** Un lector que ve la página así: derecha con el giro `upright`, al revés con el contrario y de lado con los otros dos. */
+  const run = (upright, guess, words = 5) => {
+    const tried = [];
+    const reading = bestReading(guess, (turn) => {
+      tried.push(turn);
+      const sideways = (turn - upright) % 180 !== 0;
+      const box = { text: "palabra", confidence: turn === upright || sideways ? 0.95 : 0.5, width: sideways ? 0.01 : 0.2, height: sideways ? 0.2 : 0.01 };
+      return { turn, lines: words ? [Array(words).fill(box)] : [], width: 100, height: 100 };
+    });
+    return { turn: reading.turn, tried };
+  };
+  for (const upright of [0, 90, 180, 270]) for (const guess of [0, 90, 180, 270]) assert.equal(run(upright, guess).turn, upright, `${upright} con ${guess}`);
+  assert.deepEqual(run(90, 90).tried, [90]);
+  assert.deepEqual(run(0, 270).tried, [270, 0]);
+  assert.deepEqual(run(0, 0, 0).tried, [0]); // Sin letras no hay qué enderezar.
+  assert.deepEqual(run(0, 90, 0).tried, [90, 0]);
 });
 
 test("lo que ya estaba escrito en el PDF no se repite", () => {

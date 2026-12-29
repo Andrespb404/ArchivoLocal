@@ -37,7 +37,7 @@ export async function readPages(count, draw, language, { onProgress = () => {}, 
     const report = {
       onItem: () => giveNext().catch((err) => stop.abort(err)),
       onProgress: (value) => {
-        progress[current] = value;
+        progress[current] = Math.max(progress[current], value); // Una página que se vuelve a leer empieza otra vez en 0.
         update();
       },
       signal: stop.signal,

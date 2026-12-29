@@ -211,6 +211,7 @@ export async function readPdf(file, { output, language }, { onProgress = () => {
       signal?.throwIfAborted();
       written.push(await writtenText(pdf, number));
     }
+    signal?.throwIfAborted();
     const scanned = [...written.keys()].filter((index) => written[index].text.replace(/\s/g, "").length < ENOUGH_TEXT);
     const draw = async (index) => {
       const { canvas } = await drawPage(pdf, scanned[index] + 1, OCR_DPI, { maxSide: OCR_SIDE, smooth: true });

@@ -2,6 +2,7 @@
 // Las cajas van en fracciones de la página ya derecha: x, y (esquina de arriba a la izquierda), width y height.
 
 const MIN_CONFIDENCE = 0.3; // Por debajo casi todo son manchas, rayas o dibujos leídos como letras.
+const GOOD_READING = 0.7; // Un texto derecho y legible da más de 0,8; el mismo texto de lado o al revés, menos de 0,6.
 const START_OF_LINE = 1; // layoutFlags.StartOfLine de tesseract-wasm
 
 /** Gira los píxeles RGBA en sentido horario. */
@@ -39,6 +40,32 @@ export function confidenceOf(lines) {
     letters += text.length;
   }
   return letters ? sum / letters : 0;
+}
+
+/** ¿Las líneas van de lado? El lector también lee texto vertical, y su seguridad sola no lo delata. */
+function isSideways({ lines, width, height }) {
+  const words = lines.flat().filter(({ text }) => text.length > 2);
+  return words.filter((word) => word.height * height > word.width * width).length > words.length / 2;
+}
+
+/**
+ * Busca el giro que deja la página derecha. `guess` es el que propone el lector, que se equivoca con tablas y títulos en mayúsculas.
+ * `attempt(turn)` lee la página girada y devuelve { turn, lines, width, height }, con sus píxeles.
+ */
+export function bestReading(guess, attempt) {
+  const turns = [guess];
+  let best = null;
+  for (const turn of turns) {
+    const reading = attempt(turn);
+    const sideways = isSideways(reading);
+    const confidence = sideways ? 0 : confidenceOf(reading.lines);
+    if (!best || confidence > best.confidence) best = { ...reading, confidence };
+    if (confidence >= GOOD_READING) break;
+    // Si las líneas van de lado, la buena es una de las otras dos posiciones; si no, puede estar al revés.
+    const others = sideways ? [(turn + 90) % 180, ((turn + 90) % 180) + 180] : reading.lines.length ? [(turn + 180) % 360, 0] : [0];
+    turns.push(...others.filter((other) => !turns.includes(other)));
+  }
+  return best;
 }
 
 /** Quita las palabras que ya estaban escritas en el PDF: `boxes` son las cajas de ese texto. Repetidas, saldrían dos veces al buscar y al copiar. */

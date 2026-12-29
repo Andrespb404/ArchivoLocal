@@ -36,11 +36,11 @@ async function cacheSite() {
   }
   // Los scripts se dividen en partes que el HTML no nombra: hay que seguir lo que referencian.
   // Se exige el hash del nombre, tras punto o guion (los workers usan guion): pdf.js también menciona
-  // "./pdf.worker.mjs", que no existe.
+  // "./pdf.worker.mjs", que no existe. El lector de texto (tesseract) pesa varios MB: se guarda solo cuando alguien lo usa.
   const pending = [...urls].filter((url) => url.endsWith(".js") && url.startsWith("/_astro/"));
   for (const script of pending) {
     const code = await read(script);
-    for (const [, file] of code.matchAll(/["'`](?:\.\/|\/?_astro\/)([^"'`/]+[.-][\w-]{8}\.(?:m?js|wasm))["'`]/g)) {
+    for (const [, file] of code.matchAll(/["'`](?:\.\/|\/?_astro\/)((?!tesseract)[^"'`/]+[.-][\w-]{8}\.(?:m?js|wasm))["'`]/g)) {
       const chunk = `/_astro/${file}`;
       if (!urls.has(chunk)) {
         urls.add(chunk);

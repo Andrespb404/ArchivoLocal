@@ -469,7 +469,8 @@ function isArranged(item) {
 const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => {
   const done = item.status === STATUS.DONE;
   if (undelivered.has(item.file) && (!done || item.result?.partial)) return true;
-  return !done && (marksOf(item).length > 0 || hasValues(item) || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
+  // Un TXT no lleva lo que se puso encima de las páginas.
+  return (!done || item.result?.blob.type.startsWith("text/")) && (marksOf(item).length > 0 || hasValues(item) || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
 });
 
 // ==================== PÁGINAS A LA VISTA ====================

@@ -2,8 +2,9 @@
 // "Compruébalo tú mismo": la prueba de privacidad que cualquiera puede hacer, sin creer en nuestra palabra.
 import { ui } from '../i18n/ui.js';
 
-const { lang = 'es', class: className } = Astro.props;
+const { lang = 'es', class: className, ocr = false } = Astro.props;
 const text = ui[lang].verify;
+const steps = ocr ? [text.ocrStep, ...text.steps.slice(1)] : text.steps;
 ---
 
 {
@@ -24,7 +25,7 @@ const text = ui[lang].verify;
         <p>{text.lead}</p>
       </div>
       <ol class="strip-body cells">
-        {text.steps.map((step, index) => <li><b aria-hidden="true">{index + 1}</b>{step}</li>)}
+        {steps.map((step, index) => <li><b aria-hidden="true">{index + 1}</b>{step}</li>)}
       </ol>
     </section>
   )
