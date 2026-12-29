@@ -13,6 +13,7 @@ import {
   organizePdf,
   pdfToImages,
   protectPdf,
+  readPdf,
   redactPdf,
   renderPage,
   splitPdf,
@@ -42,11 +43,12 @@ const MODES = {
   sign: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   redact: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   fill: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
+  ocr: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   protect: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
   unlock: { accept: ".pdf,application/pdf", ordered: false, kind: "pdf" },
 };
 // Modos con su propio panel de opciones (id `${modo}Options`).
-const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "redact", "fill", "protect", "unlock"];
+const OPTION_PANELS = ["to-images", "from-images", "split", "organize", "compress", "number", "sign", "redact", "fill", "ocr", "protect", "unlock"];
 // Modos en los que se pone algo sobre la página, y si un archivo ya lo tiene.
 const ON_PAGE = { sign: hasMarks, redact: (item) => boxesOf(item).length > 0, fill: hasValues };
 
@@ -467,7 +469,8 @@ function isArranged(item) {
 const losesEdits = (list = [...items, ...parked.map((file) => ({ file }))]) => list.some((item) => {
   const done = item.status === STATUS.DONE;
   if (undelivered.has(item.file) && (!done || item.result?.partial)) return true;
-  return !done && (marksOf(item).length > 0 || hasValues(item) || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
+  // Un TXT no lleva lo que se puso encima de las páginas.
+  return (!done || item.result?.blob.type.startsWith("text/")) && (marksOf(item).length > 0 || hasValues(item) || (isArranged(item) && JSON.stringify(arrangement(item)) !== item.savedPages));
 });
 
 // ==================== PÁGINAS A LA VISTA ====================
@@ -788,6 +791,7 @@ function settingsFor(name) {
   if (name === "organize") return { order: orderInput.value, rotate: Number($("pdfRotate").value) };
   if (name === "compress") return { level: $("pdfCompress").value };
   if (name === "number") return { position: $("pdfNumberPosition").value, start: numberStart.valueAsNumber };
+  if (name === "ocr") return { output: document.querySelector('input[name="ocrOutput"]:checked').value, language: $("ocrLanguage").value };
   if (name === "protect") return { password: password.value };
   if (name === "unlock") return { password: unlockPassword.value };
   return { ranges: rangesInput.value, join: rangesJoin.checked && !rangesJoin.disabled };
@@ -822,8 +826,8 @@ function organizePages(item, { order, rotate }) {
   return pagesFrom(pageOrder, order, item).map((page) => ({ page, rotate }));
 }
 
-// Operaciones que devuelven un solo PDF por archivo.
-const SINGLE_OUTPUT = { compress: compressPdf, number: numberPages, protect: protectPdf, unlock: unlockPdf };
+// Operaciones que devuelven un solo resultado por archivo.
+const SINGLE_OUTPUT = { compress: compressPdf, number: numberPages, ocr: readPdf, protect: protectPdf, unlock: unlockPdf };
 
 /** Un texto que va como imagen necesita saber la forma de su página. */
 const stampsOf = (item) =>
@@ -877,8 +881,8 @@ async function perFile(name, signal) {
       const file = ON_PAGE[name] ? null : await sourceOf(item, report);
       const arranged = name === "organize" && organizePages(item, settings);
       if (arranged && arranged.some(({ rotate }) => rotate)) countStep("use", "rotate");
-      // Con solo una parte de las páginas, descargar el resultado no guarda el documento.
-      const partial = arranged ? new Set(arranged.map(({ page }) => page)).size < item.meta.pages : name === "split" || name === "to-images";
+      // Con solo una parte de las páginas o solo el texto, descargar el resultado no guarda el documento.
+      const partial = arranged ? new Set(arranged.map(({ page }) => page)).size < item.meta.pages : ["split", "to-images"].includes(name) || settings.output === "txt";
       if (ON_PAGE[name]) outputs = [await editedPdf(item, report)];
       else if (name === "to-images") outputs = await pdfToImages(file, { ...settings, pages: pagesFrom(pageOrder, settings.pages, item) }, report);
       else if (name === "organize") outputs = [await organizePdf(file, { pages: arranged }, report)];

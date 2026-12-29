@@ -203,6 +203,30 @@ const text = ui[lang].pdfOptions;
     </div>
   </div>
 
+  <div id="ocrOptions" hidden>
+    <div class="row-field first">
+      <span class="field-label" id="ocrOutputLabel">{text.ocrOutput}</span>
+      <div class="seg seg-quiet seg-options image-formats" role="radiogroup" aria-labelledby="ocrOutputLabel">
+        <span class="seg-slider" aria-hidden="true"></span>
+        <label>
+          <input class="sr-only" type="radio" name="ocrOutput" value="pdf" checked />
+          <span class="option-box">{text.ocrPdf}</span>
+        </label>
+        <label>
+          <input class="sr-only" type="radio" name="ocrOutput" value="txt" />
+          <span class="option-box">{text.ocrTxt}</span>
+        </label>
+      </div>
+    </div>
+    <div class="field dpi-field">
+      <label class="field-label" for="ocrLanguage">{text.ocrLanguage}</label>
+      <select id="ocrLanguage" aria-describedby="ocrHint">
+        {['es', 'en'].map((code) => <option value={code} selected={code === lang}>{text.ocrLanguages[code]}</option>)}
+      </select>
+      <p class="hint" id="ocrHint">{text.ocrHint}</p>
+    </div>
+  </div>
+
   <div id="protectOptions" hidden>
     <div class="field">
       <label class="field-label" for="pdfPassword">{text.password}</label>

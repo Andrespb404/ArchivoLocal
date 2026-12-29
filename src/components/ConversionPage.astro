@@ -49,7 +49,7 @@ const path = conversionPath(conversion, lang);
   </section>
 
   <ConversionLinks lang={lang} tool={conversion.tool} current={conversion.id} />
-  <VerifyOffline lang={lang} />
+  <VerifyOffline lang={lang} ocr={conversion.format === 'ocr'} />
   <Faq lang={lang} items={page.faq} />
 </Base>
 

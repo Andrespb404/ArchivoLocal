@@ -3,7 +3,7 @@ import { ui } from '../i18n/ui.js';
 
 const { lang = 'es', preset } = Astro.props;
 const text = ui[lang].pdfOptions;
-const modes = ['sign', 'fill', 'redact', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
+const modes = ['sign', 'fill', 'redact', 'ocr', 'to-images', 'from-images', 'merge', 'split', 'organize', 'compress', 'number', 'protect', 'unlock'];
 ---
 
 <!-- pdf-app.js muestra las herramientas al agregar un archivo y las oculta mientras convierte. En la página de una tarea van dentro de "Usar otra herramienta". -->

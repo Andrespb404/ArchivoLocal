@@ -31,6 +31,11 @@ export const components = [
   { name: 'pdf-lib (@cantoo)', pkg: '@cantoo/pdf-lib', license: 'MIT', links: ['https://github.com/cantoo-scribe/pdf-lib'], files: ['node_modules/@cantoo/pdf-lib/LICENSE.md'] },
   { name: 'node-html-better-parser', pkg: 'node-html-better-parser', license: 'MIT', links: ['https://github.com/Sharcoux/node-html-parser'], files: ['node_modules/node-html-better-parser/LICENSE'] },
   { name: 'html-entities', pkg: 'html-entities', license: 'MIT', links: ['https://github.com/mdevils/html-entities'], files: ['node_modules/html-entities/LICENSE'] },
+  { name: 'tesseract-wasm', pkg: 'tesseract-wasm', license: 'BSD-2-Clause', links: ['https://github.com/robertknight/tesseract-wasm'], files: ['node_modules/tesseract-wasm/LICENSE.md'] },
+  // Dentro de tesseract-wasm, con las versiones de su third_party_versions.mk.
+  { name: 'Tesseract OCR', version: '5.3.0', license: 'Apache-2.0', links: ['https://github.com/tesseract-ocr/tesseract'], files: ['src/data/licenses/tesseract-LICENSE.txt'] },
+  { name: 'Leptonica', version: '1.83.1', license: 'BSD-2-Clause', links: ['https://github.com/DanBloomberg/leptonica'], files: ['src/data/licenses/leptonica-LICENSE.txt'] },
+  { name: 'tessdata_best (spa, eng)', license: 'Apache-2.0', links: ['https://github.com/tesseract-ocr/tessdata_best', 'https://github.com/naptha/tessdata'], files: ['src/data/licenses/tesseract-LICENSE.txt'] },
   { name: 'fflate', pkg: 'fflate', license: 'MIT', links: ['https://github.com/101arrowz/fflate'], files: ['node_modules/fflate/LICENSE'] },
   { name: 'qr', pkg: 'qr', license: 'MIT', links: ['https://github.com/paulmillr/qr'], files: ['node_modules/qr/LICENSE-MIT'] },
   { name: 'culori', pkg: 'culori', license: 'MIT', links: ['https://github.com/Evercoder/culori'], files: ['node_modules/culori/LICENSE'] },
