@@ -28,7 +28,7 @@ send.addEventListener("click", async () => {
   say("sending");
   let result;
   try {
-    const response = await relay(link.id, await seal(pad.drawing(), link.key));
+    const response = await relay({ id: link.id, data: await seal(pad.drawing(), link.key) });
     result = RESULTS[response.status];
   } catch (err) {
     console.warn(err);

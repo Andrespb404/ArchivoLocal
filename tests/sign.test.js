@@ -4,34 +4,44 @@ import encodeQR from "qr";
 import decodeQR from "qr/decode.js";
 import { POST } from "../api/sign.js";
 import { createLink, readHash, seal, toHash, unseal } from "../src/scripts/sign-link.js";
+import { createPad } from "../src/scripts/sign-pad.js";
 import { ui } from "../src/i18n/ui.js";
 
 process.env.KV_REST_API_URL = "https://redis.test";
 
-/** Un Redis de mentira, con lo que usa api/sign.js: SET con XX, EX y GET. */
+/** Un Redis de mentira, con lo que usa api/sign.js: SET con XX o NX, GETEX y GETDEL. */
 const saved = new Map();
 let now = 0;
 globalThis.fetch = async (url, { body }) => {
-  const [name, key, value, ...options] = JSON.parse(body);
-  assert.equal(name, "SET");
+  const [name, key, ...options] = JSON.parse(body);
   const old = saved.get(key)?.until > now ? saved.get(key).value : null;
-  if (options.includes("XX") && old === null) return Response.json({ result: null });
-  saved.set(key, { value, until: now + options[options.indexOf("EX") + 1] });
-  return Response.json({ result: options.includes("GET") ? old : "OK" });
+  const until = now + options.at(-1);
+  if (name === "GETDEL") saved.delete(key);
+  else if (name === "GETEX") old !== null && saved.set(key, { value: old, until });
+  else {
+    assert.deepEqual([name, options.at(-2)], ["SET", "EX"]);
+    if (options[1] === (old === null ? "XX" : "NX")) return Response.json({ result: null });
+    saved.set(key, { value: options[0], until });
+    return Response.json({ result: "OK" });
+  }
+  return Response.json({ result: old });
 };
 const post = (body, origin = "https://sitio.test") =>
   POST(new Request("https://sitio.test/api/sign", { method: "POST", headers: { host: "sitio.test", origin }, body: typeof body === "string" ? body : JSON.stringify(body) }));
-const ask = async (id) => (await (await post({ id })).json()).data;
+const ask = async (id, done) => (await (await post({ id, done })).json()).data;
 
 const drawing = { width: 1372, height: 823, line: 9.6, strokes: [[10, 20, 30, 40], [5, 5]] };
 
-test("la firma pasa del teléfono a la computadora una sola vez", async () => {
+test("la firma pasa del teléfono a la computadora y se borra cuando ella deja de esperar", async () => {
   const { id, key } = readHash(toHash(createLink()));
   assert.equal(await ask(id), null);
   assert.equal((await post({ id, data: await seal(drawing, key) })).status, 204);
-  assert.deepEqual(await unseal(await ask(id), key), drawing);
-  assert.equal(await ask(id), null);
-  assert.ok([...saved.values()].every(({ value }) => value === ""), "no debe quedar guardada");
+  const data = await ask(id);
+  assert.deepEqual(await unseal(data, key), drawing);
+  assert.equal(await ask(id), data, "si la respuesta se perdió, la siguiente la trae");
+  assert.equal(await ask(id, true), data);
+  assert.equal(saved.size, 0, "no debe quedar guardada");
+  assert.equal(await ask(id, true), null);
 });
 
 test("si la computadora dejó de esperar, el teléfono lo sabe", async () => {
@@ -40,6 +50,17 @@ test("si la computadora dejó de esperar, el teléfono lo sabe", async () => {
   await ask(id);
   now += 16;
   assert.equal((await post({ id, data: "abc" })).status, 410);
+  await ask(id);
+  await ask(id, true);
+  assert.equal((await post({ id, data: "abc" })).status, 410);
+});
+
+test("una firma que nadie recoge se borra al minuto", async () => {
+  const { id } = createLink();
+  await ask(id);
+  assert.equal((await post({ id, data: "abc" })).status, 204);
+  now += 61;
+  assert.equal(await ask(id), null);
 });
 
 test("solo acepta peticiones válidas del propio sitio", async () => {
@@ -66,6 +87,24 @@ test("con otra clave o un cambio en el camino, la firma no se abre", async () =>
   const data = await seal(drawing, key);
   await assert.rejects(unseal(data, createLink().key));
   await assert.rejects(unseal((data[0] === "A" ? "B" : "A") + data.slice(1), key));
+});
+
+test("cada dedo dibuja su propio trazo", () => {
+  const on = {};
+  const ink = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} };
+  const canvas = { clientWidth: 100, clientHeight: 100, getContext: () => ink, setPointerCapture() {}, addEventListener: (type, run) => (on[type] = run) };
+  const { drawing, clear } = createPad(canvas, () => {});
+  const at = (type, pointerId, offsetX, offsetY) => on[type]({ button: 0, pointerId, offsetX, offsetY });
+  at("pointerdown", 1, 0, 0);
+  at("pointerdown", 2, 50, 50);
+  at("pointermove", 1, 1, 0);
+  at("pointermove", 2, 50, 51);
+  at("lostpointercapture", 1);
+  at("pointermove", 1, 9, 9);
+  assert.deepEqual(drawing().strokes, [[0, 0, 4, 0], [200, 200, 200, 204]]);
+  clear();
+  at("pointermove", 2, 60, 60);
+  assert.deepEqual(drawing().strokes, []);
 });
 
 test("el enlace solo vale si viene completo", () => {

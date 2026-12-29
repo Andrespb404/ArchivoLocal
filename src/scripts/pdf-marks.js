@@ -109,11 +109,11 @@ function select(mark) {
   if (kind === "text") textInput.value = mark?.text ?? "";
 }
 
-function add(mark) {
+function add(mark, chosen = true) {
   saved.set(open.item.file, [...marksOf(open.item), mark]);
   createNode(mark);
   keepInside(mark);
-  select(mark);
+  if (chosen) select(mark);
   onChange();
 }
 
@@ -314,7 +314,7 @@ $("btnSignClear").addEventListener("click", () => {
   $("btnSignImage").focus(); // El botón usado se desactiva.
 });
 
-function addSignature(source, { x = 0, y = 0, width = source.width, height = source.height } = {}) {
+function addSignature(source, { x = 0, y = 0, width = source.width, height = source.height } = {}, chosen = true) {
   const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height));
   const image = document.createElement("canvas");
   image.width = Math.max(1, Math.round(width * scale));
@@ -327,17 +327,18 @@ function addSignature(source, { x = 0, y = 0, width = source.width, height = sou
   // Una imagen alta no debe tapar media página.
   const share = Math.min(SIGN_WIDTH, (0.3 * page.height * image.width) / (image.height * page.width));
   const { page: number } = open;
-  add({ kind: "sign", page: number, image, photo, x: 0.33, y: 0.62, width: share });
+  add({ kind: "sign", page: number, image, photo, x: 0.33, y: 0.62, width: share }, chosen);
   setText($("markStatus"), t.marks.added(number));
+  if (!chosen) return;
   nodeOf(selected).focus({ preventScroll: true });
   layer.scrollIntoView({ block: "nearest" });
 }
 
 /** Pone lo dibujado en ese lienzo, sin el espacio vacío de alrededor. */
-function addDrawing(canvas) {
+function addDrawing(canvas, chosen) {
   const { width, height } = canvas;
   const box = inkBox(canvas.getContext("2d").getImageData(0, 0, width, height).data, width, height);
-  if (box) addSignature(canvas, box);
+  if (box) addSignature(canvas, box, chosen);
 }
 
 $("btnSignUse").addEventListener("click", () => addDrawing($("signPad")));
@@ -364,7 +365,9 @@ function placeArrived() {
   if (!arrived || !open || open.covering) return;
   const drawing = arrived;
   arrived = null;
-  addDrawing(drawing);
+  // Puede llegar mientras se escribe un texto o se mueve otra cosa: las teclas siguientes no deben caer en la firma.
+  const focused = document.activeElement;
+  addDrawing(drawing, !focused || focused === document.body || $("signPhone").contains(focused));
 }
 
 function showPhone(shown) {
@@ -386,7 +389,9 @@ $("btnSignPhone").addEventListener("click", async () => {
   let problem;
   try {
     const { receiveSignature } = await import("./sign-phone.js");
-    arrived = await receiveSignature($("phoneCode"), $("signPhone").dataset.path, signal, ready);
+    const drawing = await receiveSignature($("phoneCode"), $("signPhone").dataset.path, signal, ready);
+    if (signal.aborted) return;
+    arrived = drawing;
     if (arrived) countStep("use", "phone");
     else problem = t.marks.phoneExpired;
   } catch (err) {
@@ -403,12 +408,18 @@ $("btnSignPhone").addEventListener("click", async () => {
   placeArrived();
 });
 $("btnPhoneCancel").addEventListener("click", () => {
-  waiting.abort();
-  showPhone(false);
+  stopPhone();
   $("btnSignPhone").focus();
 });
 
 // ==================== LO QUE USA pdf-app.js ====================
+/** Deja de esperar la firma del teléfono, que lo sabrá si la envía después. */
+export function stopPhone() {
+  waiting?.abort();
+  arrived = null;
+  showPhone(false);
+}
+
 export function startMarks({ first, changed }) {
   onChange = changed;
   showKind(first);

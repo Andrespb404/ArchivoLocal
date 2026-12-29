@@ -22,5 +22,5 @@ export async function unseal(text, key) {
   return JSON.parse(new TextDecoder().decode(data));
 }
 
-/** Con `data`, el teléfono entrega la firma. Sin él, la computadora pregunta si llegó. Es POST porque sw.js guarda copia de los GET. */
-export const relay = (id, data) => fetch("/api/sign", { method: "POST", body: JSON.stringify({ id, data }) });
+/** { id, data }: el teléfono entrega la firma. { id }: la computadora pregunta si llegó. { id, done }: deja de esperarla. Es POST porque sw.js guarda copia de los GET. */
+export const relay = (message) => fetch("/api/sign", { method: "POST", body: JSON.stringify(message), signal: AbortSignal.timeout(15_000) });

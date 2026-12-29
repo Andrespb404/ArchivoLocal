@@ -21,14 +21,15 @@ function drawPart(ink, fromX, fromY, x, y) {
 export function createPad(canvas, changed) {
   let ink;
   let drawing = { strokes: [] }; // Cada trazo es [x, y, x, y…], en píxeles del lienzo
+  const active = new Map(); // El trazo de cada dedo o lápiz: en uno solo, la línea saltaría de uno a otro.
   const clear = () => {
     // Se mide aquí porque, oculto, el lienzo no tiene medidas.
     drawing = { width: Math.round((canvas.clientWidth || 300) * DENSITY), height: Math.round((canvas.clientHeight || 130) * DENSITY), line: 2.4 * DENSITY, strokes: [] };
     ink = prepare(canvas, drawing);
+    active.clear();
     changed(false);
   };
-  const strokeTo = ({ offsetX, offsetY }) => {
-    const stroke = drawing.strokes.at(-1);
+  const extend = (stroke, { offsetX, offsetY }) => {
     const x = Math.round((offsetX * drawing.width) / canvas.clientWidth);
     const y = Math.round((offsetY * drawing.height) / canvas.clientHeight);
     const [fromX = x, fromY = y] = stroke.slice(-2);
@@ -36,17 +37,20 @@ export function createPad(canvas, changed) {
     stroke.push(x, y);
   };
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button || !event.isPrimary) return; // Con dos dedos a la vez, el trazo saltaría de uno a otro.
+    if (event.button) return;
     if (!drawing.strokes.length) clear();
-    drawing.strokes.push([]);
+    const stroke = [];
+    drawing.strokes.push(stroke);
+    active.set(event.pointerId, stroke);
     canvas.setPointerCapture(event.pointerId);
-    strokeTo(event);
+    extend(stroke, event);
     changed(true);
   });
   canvas.addEventListener("pointermove", (event) => {
-    // Al tocar, todos los dedos quedan capturados, también los que no dibujan.
-    if (event.isPrimary && canvas.hasPointerCapture(event.pointerId)) for (const point of event.getCoalescedEvents?.() ?? [event]) strokeTo(point);
+    const stroke = active.get(event.pointerId);
+    if (stroke) for (const point of event.getCoalescedEvents?.() ?? [event]) extend(stroke, point);
   });
+  canvas.addEventListener("lostpointercapture", (event) => active.delete(event.pointerId));
   return { clear, drawing: () => drawing };
 }
 

@@ -21,30 +21,51 @@ function drawCode(canvas, text) {
   rows.forEach((row, y) => row.forEach((dark, x) => dark && context.fillRect(x, y, 1, 1)));
 }
 
-/** La firma, en un lienzo, o null si no llegó a tiempo. `ready` avisa que el código ya se puede escanear. */
-export async function receiveSignature(code, path, signal, ready) {
+const ask = async (message) => {
+  const response = await relay({ id: link.id, ...message });
+  if (!response.ok) throw new Error(`/api/sign respondió ${response.status}`);
+  return (await response.json()).data;
+};
+
+/** Pregunta hasta que llega la firma. Devuelve null si se acaba el tiempo. */
+async function wait(code, path, signal, ready) {
+  const stopped = new Promise((resolve) => signal.addEventListener("abort", resolve));
   const end = Date.now() + GIVE_UP_MS;
   let waiting = false;
   let failures = 0;
   while (Date.now() < end) {
     let data;
     try {
-      const response = await relay(link.id);
-      if (!response.ok) throw new Error(`/api/sign respondió ${response.status}`);
-      ({ data } = await response.json());
+      data = await ask();
       failures = 0;
     } catch (err) {
       if (!waiting || ++failures === MAX_FAILURES) throw err;
     }
     signal.throwIfAborted();
-    if (data) return paintDrawing(await unseal(data, link.key));
+    if (data) return data;
     if (!waiting) {
       drawCode(code, new URL(path + toHash(link), location.origin).href);
       ready();
       waiting = true;
     }
-    await new Promise((resolve) => setTimeout(resolve, ASK_EVERY_MS));
+    await Promise.race([stopped, new Promise((resolve) => setTimeout(resolve, ASK_EVERY_MS))]);
     signal.throwIfAborted();
   }
   return null;
+}
+
+let closing; // El cierre de una espera no debe llevarse la firma de la siguiente.
+
+/** La firma, en un lienzo, o null si no llegó a tiempo. `ready` avisa que el código ya se puede escanear. */
+export async function receiveSignature(code, path, signal, ready) {
+  await closing;
+  let data;
+  try {
+    data = await wait(code, path, signal, ready);
+  } finally {
+    // Sin este aviso, el teléfono daría por enviada una firma que ya nadie recoge.
+    closing = ask({ done: true }).catch(() => null);
+  }
+  data ??= await closing; // Pudo llegar justo al final.
+  return data && paintDrawing(await unseal(data, link.key));
 }

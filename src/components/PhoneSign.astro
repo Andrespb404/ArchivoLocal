@@ -51,6 +51,7 @@ const signPdf = conversionPath(conversions.find(({ id }) => id === 'sign-pdf'), 
         <p>{text.noCodeSteps}</p>
         <a class="btn" href={signPdf}>{text.noCodeLink}</a>
       </div>
+      <noscript>{text.noScript}</noscript>
     </main>
     <script src="../scripts/phone.js"></script>
   </body>
