@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { zlibSync } from "fflate";
-import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, concatTransformationMatrix, degrees, pushGraphicsState } from "@cantoo/pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { addTextLayer, canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, pagesFromImages, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
 import { BASELINE, fitsStandardFont, inkBox } from "../src/scripts/marks.js";
@@ -56,6 +56,7 @@ test("el texto leído en un escaneo queda sobre su palabra, sin verse, con cualq
     const page = doc.addPage([400, 700]);
     page.setCropBox(20, 30, 300, 600);
     page.setRotation(degrees(viewer));
+    page.pushOperators(concatTransformationMatrix(0.5, 0, 0, 0.5, 9, 9), pushGraphicsState()); // Sin cerrar, como lo dejan algunos escáneres.
     const { name, blob } = await addTextLayer(new File([await doc.save()], "hoja.pdf"), { pages: [{ page: 1, turn: scan, lines }] });
     assert.equal(name, "hoja-ocr.pdf");
     const shown = await (await getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: 0 }).promise).getPage(1);

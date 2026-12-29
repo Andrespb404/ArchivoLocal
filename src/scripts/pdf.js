@@ -73,13 +73,13 @@ export async function inspectPdf(file) {
   }
 }
 
-/** Dibuja una página en un lienzo nuevo, tal como se ve en pantalla, sin pasar de `maxSide` píxeles. `smooth` suaviza las imágenes que agranda. Devuelve también su tamaño en puntos. */
-async function drawPage(pdf, number, dpi, { maxSide = MAX_CANVAS_SIDE, smooth = false } = {}) {
+/** Dibuja una página en un lienzo nuevo, tal como se ve en pantalla, sin pasar de `maxPixels` píxeles en total. `smooth` suaviza las imágenes que agranda. Devuelve también su tamaño en puntos. */
+async function drawPage(pdf, number, dpi, { maxPixels = Infinity, smooth = false } = {}) {
   const page = await pdf.getPage(number);
   try {
     const { width, height } = page.getViewport({ scale: 1 });
     // El tope evita agotar la memoria con páginas enormes, como planos.
-    const viewport = page.getViewport({ scale: Math.min(dpi / POINTS_PER_INCH, maxSide / Math.max(width, height)) });
+    const viewport = page.getViewport({ scale: Math.min(dpi / POINTS_PER_INCH, MAX_CANVAS_SIDE / Math.max(width, height), Math.sqrt(maxPixels / (width * height))) });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
@@ -179,7 +179,7 @@ export async function redactPdf(file, { boxes }, { onProgress = () => {}, signal
 
 // Medido con hojas de prueba: con menos se confunden letras, y con más tarda más sin leer mejor.
 const OCR_DPI = 300;
-const OCR_SIDE = 3000;
+const OCR_PIXELS = 7_000_000; // Por área y no por lado: si no, un recibo largo o una captura de chat queda con letras de pocos píxeles.
 // Con menos letras, lo escrito puede ser solo el número de página o un sello puesto sobre un escaneo.
 const ENOUGH_TEXT = 200;
 
@@ -214,7 +214,7 @@ export async function readPdf(file, { output, language }, { onProgress = () => {
     signal?.throwIfAborted();
     const scanned = [...written.keys()].filter((index) => written[index].text.replace(/\s/g, "").length < ENOUGH_TEXT);
     const draw = async (index) => {
-      const { canvas } = await drawPage(pdf, scanned[index] + 1, OCR_DPI, { maxSide: OCR_SIDE, smooth: true });
+      const { canvas } = await drawPage(pdf, scanned[index] + 1, OCR_DPI, { maxPixels: OCR_PIXELS, smooth: true });
       const image = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
       canvas.width = 0; // Libera la memoria sin esperar al recolector.
       return image;

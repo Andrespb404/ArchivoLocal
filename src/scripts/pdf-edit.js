@@ -395,7 +395,9 @@ export async function addTextLayer(file, { pages }) {
           );
         }
       }
-      page.pushOperators(...operators, endText(), popGraphicsState());
+      // Va antes del contenido: algunos escáneres dejan la escala cambiada al final de la página, y el texto quedaría en otro sitio.
+      const layer = doc.context.register(doc.context.contentStream([...operators, endText(), popGraphicsState()]));
+      page.node.set(PDFName.of("Contents"), doc.context.obj([layer, ...(page.node.normalizedEntries().Contents?.asArray() ?? [])]));
     }
     return { name: `${baseName(file.name)}-${t.ocrSuffix}.pdf`, blob: pdfBlob(await doc.save(COMPACT)), note };
   } catch (err) {
