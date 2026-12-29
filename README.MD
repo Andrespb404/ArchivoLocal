@@ -5,7 +5,7 @@ Todas las herramientas funcionan en el navegador: ningún archivo se sube.
 ## Herramientas
 - **Audio:** MP3, WAV, OGG, AAC, M4A y FLAC, en lotes, con recorte, fundidos, y cambio de velocidad y tono. Mide los BPM, une varios audios en uno y saca el audio de un video.
 - **Video:** convierte, comprime, recorta y gira MP4, MOV, M4V, MKV, WebM y TS, y puede quitarles el sonido o ponerles otro audio.
-- **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar (también desde el teléfono, con un código QR), agregar texto, rellenar formularios, censurar, numerar páginas, y proteger o desbloquear con contraseña.
+- **PDF:** PDF a imágenes, imágenes a PDF, unir, dividir, organizar (miniaturas, orden y giro), comprimir, firmar (también desde el teléfono, con un código QR), agregar texto, rellenar formularios, censurar, reconocer el texto de un escaneado (OCR), numerar páginas, y proteger o desbloquear con contraseña.
 - **Imagen:** comprime, cambia el tamaño y convierte JPG, PNG, WEBP, HEIC y AVIF a JPG, PNG o WEBP, en lotes y con el resultado a la vista.
 
 ## Stack
@@ -15,6 +15,7 @@ Todas las herramientas funcionan en el navegador: ningún archivo se sube.
 - signalsmith-stretch (WebAssembly) para velocidad y tono
 - libheif-js (WebAssembly) para abrir HEIC donde el navegador no sabe
 - pdf.js y pdf-lib para PDF
+- tesseract-wasm (WebAssembly) para reconocer el texto de un PDF escaneado, en español e inglés
 - El lienzo del navegador (OffscreenCanvas) para imágenes
 - fflate para los ZIP
 - qr para el código QR de Firmar

@@ -5,7 +5,7 @@ export const catalog = {
     menu: ['sign-pdf', 'text-pdf', 'merge-pdf', 'compress-pdf', 'pdf-jpg'],
     columns: [
       { id: 'order', tools: ['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf'] },
-      { id: 'convertPdf', tools: ['pdf-jpg', 'jpg-pdf', 'compress-pdf'] },
+      { id: 'convertPdf', tools: ['pdf-jpg', 'jpg-pdf', 'ocr-pdf', 'compress-pdf'] },
       { id: 'edit', tools: ['sign-pdf', 'text-pdf', 'fill-pdf', 'number-pdf'] },
       { id: 'security', tools: ['redact-pdf', 'protect-pdf', 'unlock-pdf'] },
     ],
@@ -35,4 +35,4 @@ export const catalog = {
 };
 
 /** Las recién agregadas llevan la marca "Nuevo". Quítalas de aquí cuando dejen de serlo. */
-export const newTools = ['fill-pdf', 'redact-pdf', 'sign-pdf', 'text-pdf', 'compress-image', 'resize-image', 'heic-jpg'];
+export const newTools = ['ocr-pdf', 'fill-pdf', 'redact-pdf', 'sign-pdf', 'text-pdf', 'compress-image', 'resize-image', 'heic-jpg'];

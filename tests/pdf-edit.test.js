@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { zlibSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream, PDFString, PDFStream, StandardFonts, degrees } from "@cantoo/pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, pagesFromImages, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
+import { addTextLayer, canRecompress, compressPdf, describeImage, imagesToPdf, mergePdfs, numberPages, numberPlacement, organizePdf, pagesFromImages, protectPdf, splitPdf, stampPdf, targetSize, unlockPdf } from "../src/scripts/pdf-edit.js";
 import { BASELINE, fitsStandardFont, inkBox } from "../src/scripts/marks.js";
 import { t } from "../src/scripts/messages.js";
 import { pageOrder } from "../src/scripts/ranges.js";
@@ -46,6 +46,31 @@ test("el número de página queda derecho y dentro de la parte visible", () => {
   assert.deepEqual(numberPlacement(box, 90, "bottom-right", 20, 10), { x: 50 + 580, y: 100 + 760, rotate: 90 });
   assert.deepEqual(numberPlacement(box, 180, "bottom-center", 20, 10), { x: 50 + 310, y: 100 + 780, rotate: 180 });
   assert.deepEqual(numberPlacement(box, 270, "top-right", 20, 10), { x: 50 + 570, y: 100 + 40, rotate: 270 });
+});
+
+test("el texto leído en un escaneo queda sobre su palabra, sin verse, con cualquier giro", async () => {
+  // Una palabra arriba a la izquierda y otra abajo a la derecha, medidas en la página ya derecha.
+  const lines = [[{ text: "Señora", x: 0.1, y: 0.1, width: 0.2, height: 0.02 }], [{ text: "ﬁrma✓", x: 0.6, y: 0.8, width: 0.3, height: 0.02 }]];
+  for (const [viewer, scan] of [[0, 0], [90, 0], [180, 0], [270, 0], [0, 90], [90, 90], [180, 270]]) {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 700]);
+    page.setCropBox(20, 30, 300, 600);
+    page.setRotation(degrees(viewer));
+    const { name, blob } = await addTextLayer(new File([await doc.save()], "hoja.pdf"), { pages: [{ page: 1, turn: scan, lines }] });
+    assert.equal(name, "hoja-ocr.pdf");
+    const shown = await (await getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: 0 }).promise).getPage(1);
+    const upright = shown.getViewport({ scale: 1, rotation: (viewer + scan) % 360 });
+    const items = (await shown.getTextContent()).items.filter(({ str }) => str.trim());
+    assert.deepEqual(items.map(({ str }) => str.trim()), ["Señora", "firma"]);
+    for (const [index, { transform, width }] of items.entries()) {
+      const [x, y] = upright.convertToViewportPoint(transform[4], transform[5]);
+      const [{ x: left, y: top, width: wide, height }] = lines[index];
+      assert.ok(Math.abs(x / upright.width - left) < 0.001 && Math.abs(y / upright.height - top - height) < 0.001, `${viewer}+${scan}`);
+      assert.ok(Math.abs(width / upright.width - wide) < 0.01, `ancho ${viewer}+${scan}`);
+    }
+    const { fnArray, argsArray } = await shown.getOperatorList();
+    assert.deepEqual(argsArray[fnArray.indexOf(OPS.setTextRenderingMode)], [3]);
+  }
 });
 
 test("numerar agrega un número por página y conserva el formulario", async () => {

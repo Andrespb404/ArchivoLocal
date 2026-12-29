@@ -11,16 +11,24 @@ import {
   PDFRef,
   PDFStream,
   StandardFonts,
+  TextRenderingMode,
+  beginText,
   concatTransformationMatrix,
   degrees,
   drawObject,
+  endText,
   popGraphicsState,
   pushGraphicsState,
   rgb,
+  setCharacterSqueeze,
+  setFontAndSize,
+  setTextMatrix,
+  setTextRenderingMode,
+  showText,
 } from "@cantoo/pdf-lib";
 import { unzlibSync } from "fflate";
 import { jpegOrientation, orientationMatrix, pngPixels, stripJpegMetadata } from "./exif.js";
-import { BASELINE, COLORS, LINE_HEIGHT } from "./marks.js";
+import { BASELINE, COLORS, LINE_HEIGHT, fitsStandardFont } from "./marks.js";
 import { t } from "./messages.js";
 import { hideOtherPages, stripScripts } from "./pdf-clean.js";
 import { drawAll, leavesFieldsToReader, undrawnFields } from "./pdf-fields.js";
@@ -347,6 +355,49 @@ export async function stampPdf(file, { marks }) {
     }
     const suffix = marks.some(({ kind }) => kind === "sign") ? t.signedSuffix : t.editedSuffix;
     return { name: `${baseName(file.name)}-${suffix}.pdf`, blob: pdfBlob(await doc.save(COMPACT)), note };
+  } catch (err) {
+    throw friendlyPdfError(err);
+  }
+}
+
+/** Lo que la fuente del PDF puede escribir de una palabra leída: una letra que no tiene haría fallar el archivo entero. */
+export const writable = (text) => [...text.replace(/[ﬀ-ﬆ]/g, (ligature) => ligature.normalize("NFKC"))].filter(fitsStandardFont).join("");
+
+/**
+ * Escribe sobre cada página, sin que se vea, el texto leído en ella: así se puede buscar y copiar. `pages` es [{ page, turn, lines }]:
+ * los grados que hay que girar la página para dejarla derecha, y sus palabras, medidas ya derecha (ver ocr-text.js).
+ */
+export async function addTextLayer(file, { pages }) {
+  const doc = await openWithPdfLib(file);
+  try {
+    const note = hasDigitalSignature(doc) ? t.signatureLost : undefined;
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (const { page: number, turn: extra, lines } of pages) {
+      const page = doc.getPage(number - 1);
+      const { box, turn } = shownPage(page);
+      const angle = (turn + extra) % 360;
+      const { width, height } = shownSize(box, angle);
+      const [cos, sin] = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] }[angle];
+      const fontKey = page.node.newFontDictionary(font.name, font.ref);
+      const operators = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
+      for (const line of lines) {
+        const heights = line.map((word) => word.height).sort((a, b) => a - b);
+        const size = Math.max(1, heights[heights.length >> 1] * height);
+        for (const word of line) {
+          const text = writable(word.text);
+          if (!text) continue;
+          const { x, y } = pagePoint(box, angle, word.x * width, height - (word.y + word.height) * height);
+          operators.push(
+            setFontAndSize(fontKey, size),
+            setCharacterSqueeze((word.width * width * 100) / font.widthOfTextAtSize(text, size)),
+            setTextMatrix(cos, sin, -sin, cos, x, y),
+            showText(font.encodeText(`${text} `)), // Sin el espacio, al copiar saldrían las palabras pegadas.
+          );
+        }
+      }
+      page.pushOperators(...operators, endText(), popGraphicsState());
+    }
+    return { name: `${baseName(file.name)}-${t.ocrSuffix}.pdf`, blob: pdfBlob(await doc.save(COMPACT)), note };
   } catch (err) {
     throw friendlyPdfError(err);
   }

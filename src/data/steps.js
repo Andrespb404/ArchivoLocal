@@ -10,7 +10,7 @@ export const STEPS = {
   reject: errors, // El archivo no se pudo abrir, antes de convertir
   bpm: null, // La página de BPM mostró el tempo
   convert: null,
-  use: ["trim", "resize", "join", "speed", "pitch", "normalize", "fade", "mute", "rotate", "soundtrack", "size", "to-images", "from-images", "merge", "split", "organize", "compress", "number", "sign", "phone", "text", "redact", "fill", "protect", "unlock"],
+  use: ["trim", "resize", "join", "speed", "pitch", "normalize", "fade", "mute", "rotate", "soundtrack", "size", "to-images", "from-images", "merge", "split", "organize", "compress", "number", "sign", "phone", "text", "redact", "fill", "ocr", "protect", "unlock"],
   done: null,
   cancel: null,
   fail: errors,

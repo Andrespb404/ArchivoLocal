@@ -4,6 +4,8 @@ import { AnnotationLayer, AnnotationMode, GlobalWorkerOptions, PasswordException
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { isFillable, prepareField, saveValues } from "./form-values.js";
 import { t } from "./messages.js";
+import { withoutWritten } from "./ocr-text.js";
+import { readPages } from "./ocr.js";
 import { baseName } from "./ranges.js";
 import { UserError, runWorker } from "./shared-ui.js";
 
@@ -71,17 +73,21 @@ export async function inspectPdf(file) {
   }
 }
 
-/** Dibuja una página en un lienzo nuevo, tal como se ve en pantalla. Devuelve también su tamaño en puntos. */
-async function drawPage(pdf, number, dpi) {
+/** Dibuja una página en un lienzo nuevo, tal como se ve en pantalla, sin pasar de `maxSide` píxeles. `smooth` suaviza las imágenes que agranda. Devuelve también su tamaño en puntos. */
+async function drawPage(pdf, number, dpi, { maxSide = MAX_CANVAS_SIDE, smooth = false } = {}) {
   const page = await pdf.getPage(number);
   try {
     const { width, height } = page.getViewport({ scale: 1 });
     // El tope evita agotar la memoria con páginas enormes, como planos.
-    const viewport = page.getViewport({ scale: Math.min(dpi / POINTS_PER_INCH, MAX_CANVAS_SIDE / Math.max(width, height)) });
+    const viewport = page.getViewport({ scale: Math.min(dpi / POINTS_PER_INCH, maxSide / Math.max(width, height)) });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     const context = canvas.getContext("2d");
+    if (smooth) {
+      context.imageSmoothingQuality = "high";
+      Object.defineProperty(context, "imageSmoothingEnabled", { get: () => true, set: () => {} }); // pdf.js lo apaga al agrandar.
+    }
     context.fillStyle = "#fff"; // JPG no tiene transparencia, y el fondo de un PDF se ve blanco.
     context.fillRect(0, 0, canvas.width, canvas.height);
     // "print" evita requestAnimationFrame, que se detiene en pestañas ocultas y pausaría la conversión.
@@ -163,6 +169,70 @@ export async function redactPdf(file, { boxes }, { onProgress = () => {}, signal
     }
     onProgress(90, t.processing);
     return await inWorker("pagesFromImages", [file.name, images], { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw friendlyPdfError(err);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+// Medido con hojas de prueba: con menos se confunden letras, y con más tarda más sin leer mejor.
+const OCR_DPI = 300;
+const OCR_SIDE = 3000;
+// Con menos letras, lo escrito puede ser solo el número de página o un sello puesto sobre un escaneo.
+const ENOUGH_TEXT = 200;
+
+/** El texto que una página ya trae escrito. */
+async function writtenText(pdf, number) {
+  const page = await pdf.getPage(number);
+  const { items } = await page.getTextContent();
+  page.cleanup();
+  return { page, items, text: items.map(({ str, hasEOL }) => str + (hasEOL ? "\n" : "")).join("") };
+}
+
+/** Dónde está ese texto, en fracciones de la página girada `turn` grados. */
+function writtenBoxes({ page, items }, turn) {
+  const viewport = page.getViewport({ scale: 1, rotation: page.rotate + turn });
+  return items.filter(({ str }) => str.trim()).map(({ transform: [a, b, c, d, x, y], width, height }) => {
+    const [along, up] = [width / (Math.hypot(a, b) || 1), height / (Math.hypot(c, d) || 1)];
+    const [x1, y1] = viewport.convertToViewportPoint(x, y);
+    const [x2, y2] = viewport.convertToViewportPoint(x + a * along + c * up, y + b * along + d * up);
+    return { x: Math.min(x1, x2) / viewport.width, y: Math.min(y1, y2) / viewport.height, width: Math.abs(x2 - x1) / viewport.width, height: Math.abs(y2 - y1) / viewport.height };
+  });
+}
+
+/** Lee las páginas escaneadas. `output` es "pdf", el mismo documento con su texto para buscar y copiar, o "txt". Las páginas que ya traen texto no se leen. Devuelve { name, blob, note? }. */
+export async function readPdf(file, { output, language }, { onProgress = () => {}, signal } = {}) {
+  const pdf = await openWithPdfJs(file);
+  try {
+    const written = [];
+    for (let number = 1; number <= pdf.numPages; number++) {
+      signal?.throwIfAborted();
+      written.push(await writtenText(pdf, number));
+    }
+    const scanned = [...written.keys()].filter((index) => written[index].text.replace(/\s/g, "").length < ENOUGH_TEXT);
+    const draw = async (index) => {
+      const { canvas } = await drawPage(pdf, scanned[index] + 1, OCR_DPI, { maxSide: OCR_SIDE, smooth: true });
+      const image = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      canvas.width = 0; // Libera la memoria sin esperar al recolector.
+      return image;
+    };
+    const found = scanned.length ? await readPages(scanned.length, draw, language, { onProgress, signal }) : [];
+
+    if (output === "txt") {
+      const texts = written.map(({ text }) => text.trim());
+      found.forEach(({ text }, index) => (texts[scanned[index]] = text || texts[scanned[index]]));
+      const text = texts.filter(Boolean).join("\n\n");
+      if (!text) throw new UserError(t.ocrNotFound);
+      return { name: `${baseName(file.name)}.txt`, blob: new Blob([text, "\n"], { type: "text/plain;charset=utf-8" }) };
+    }
+    const pages = found
+      .map(({ turn, lines }, index) => ({ page: scanned[index] + 1, turn, lines: withoutWritten(lines, writtenBoxes(written[scanned[index]], turn)) }))
+      .filter(({ lines }) => lines.length);
+    if (pages.length) return await inWorker("addTextLayer", [file, { pages }], { signal });
+    if (!written.some(({ text }) => text.trim())) throw new UserError(t.ocrNotFound);
+    return { name: `${baseName(file.name)}-${t.ocrSuffix}.pdf`, blob: new Blob([file], { type: "application/pdf" }), note: t.ocrHadText };
   } catch (err) {
     if (signal?.aborted) throw err;
     throw friendlyPdfError(err);
