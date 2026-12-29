@@ -68,7 +68,7 @@
     applyMenu();
     // El estado se escribe en cada cambio: si se sigue editando, el menú que la persona abrió no debe cerrarse.
     new MutationObserver(() => isEditing() !== editing && applyMenu()).observe(document.body, { attributeFilter: ["data-state"] });
-    document.getElementById("menuFold").addEventListener("click", () => {
+    document.getElementById("menuFold")?.addEventListener("click", () => {
       write(MENU, root.dataset.menu === "mini" ? "open" : "mini");
       applyMenu();
     });

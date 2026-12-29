@@ -1,19 +1,18 @@
 // Editor de firmas, textos y recuadros para censurar: el lienzo para firmar, y los elementos que se mueven sobre la página.
 // Cada archivo tiene los suyos en `saved` (medidas en marks.js); lo que hay en la página se vuelve a crear desde ahí.
 import { COLORS, LINE_HEIGHT, fitsStandardFont, inkBox, inside, letterSize } from "./marks.js";
+import { countStep } from "./counter.js";
 import { t } from "./messages.js";
 import { $, setText, showToast } from "./shared-ui.js";
+import { createPad } from "./sign-pad.js";
 
 const MAX_IMAGE_SIDE = 1200;
 const SIGN_WIDTH = 0.34;
 const STEP = 0.01;
-const PAD_DENSITY = Math.max(devicePixelRatio, 4); // Píxeles por px de pantalla: con 1, la firma se imprime con escalones.
 const MAX_TEXT_IMAGE = 4000;
 const MIN_BOX = 0.012; // Más o menos una línea de texto en una hoja A4
 const NEW_BOX = { width: 0.25, height: 0.025 };
 
-const pad = $("signPad");
-const ink = pad.getContext("2d", { willReadFrequently: true });
 const textInput = $("markText");
 const sizeInput = $("markSize");
 const colorRadios = [...document.querySelectorAll('input[name="markColor"]')];
@@ -26,7 +25,6 @@ layer.className = "marks";
 let open = null; // { item, page, covering }: lo que está a la vista. Con `covering` se ponen recuadros: las firmas y los textos se ven, pero no se tocan.
 let selected = null;
 let kind = "sign";
-let drawn = false;
 let onChange = () => {};
 
 // Por archivo y no por fila: al pasar por "Imagen a PDF" la fila se crea de nuevo.
@@ -307,43 +305,12 @@ for (const radio of colorRadios) {
 $("btnMarkRemove").addEventListener("click", () => selected && remove(selected));
 
 // ==================== FIRMA ====================
-function clearPad() {
-  // Cambiar el tamaño también borra. Se ajusta aquí porque, oculto, el lienzo no tiene medidas.
-  pad.width = Math.round((pad.clientWidth || 300) * PAD_DENSITY);
-  pad.height = Math.round((pad.clientHeight || 130) * PAD_DENSITY);
-  ink.lineWidth = 2.4 * PAD_DENSITY;
-  ink.lineCap = "round";
-  ink.strokeStyle = "#14255e";
-  drawn = false;
-  $("signPadHint").hidden = false;
-  $("btnSignUse").disabled = $("btnSignClear").disabled = true;
-}
-
-let last = null;
-/** Solo el tramo nuevo: repasar todo el trazo en cada movimiento endurece sus bordes. */
-const strokeTo = ({ offsetX, offsetY }) => {
-  const point = [(offsetX * pad.width) / pad.clientWidth, (offsetY * pad.height) / pad.clientHeight];
-  ink.beginPath();
-  ink.moveTo(...(last ?? point));
-  ink.lineTo(...point); // Sin moverse deja un punto, como el de una i.
-  ink.stroke();
-  last = point;
-};
-pad.addEventListener("pointerdown", (event) => {
-  if (event.button) return;
-  if (!drawn) clearPad();
-  drawn = true;
-  $("signPadHint").hidden = true;
-  $("btnSignUse").disabled = $("btnSignClear").disabled = false;
-  pad.setPointerCapture(event.pointerId);
-  last = null;
-  strokeTo(event);
-});
-pad.addEventListener("pointermove", (event) => {
-  if (pad.hasPointerCapture(event.pointerId)) for (const point of event.getCoalescedEvents?.() ?? [event]) strokeTo(point);
+const pad = createPad($("signPad"), (hasInk) => {
+  $("signPadHint").hidden = hasInk;
+  $("btnSignUse").disabled = $("btnSignClear").disabled = !hasInk;
 });
 $("btnSignClear").addEventListener("click", () => {
-  clearPad();
+  pad.clear();
   $("btnSignImage").focus(); // El botón usado se desactiva.
 });
 
@@ -366,10 +333,14 @@ function addSignature(source, { x = 0, y = 0, width = source.width, height = sou
   layer.scrollIntoView({ block: "nearest" });
 }
 
-$("btnSignUse").addEventListener("click", () => {
-  const box = inkBox(ink.getImageData(0, 0, pad.width, pad.height).data, pad.width, pad.height);
-  if (box) addSignature(pad, box);
-});
+/** Pone lo dibujado en ese lienzo, sin el espacio vacío de alrededor. */
+function addDrawing(canvas) {
+  const { width, height } = canvas;
+  const box = inkBox(canvas.getContext("2d").getImageData(0, 0, width, height).data, width, height);
+  if (box) addSignature(canvas, box);
+}
+
+$("btnSignUse").addEventListener("click", () => addDrawing($("signPad")));
 $("btnSignImage").addEventListener("click", () => $("signFile").click());
 $("signFile").addEventListener("change", async () => {
   const [file] = $("signFile").files;
@@ -383,6 +354,58 @@ $("signFile").addEventListener("change", async () => {
     console.warn(err);
     showToast(t.imageUnreadable, "error");
   }
+});
+
+// ==================== FIRMAR CON EL TELÉFONO ====================
+let waiting = null; // AbortController mientras se espera la firma
+let arrived = null; // La firma del teléfono, hasta que haya una página donde ponerla: puede llegar mientras se pasa de una a otra.
+
+function placeArrived() {
+  if (!arrived || !open || open.covering) return;
+  const drawing = arrived;
+  arrived = null;
+  addDrawing(drawing);
+}
+
+function showPhone(shown) {
+  $("signHere").hidden = shown;
+  $("signPhone").hidden = !shown;
+  $("phoneCode").hidden = true;
+  setText($("phoneWait"), "");
+}
+
+$("btnSignPhone").addEventListener("click", async () => {
+  const { signal } = (waiting = new AbortController());
+  showPhone(true);
+  $("btnPhoneCancel").focus({ preventScroll: true });
+  const ready = () => {
+    $("phoneCode").hidden = false;
+    $("phoneCode").scrollIntoView({ block: "nearest" });
+    setText($("phoneWait"), $("phoneWait").dataset.ready);
+  };
+  let problem;
+  try {
+    const { receiveSignature } = await import("./sign-phone.js");
+    arrived = await receiveSignature($("phoneCode"), $("signPhone").dataset.path, signal, ready);
+    if (arrived) countStep("use", "phone");
+    else problem = t.marks.phoneExpired;
+  } catch (err) {
+    if (signal.aborted) return;
+    console.warn(err);
+    problem = t.marks.phoneFailed;
+  }
+  const hadFocus = $("signPhone").contains(document.activeElement);
+  showPhone(false);
+  if (problem) {
+    showToast(problem, "error");
+    if (hadFocus) $("btnSignPhone").focus({ preventScroll: true });
+  }
+  placeArrived();
+});
+$("btnPhoneCancel").addEventListener("click", () => {
+  waiting.abort();
+  showPhone(false);
+  $("btnSignPhone").focus();
 });
 
 // ==================== LO QUE USA pdf-app.js ====================
@@ -409,6 +432,7 @@ export function showMarks(next) {
   layer.replaceChildren();
   next.stage.append(layer);
   for (const mark of marksOf(next.item)) if (mark.page === next.page) createNode(mark);
+  queueMicrotask(placeArrived);
 }
 
 const pngOf = (canvas) =>

@@ -1158,7 +1158,7 @@ export const conversions = [
   },
   {
     id: 'sign-pdf',
-    updated: '2026-12-26',
+    updated: '2026-12-28',
     tool: 'pdf',
     format: 'sign',
     slugs: { es: 'firmar-pdf', en: 'sign-pdf' },
@@ -1167,7 +1167,7 @@ export const conversions = [
       title: 'Firmar PDF gratis, sin registro | ArchivoLocal',
       description: 'Dibuja tu firma o sube una imagen, ponla en la página y descarga el PDF firmado. Gratis, en tu navegador y sin subir el documento.',
       h1: 'Firmar PDF gratis, sin registro',
-      intro: 'Dibuja tu firma con el mouse o el dedo, o sube una imagen, y arrástrala a su sitio. También puedes escribir tu nombre y la fecha.',
+      intro: 'Dibuja tu firma con el mouse, con el dedo o en tu teléfono, o sube una imagen, y arrástrala a su sitio. También puedes escribir tu nombre y la fecha.',
       when: [
         'Te piden devolver un documento firmado y no tienes impresora ni escáner.',
         'Tienes que firmar en varias páginas del mismo PDF.',
@@ -1176,7 +1176,8 @@ export const conversions = [
       expect: 'La firma queda como una imagen sobre la página y el resto del documento no cambia. Si subes una foto de tu firma, el papel blanco no tapa lo que hay debajo. Con varios PDF a la vez, cada uno guarda sus propias firmas.',
       faq: [
         { question: '¿Es una firma digital con certificado?', answer: 'No. Es la imagen de tu firma, como si firmaras en papel y lo escanearas. Si un trámite exige una firma con certificado, necesitas la de un proveedor autorizado.' },
-        { question: '¿Alguien más ve mi firma?', answer: 'No. La firma y el documento se quedan en tu dispositivo, y la firma se borra al cerrar la página.' },
+        { question: '¿Puedo firmar con el teléfono un PDF que tengo en la computadora?', answer: 'Sí. En la computadora, pulsa «Firmar con el teléfono» y escanea el código QR con la cámara. Dibujas la firma con el dedo y aparece sobre la página, sin instalar nada.' },
+        { question: '¿Alguien más ve mi firma?', answer: 'No. El documento no sale de tu dispositivo, y la firma se borra al cerrar la página. Si la dibujas en el teléfono, viaja cifrada a tu computadora: nuestro servidor la pasa sin poder leerla y la borra al entregarla.' },
         { question: '¿Puedo firmar un PDF que ya tiene una firma digital?', answer: 'Puedes, pero esa firma digital dejará de ser válida, porque el archivo cambia. Te avisamos al guardar.' },
       ],
     },
@@ -1185,7 +1186,7 @@ export const conversions = [
       title: 'Sign a PDF for free, with no sign-up | ArchivoLocal',
       description: 'Draw your signature or upload an image, place it on the page and download the signed PDF. Free, in your browser, with no document uploads.',
       h1: 'Sign a PDF for free, with no sign-up',
-      intro: 'Draw your signature with your mouse or finger, or upload an image, and drag it into place. You can also type your name and the date.',
+      intro: 'Draw your signature with your mouse, your finger or on your phone, or upload an image, and drag it into place. You can also type your name and the date.',
       when: [
         'You need to return a signed document and have no printer or scanner.',
         'You have to sign several pages of the same PDF.',
@@ -1194,7 +1195,8 @@ export const conversions = [
       expect: 'The signature is saved as an image on the page and the rest of the document stays the same. If you upload a photo of your signature, the white paper doesn\'t cover what is underneath. With several PDFs at once, each one keeps its own signatures.',
       faq: [
         { question: 'Is it a certificate-based digital signature?', answer: 'No. It is an image of your signature, as if you had signed on paper and scanned it. If a procedure requires a certificate-based signature, you need one from an authorized provider.' },
-        { question: 'Does anyone else see my signature?', answer: 'No. The signature and the document stay on your device, and the signature is gone when you close the page.' },
+        { question: 'Can I use my phone to sign a PDF that is on my computer?', answer: 'Yes. On the computer, press “Sign with your phone” and scan the QR code with your camera. You draw the signature with your finger and it appears on the page, with nothing to install.' },
+        { question: 'Does anyone else see my signature?', answer: 'No. The document never leaves your device, and the signature is gone when you close the page. If you draw it on your phone, it travels encrypted to your computer: our server passes it on without being able to read it and deletes it on delivery.' },
         { question: 'Can I sign a PDF that already has a digital signature?', answer: 'You can, but that digital signature will no longer be valid, because the file changes. We tell you when you save it.' },
       ],
     },

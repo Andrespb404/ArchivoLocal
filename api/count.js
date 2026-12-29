@@ -1,23 +1,12 @@
 // Contador de archivos convertidos y de los pasos hasta llegar ahí. Solo guarda totales, por herramienta o por día y página: ni quién ni qué archivo.
 import { PAGES, STEPS, stepsKey } from "../src/data/steps.js";
+import { environment, isOwnPage, redis } from "./_redis.js";
 
 const TOOLS = ["audio", "video", "pdf", "image"];
 const MAX_PER_REQUEST = 100;
 const SHOW_FROM = 1000; // Un número bajo resta confianza: hasta aquí, el total solo se ve en la base de datos.
 
-// Las pruebas en las vistas previas de Vercel no deben sumar al total real.
-const environment = () => process.env.VERCEL_ENV ?? "development";
 const key = () => `conversions:${environment()}`;
-
-async function redis(...command) {
-  const response = await fetch(process.env.KV_REST_API_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}` },
-    body: JSON.stringify(command),
-  });
-  if (!response.ok) throw new Error(`Redis respondió ${response.status}`);
-  return (await response.json()).result;
-}
 
 const unavailable = (err) => {
   console.error("Contador no disponible:", err);
@@ -47,8 +36,7 @@ async function countStep(page, step, detail) {
 
 // shortcut: sin límite por visitante, porque exigiría guardar su IP; agregar una regla de Vercel Firewall si alguien infla el número.
 export async function POST(request) {
-  const origin = request.headers.get("origin");
-  if (!origin || !URL.canParse(origin) || new URL(origin).host !== request.headers.get("host")) return new Response(null, { status: 403 });
+  if (!isOwnPage(request)) return new Response(null, { status: 403 });
   const { tool, count, page, step, detail } = (await request.json().catch(() => null)) ?? {};
   if (step !== undefined) return countStep(page, step, detail);
   if (!TOOLS.includes(tool) || !Number.isInteger(count) || count < 1) return new Response(null, { status: 400 });
