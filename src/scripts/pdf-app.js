@@ -24,7 +24,7 @@ import { createDownloads } from "./downloads.js";
 import { toolLink } from "./handoff.js";
 import { imageForPdf } from "./open-image.js";
 import { goToForm, hasValues, restoreValues, showForm, startFill, valuesOf } from "./pdf-fill.js";
-import { boxesOf, hasMarks, marksOf, marksToStamp, showMarks, startMarks } from "./pdf-marks.js";
+import { boxesOf, hasMarks, marksOf, marksToStamp, showMarks, startMarks, stopPhone } from "./pdf-marks.js";
 import { STATUS, batchProgress, conversionLabel, countByStatus, createItem, errorSummary, hasUnsavedResults, moveItemUp, requeue, runQueue, stageLabel, uniqueName } from "./queue.js";
 import { baseName, pageOrder, parseRanges } from "./ranges.js";
 import { $, UserError, animateRowOut, bindFilePicker, pickable, resetControls, setRowButton, setText, showRun, showToast, zipBlobs } from "./shared-ui.js";
@@ -509,6 +509,8 @@ const isPainted = ({ item, page, shown, asForm }) => shown === page && asForm ==
 function syncMarks() {
   const onPage = Boolean(ON_PAGE[currentMode()]);
   const painted = view && isPainted(view);
+  // Una firma que llegara ahora no entraría en el PDF que se guarda, o saldría puesta en otro.
+  if (converting || currentMode() !== "sign" || view?.item.status !== STATUS.PENDING || view.item.meta.encrypted) stopPhone();
   // En un PDF ya hecho, lo que se ponga no llegaría a su resultado.
   const ready = onPage && view?.pdf && view.item.status !== STATUS.DONE && painted && previewStage.querySelector("canvas");
   const label = ready && t.pageOf(view.page, view.item.meta.pages);

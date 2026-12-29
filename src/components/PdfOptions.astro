@@ -120,15 +120,25 @@ const text = ui[lang].pdfOptions;
     </div>
 
     <div id="signFields">
-      <p class="field-label" id="signPadLabel">{text.signDraw}</p>
-      <div class="pad">
-        <canvas id="signPad" role="img" aria-labelledby="signPadLabel"></canvas>
-        <span id="signPadHint">{text.signHint}</span>
+      <div id="signHere">
+        <p class="field-label" id="signPadLabel">{text.signDraw}</p>
+        <div class="pad">
+          <canvas id="signPad" role="img" aria-labelledby="signPadLabel"></canvas>
+          <span id="signPadHint">{text.signHint}</span>
+        </div>
+        <button type="button" class="btn full" id="btnSignUse" disabled>{text.signUse}</button>
+        <div class="pair">
+          <button type="button" class="btn" id="btnSignClear" disabled>{text.signClear}</button>
+          <button type="button" class="btn" id="btnSignImage">{text.signImage}</button>
+        </div>
+        <button type="button" class="btn full with-phone" id="btnSignPhone">{text.signPhone}</button>
       </div>
-      <button type="button" class="btn full" id="btnSignUse" disabled>{text.signUse}</button>
-      <div class="pair">
-        <button type="button" class="btn" id="btnSignClear" disabled>{text.signClear}</button>
-        <button type="button" class="btn" id="btnSignImage">{text.signImage}</button>
+      <div class="phone" id="signPhone" data-path={text.phonePath} hidden>
+        <p class="steps">{text.phoneSteps}</p>
+        <canvas id="phoneCode" role="img" aria-label={text.phoneCode} hidden></canvas>
+        <p class="waiting"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="phoneWait" role="status" data-ready={text.phoneWait}></span></p>
+        <button type="button" class="btn full" id="btnPhoneCancel">{text.phoneCancel}</button>
+        <p class="hint">{text.phonePrivate}</p>
       </div>
       <input type="file" id="signFile" accept="image/png,image/jpeg,.png,.jpg,.jpeg" aria-label={text.signImage} hidden />
     </div>
@@ -317,6 +327,41 @@ const text = ui[lang].pdfOptions;
 
   .pad + .full {
     margin-top: 8px;
+  }
+
+  .with-phone {
+    margin-top: 8px;
+  }
+
+  /* En el teléfono ya se firma con el dedo. */
+  @media (pointer: coarse) {
+    .with-phone {
+      display: none;
+    }
+  }
+
+  .phone:not([hidden]) {
+    display: grid;
+    gap: 12px;
+  }
+
+  .phone canvas {
+    justify-self: center;
+    scroll-margin-block: 64px; /* Que se vean también las instrucciones y la espera. */
+    border-radius: var(--radius);
+    image-rendering: pixelated;
+  }
+
+  .steps,
+  .waiting {
+    font-size: 0.875rem;
+  }
+
+  .waiting {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
   }
 
   .inks {

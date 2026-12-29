@@ -1,0 +1,169 @@
+---
+// La página que abre el código QR de Firmar PDF. No usa Base.astro: el enlace lleva la clave de la firma,
+// y aquí no debe cargarse nada que mida visitas. Tampoco hacen falta el menú ni la copia para usar sin conexión.
+import '@fontsource-variable/instrument-sans';
+import '../styles/global.css';
+import { conversionPath, conversions } from '../data/conversions.js';
+import { logo } from '../data/logo.js';
+import { ui } from '../i18n/ui.js';
+
+const { lang } = Astro.props;
+const { phone: text } = ui[lang];
+const signPdf = conversionPath(conversions.find(({ id }) => id === 'sign-pdf'), lang);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{text.title}</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0c0c0d" />
+    <script is:inline src="/js/theme.js"></script>
+    <link rel="icon" href="/assets/favicon.ico?v=2" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2" />
+  </head>
+
+  <body>
+    <header>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d={logo}></path></svg>
+      ArchivoLocal
+    </header>
+    <main>
+      <div id="phoneSign" hidden>
+        <h1 id="phoneTitle">{text.heading}</h1>
+        <div class="form">
+          <div class="pad">
+            <canvas id="phonePad" role="img" aria-labelledby="phoneTitle"></canvas>
+            <span id="phoneHint">{text.hint}</span>
+          </div>
+          <div class="side">
+            <button type="button" class="btn btn-primary" id="btnSend" disabled>{text.send}</button>
+            <button type="button" class="btn" id="btnClear" disabled>{text.clear}</button>
+            <p class="status" id="phoneStatus" role="status" data-sending={text.sending} data-sent={text.sent} data-closed={text.closed} data-long={text.long} data-failed={text.failed}></p>
+            <p>{text.note}</p>
+          </div>
+        </div>
+      </div>
+      <div id="phoneNoCode" hidden>
+        <h1>{text.noCode}</h1>
+        <p>{text.noCodeSteps}</p>
+        <a class="btn" href={signPdf}>{text.noCodeLink}</a>
+      </div>
+      <noscript>{text.noScript}</noscript>
+    </main>
+    <script src="../scripts/phone.js"></script>
+  </body>
+</html>
+
+<style>
+  body {
+    max-width: 672px;
+    margin-inline: auto;
+    padding: 8px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  header svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+  }
+
+  h1 {
+    margin: 12px 0;
+    font-size: 1.625rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    margin-bottom: 16px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .form {
+    display: grid;
+    gap: 12px;
+  }
+
+  .pad {
+    position: relative;
+  }
+
+  /* Siempre con la misma forma: al girar el teléfono, lo dibujado cambia de tamaño sin deformarse. */
+  .pad canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 5 / 3;
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius);
+    background: #fff;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .pad span {
+    position: absolute;
+    inset: auto 0 14px;
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .side {
+    display: grid;
+    gap: 8px;
+  }
+
+  .side .btn {
+    min-height: 48px;
+  }
+
+  .side p {
+    margin: 0;
+  }
+
+  .side .status {
+    min-height: 1.55em;
+    margin-top: 4px;
+    color: var(--text);
+    font-size: 1rem;
+  }
+
+  .side .is-problem {
+    color: var(--warning);
+  }
+
+  /* Con el teléfono acostado, lo demás va al lado para que el recuadro quepa entero. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    header {
+      display: none;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.125rem;
+    }
+
+    .form {
+      grid-template-columns: min(65%, (100dvh - 70px) * 5 / 3) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+</style>

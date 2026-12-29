@@ -32,6 +32,7 @@ export const components = [
   { name: 'node-html-better-parser', pkg: 'node-html-better-parser', license: 'MIT', links: ['https://github.com/Sharcoux/node-html-parser'], files: ['node_modules/node-html-better-parser/LICENSE'] },
   { name: 'html-entities', pkg: 'html-entities', license: 'MIT', links: ['https://github.com/mdevils/html-entities'], files: ['node_modules/html-entities/LICENSE'] },
   { name: 'fflate', pkg: 'fflate', license: 'MIT', links: ['https://github.com/101arrowz/fflate'], files: ['node_modules/fflate/LICENSE'] },
+  { name: 'qr', pkg: 'qr', license: 'MIT', links: ['https://github.com/paulmillr/qr'], files: ['node_modules/qr/LICENSE-MIT'] },
   { name: 'culori', pkg: 'culori', license: 'MIT', links: ['https://github.com/Evercoder/culori'], files: ['node_modules/culori/LICENSE'] },
   { name: 'tslib', pkg: 'tslib', license: '0BSD', links: ['https://github.com/microsoft/tslib'], files: ['node_modules/tslib/LICENSE.txt'] },
   { name: 'Vercel Analytics', pkg: '@vercel/analytics', license: 'MIT', links: ['https://github.com/vercel/analytics'], files: ['node_modules/@vercel/analytics/LICENSE'] },

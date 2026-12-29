@@ -2,24 +2,24 @@ import { conversionPath, conversions } from '../data/conversions.js';
 
 // Fecha del último cambio de contenido de cada página fija. Google deja de hacerle caso si no es real: cámbiala solo cuando cambie la página.
 const staticPages = {
-  '/': '2026-12-26',
-  '/audio.html': '2026-12-26',
+  '/': '2026-12-28',
+  '/audio.html': '2026-12-28',
   '/video.html': '2026-12-24',
   '/pdf.html': '2026-12-26',
   '/imagen.html': '2026-12-26',
-  '/about.html': '2026-12-26',
-  '/privacy.html': '2026-12-26',
+  '/about.html': '2026-12-28',
+  '/privacy.html': '2026-12-28',
   '/terms.html': '2026-12-26',
-  '/licenses.html': '2026-12-22',
-  '/en.html': '2026-12-26',
-  '/en/audio.html': '2026-12-26',
+  '/licenses.html': '2026-12-28',
+  '/en.html': '2026-12-28',
+  '/en/audio.html': '2026-12-28',
   '/en/video.html': '2026-12-24',
   '/en/pdf.html': '2026-12-26',
   '/en/image.html': '2026-12-26',
-  '/en/about.html': '2026-12-26',
-  '/en/privacy.html': '2026-12-26',
+  '/en/about.html': '2026-12-28',
+  '/en/privacy.html': '2026-12-28',
   '/en/terms.html': '2026-12-26',
-  '/en/licenses.html': '2026-12-22',
+  '/en/licenses.html': '2026-12-28',
 };
 
 export function GET({ site }) {
